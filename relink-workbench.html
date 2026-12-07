@@ -1,0 +1,1891 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>火大猫谱 · 照片归属重建</title>
+<style>
+:root{
+  --primary:#0C5F03;
+  --primary-bright:#17803C;
+  --primary-soft:#E8F3EA;
+  --primary-softer:#F3F8F4;
+  --text:#1F2421;
+  --text-secondary:#55605A;
+  --border:#ECEFEC;
+  --danger:#C0392B;
+  --surface:#FFFFFF;
+  --bg:#F5F7F5;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:15px;line-height:1.6;}
+button{font-family:inherit;cursor:pointer;border:none;border-radius:10px;transition:all .15s;}
+button:disabled{opacity:.5;cursor:not-allowed;}
+input{font-family:inherit;}
+
+.panel{max-width:980px;margin:0 auto;padding:24px 16px 48px;}
+.hidden{display:none !important;}
+
+header{text-align:center;padding:28px 16px 8px;}
+header h1{font-size:24px;color:var(--primary);margin:0 0 4px;}
+header p{color:var(--text-secondary);margin:0;font-size:13px;}
+
+.setup-card{background:var(--surface);border:1px solid var(--border);border-radius:18px;
+  padding:28px;max-width:520px;margin:32px auto;box-shadow:0 2px 12px rgba(12,95,3,.06);}
+.setup-card h2{font-size:18px;color:var(--primary);margin:0 0 4px;}
+.setup-card .sub{color:var(--text-secondary);font-size:13px;margin:0 0 20px;}
+.field{margin-bottom:14px;}
+.field label{display:block;font-size:13px;color:var(--text-secondary);margin-bottom:6px;}
+.field input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;
+  font-size:14px;background:var(--bg);color:var(--text);}
+.field input:focus{outline:none;border-color:var(--primary-bright);background:#fff;}
+.row{display:flex;gap:12px;}
+.row .field{flex:1;}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  padding:10px 18px;font-size:14px;font-weight:600;border-radius:12px;}
+.btn-primary{background:var(--primary);color:#fff;}
+.btn-primary:hover{background:var(--primary-bright);}
+.btn-outline{background:#fff;color:var(--primary);border:1px solid var(--primary);}
+.btn-outline:hover{background:var(--primary-soft);}
+.btn-ghost{background:var(--primary-softer);color:var(--primary);}
+.btn-ghost:hover{background:var(--primary-soft);}
+.btn-danger{background:#fff;color:var(--danger);border:1px solid var(--danger);}
+.btn-block{width:100%;margin-top:6px;}
+
+.toolbar{background:var(--surface);border:1px solid var(--border);border-radius:18px;
+  padding:20px;box-shadow:0 2px 12px rgba(12,95,3,.06);}
+.progress-wrap{margin-bottom:14px;}
+.progress-label{display:flex;justify-content:space-between;font-size:13px;color:var(--text-secondary);
+  margin-bottom:6px;}
+.progress-track{height:10px;background:var(--primary-softer);border-radius:999px;overflow:hidden;}
+.progress-fill{height:100%;background:var(--primary);border-radius:999px;width:0;transition:width .3s;}
+/* 筛选专用进度条（只在筛选中显示） */
+.sieve-wrap{margin:0 0 14px;padding:12px 14px;border-radius:14px;background:var(--primary-softer);
+  border:1px dashed var(--primary-soft);}
+.sieve-wrap .progress-track{background:#fff;}
+.sieve-fill{background:#2E86DE;}
+.sieve-meta{display:flex;justify-content:space-between;font-size:12px;color:var(--text-secondary);
+  margin-top:6px;}
+.sieve-note{font-size:12px;color:var(--primary);margin-top:6px;}
+.sieve-idle{font-size:12px;color:var(--text-secondary);}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
+.legend-item{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);
+  background:var(--primary-softer);border-radius:999px;padding:4px 10px;}
+.legend-dot{width:10px;height:10px;border-radius:50%;flex:none;}
+.actions{display:flex;flex-wrap:wrap;gap:10px;}
+
+#statusBar{font-size:13px;color:var(--text-secondary);min-height:22px;margin:12px 2px 0;}
+#statusBar.ok{color:var(--primary);}
+#statusBar.err{color:var(--danger);}
+
+.grid{margin-top:16px;columns:200px;column-gap:12px;}
+.card{position:relative;break-inside:avoid;margin:0 0 12px;background:var(--surface);
+  border:1px solid var(--border);border-radius:14px;overflow:hidden;cursor:pointer;
+  transition:transform .12s, box-shadow .12s;}
+.card:hover{transform:translateY(-2px);box-shadow:0 4px 14px rgba(12,95,3,.12);}
+.card img{width:100%;display:block;}
+.card .img-err{display:none;width:100%;padding:40px 12px;text-align:center;color:var(--text-secondary);
+  font-size:12px;background:var(--primary-softer);}
+.card.broken .img-err{display:block;}
+.card.broken img{display:none;}
+.card .badge{position:absolute;top:8px;right:8px;background:var(--primary);color:#fff;
+  font-size:11px;padding:2px 8px;border-radius:999px;box-shadow:0 1px 4px rgba(0,0,0,.2);}
+.card .badge.skip{background:#8A948E;}
+.card .key-label{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.55);color:#fff;
+  font-size:10px;padding:1px 6px;border-radius:6px;max-width:80%;overflow:hidden;
+  white-space:nowrap;text-overflow:ellipsis;}
+/* MeowID AI 打标视觉：蓝色虚线边框 + 蓝角标 */
+.card.ai-auto{border:2px dashed #2E86DE;}
+.card .badge.ai{background:#2E86DE;}
+.card .badge.ai-sug{background:#2E86DE;opacity:.85;}
+.cat-btn.sugg{background:#DBEAFE;border:1px solid #2E86DE;color:#1B4F8A;font-weight:600;}
+.cat-btn.sugg:hover{background:#BFDBFE;}
+select#selAnchorCat{padding:10px 12px;border:1px solid var(--border);border-radius:12px;
+  font-size:14px;background:var(--bg);color:var(--text);max-width:240px;}
+.cat-btn.sugg .sugg-score{display:block;font-size:11px;font-weight:400;color:#1B4F8A;}
+
+.modal-mask{position:fixed;inset:0;background:rgba(16,22,15,.55);display:flex;
+  align-items:center;justify-content:center;z-index:100;padding:16px;}
+.modal{background:#fff;border-radius:18px;max-width:520px;width:100%;max-height:90vh;
+  overflow:auto;padding:20px;box-shadow:0 8px 40px rgba(0,0,0,.3);}
+.modal h3{margin:0 0 12px;font-size:16px;color:var(--text);}
+.modal .preview{width:100%;max-height:320px;object-fit:contain;background:var(--bg);
+  border-radius:12px;margin-bottom:14px;display:block;}
+.modal .cat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+.cat-btn{padding:9px 6px;background:var(--primary-softer);color:var(--text);font-size:13px;
+  border-radius:10px;border:1px solid transparent;}
+.cat-btn:hover{background:var(--primary-soft);border-color:var(--primary-bright);color:var(--primary);}
+.cat-btn.new{border:1px dashed var(--primary-bright);background:#fff;color:var(--primary);}
+.cat-btn.new:hover{background:var(--primary-soft);}
+.new-cat-form{border-top:1px solid var(--border);margin-top:14px;padding-top:14px;}
+.colour-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+.colour-btn{padding:9px 6px;background:var(--primary-softer);color:var(--text);font-size:13px;
+  border-radius:10px;border:1px solid transparent;}
+.colour-btn:hover{background:var(--primary-soft);}
+.colour-btn.active{background:var(--primary);color:#fff;border-color:var(--primary);}
+.modal .modal-actions{display:flex;gap:10px;}
+.modal .modal-actions .btn{flex:1;}
+
+#toast{position:fixed;left:50%;bottom:32px;transform:translateX(-50%) translateY(20px);
+  background:rgba(16,22,15,.9);color:#fff;padding:10px 20px;border-radius:12px;font-size:13px;
+  opacity:0;pointer-events:none;transition:all .25s;z-index:200;max-width:90%;}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+#toast.ok{background:var(--primary);}
+#toast.err{background:var(--danger);}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>火大猫谱 · 照片归属重建</h1>
+  <p>浏览器内认猫并一键应用到腾讯云 COS（纯本地，密钥只存在你自己的浏览器）</p>
+</header>
+
+<!-- 密钥设置面板 -->
+<div id="setupPanel" class="panel">
+  <div class="setup-card">
+    <h2>设置 COS 密钥</h2>
+    <p class="sub">密钥仅保存在本机浏览器 localStorage，不会上传到任何服务器。</p>
+    <div class="field">
+      <label>SecretId</label>
+      <input id="inSecretId" type="text" placeholder="AKID...">
+    </div>
+    <div class="field">
+      <label>SecretKey</label>
+      <input id="inSecretKey" type="password" placeholder="请输入 SecretKey">
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>Bucket</label>
+        <input id="inBucket" type="text" value="maopu-1258113633">
+      </div>
+      <div class="field">
+        <label>Region</label>
+        <input id="inRegion" type="text" value="ap-guangzhou">
+      </div>
+    </div>
+    <div id="setupStatus" style="font-size:13px;min-height:20px;margin:4px 0;"></div>
+    <div class="row">
+      <button class="btn btn-outline" style="flex:1;" id="btnTestConn">测试连接</button>
+      <button class="btn btn-primary" style="flex:1;" id="btnSaveEnter">保存并进入</button>
+    </div>
+  </div>
+
+  <div class="setup-card">
+    <h2>MeowID 识别设置</h2>
+    <p class="sub">可选：用于猫脸识别辅助打标。密钥仅存本机浏览器 localStorage。认完记得禁用密钥。</p>
+    <div id="proxyBanner" style="display:none;background:#E8F3EA;border:1px solid #0C5F03;border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:13px;line-height:1.6;color:#0C5F03;">
+      ✅ 已通过本地代理打开，请求同源转发，<b>无需填写 base_url</b>。只填 project_id 和 api_key 即可。
+    </div>
+    <div class="field">
+      <label>project_id</label>
+      <input id="inMeowProjectId" type="text" placeholder="项目 ID（如 0627e727-...）">
+    </div>
+    <div class="field">
+      <label>api_key</label>
+      <input id="inMeowApiKey" type="password" placeholder="mk_live_...">
+    </div>
+    <div class="field">
+      <label>base_url（本地代理时可留空）</label>
+      <input id="inMeowBaseUrl" type="text" placeholder="https://platform.meowid.net" value="https://platform.meowid.net">
+    </div>
+    <div class="field">
+      <label>置信阈值（top1 相似度 ≥ 此值才自动打标）</label>
+      <input id="inMeowThreshold" type="number" step="0.01" min="0" max="1" value="0.85">
+    </div>
+    <div id="meowSetupStatus" style="font-size:13px;min-height:20px;margin:4px 0;"></div>
+    <div class="row">
+      <button class="btn btn-outline" style="flex:1;" id="btnMeowTestConn">测试连接</button>
+      <button class="btn btn-ghost" style="flex:1;" id="btnMeowSave">保存 MeowID 设置</button>
+    </div>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div id="mainPanel" class="panel hidden">
+  <div class="toolbar">
+    <div class="progress-wrap">
+      <div class="progress-label">
+        <span id="progressText">已处理 0 / 0</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+    <!-- 筛选专用进度条：常驻。未筛选时显示一行提示，筛选中显示百分比与 ETA -->
+    <div class="sieve-wrap" id="sieveWrap">
+      <div class="sieve-idle" id="sieveIdle">AI 筛选未开始 · 先认一只猫，再点右边的「筛更多同猫」</div>
+      <div id="sieveActive" style="display:none;">
+        <div class="progress-label">
+          <span id="sieveText">筛选识别 0 / 0</span>
+          <span id="sievePct">0%</span>
+        </div>
+        <div class="progress-track"><div class="progress-fill sieve-fill" id="sieveFill"></div></div>
+        <div class="sieve-meta">
+          <span id="sieveEta">预计还需：估算中…</span>
+          <span id="sieveAuto">已自动标 0 张</span>
+        </div>
+        <div class="sieve-note">筛选中，你可以同时继续认猫，标注不会被覆盖</div>
+      </div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="actions">
+      <button class="btn btn-primary" id="btnScan">扫描照片</button>
+      <button class="btn btn-outline" id="btnApply">应用结果</button>
+      <select id="selAnchorCat" title="选择要筛选的猫"></select>
+      <button class="btn btn-outline" id="btnSieveSameCat">筛更多同猫</button>
+      <button class="btn btn-outline" id="btnStopAI" disabled>停止</button>
+      <button class="btn btn-ghost" id="btnClear">清空重来</button>
+      <button class="btn btn-danger" id="btnSetup">密钥设置</button>
+    </div>
+  </div>
+  <div id="statusBar"></div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<!-- 认猫弹窗 -->
+<div id="modal" class="modal-mask hidden">
+  <div class="modal">
+    <h3>这只猫是谁？</h3>
+    <img id="modalImg" class="preview" alt="照片预览">
+    <div class="cat-grid" id="modalCats"></div>
+    <div class="new-cat-form hidden" id="newCatForm">
+      <div class="field">
+        <label>猫名字（必填）</label>
+        <input id="newCatName" type="text" placeholder="请输入猫名">
+      </div>
+      <div class="field">
+        <label>花色</label>
+        <div class="colour-grid" id="colourGrid"></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="btnNewCatOk">确定</button>
+        <button class="btn btn-ghost" id="btnNewCatCancel">取消</button>
+      </div>
+    </div>
+    <div class="modal-actions" id="modalMainActions">
+      <button class="btn btn-ghost" id="btnSkip">跳过（不是猫）</button>
+      <button class="btn btn-outline" id="btnCancel">取消</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ==================== 常量：内联 11 只猫 ==================== */
+const BASE_CATS = [
+  { id:"demo-cat-1",  name:"大橘", lat:23.102685, lng:113.299872, marker:"orange", _no:"c0"  },
+  { id:"demo-cat-2",  name:"三花", lat:23.096856, lng:113.29708,  marker:"calico", _no:"c1"  },
+  { id:"demo-cat-3",  name:"小黑", lat:23.099602, lng:113.299638, marker:"black",  _no:"c2"  },
+  { id:"demo-cat-4",  name:"小白", lat:23.1008,   lng:113.2965,   marker:"white",  _no:"c3"  },
+  { id:"demo-cat-5",  name:"奶茶", lat:23.1042,   lng:113.2948,   marker:"orange", _no:"c4"  },
+  { id:"demo-cat-6",  name:"芝麻", lat:23.0985,   lng:113.3012,   marker:"black",  _no:"c5"  },
+  { id:"demo-cat-7",  name:"年糕", lat:23.1015,   lng:113.298,    marker:"white",  _no:"c6"  },
+  { id:"demo-cat-8",  name:"团子", lat:23.103,    lng:113.2975,   marker:"orange", _no:"c7"  },
+  { id:"demo-cat-9",  name:"花生", lat:23.099,    lng:113.2985,   marker:"tabby",  _no:"c8"  },
+  { id:"demo-cat-10", name:"汤圆", lat:23.105,    lng:113.3005,   marker:"white",  _no:"c9"  },
+  { id:"demo-cat-11", name:"布丁", lat:23.0975,   lng:113.295,    marker:"calico", _no:"c10" }
+];
+const CUSTOM_CATS_KEY = "maopu-relink-custom-cats-v1";
+const COLOURS = [
+  { marker:"orange", label:"橘"   },
+  { marker:"calico", label:"三花" },
+  { marker:"black",  label:"黑"   },
+  { marker:"white",  label:"白"   },
+  { marker:"tabby",  label:"狸花" },
+  { marker:"blue",   label:"蓝灰" }
+];
+let CATS = [];
+let CAT_BY_ID = {};
+function loadCustomCats(){
+  try{
+    var raw = localStorage.getItem(CUSTOM_CATS_KEY);
+    var arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  }catch(e){ return []; }
+}
+function saveCustomCats(arr){ localStorage.setItem(CUSTOM_CATS_KEY, JSON.stringify(arr)); }
+function rebuildCats(){
+  var custom = loadCustomCats();
+  CATS = BASE_CATS.map(function(c){ return { id:c.id, name:c.name, lat:c.lat, lng:c.lng, marker:c.marker, _no:c._no }; })
+    .concat(custom.map(function(c){
+      return { id:c._id, name:c.name, lat:c.latitude, lng:c.longitude, marker:c.marker, _custom:true, _no:c._no };
+    }));
+  CAT_BY_ID = {};
+  CATS.forEach(function(c){ CAT_BY_ID[c.id] = c; });
+}
+rebuildCats();
+
+const LEGEND_COLORS = ["#E67E22","#8E44AD","#2C3E50","#BDC3C7","#F39C12",
+  "#34495E","#ECF0F1","#D35400","#7F8C8D","#95A5A6","#C0392B"];
+
+const KEY_STORAGE = "maopu-relink-coskey";
+const PROGRESS_KEY = "maopu-relink-progress-v1";
+const MEOW_CFG_KEY = "maopu-relink-meowid-cfg-v1";
+const MEOW_MAP_KEY = "maopu-relink-meowid-map-v1";
+const DEFAULT_BUCKET = "maopu-1258113633";
+const DEFAULT_REGION = "ap-guangzhou";
+const SOURCE_PREFIX = "compressed/";
+const IMG_RE = /\.(jpe?g|png|webp)$/i;
+const PUBLIC_HOST = "https://maopu-1258113633.cos.ap-guangzhou.myqcloud.com";
+
+/* ==================== COS SDK 加载（主 + 备 fallback） ==================== */
+function loadCOS(){
+  return new Promise(function(resolve, reject){
+    if (window.COS) return resolve(window.COS);
+    var urls = [
+      "https://cdn.jsdelivr.net/npm/cos-js-sdk-v5@1.6.0/dist/cos-js-sdk-v5.min.js",
+      "https://unpkg.com/cos-js-sdk-v5/dist/cos-js-sdk-v5.min.js"
+    ];
+    var i = 0;
+    function tryLoad(){
+      if (i >= urls.length){
+        reject(new Error("SDK 加载失败，请检查网络后刷新重试"));
+        return;
+      }
+      var s = document.createElement("script");
+      s.src = urls[i++];
+      s.onload = function(){
+        if (window.COS) resolve(window.COS);
+        else tryLoad();
+      };
+      s.onerror = function(){ tryLoad(); };
+      document.head.appendChild(s);
+    }
+    tryLoad();
+  });
+}
+
+/* ==================== 工具函数 ==================== */
+function errText(err){
+  if (!err) return "未知错误";
+  if (err.message) return err.message;
+  if (err.code) return String(err.code);
+  return String(err);
+}
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+});}
+function toast(msg, type){
+  var t = document.getElementById("toast");
+  t.textContent = msg;
+  t.className = "show" + (type === "ok" ? " ok" : type === "err" ? " err" : "");
+  clearTimeout(t._tm);
+  t._tm = setTimeout(function(){ t.className = ""; }, 2600);
+}
+function setStatus(msg, type){
+  var el = document.getElementById("statusBar");
+  el.textContent = msg || "";
+  el.className = type || "";
+}
+
+function getCfg(){
+  try{
+    var raw = localStorage.getItem(KEY_STORAGE);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  }catch(e){ return null; }
+}
+function saveCfg(cfg){ localStorage.setItem(KEY_STORAGE, JSON.stringify(cfg)); }
+
+/* ==================== MeowID 配置存取 ==================== */
+function getMeowCfg(){
+  try{
+    var raw = localStorage.getItem(MEOW_CFG_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  }catch(e){ return null; }
+}
+function saveMeowCfg(cfg){ localStorage.setItem(MEOW_CFG_KEY, JSON.stringify(cfg)); }
+function getMeowMap(){
+  try{
+    var raw = localStorage.getItem(MEOW_MAP_KEY);
+    var obj = raw ? JSON.parse(raw) : {};
+    return (obj && typeof obj === "object") ? obj : {};
+  }catch(e){ return {}; }
+}
+function saveMeowMap(map){ localStorage.setItem(MEOW_MAP_KEY, JSON.stringify(map)); }
+
+function meowCfg(){
+  var c = getMeowCfg();
+  var cfg = {
+    project_id: (c && c.project_id) || "",
+    api_key: (c && c.api_key) || "",
+    base_url: (c && c.base_url) || "https://platform.meowid.net",
+    threshold: (c && typeof c.threshold === "number") ? c.threshold : 0.85
+  };
+  return cfg;
+}
+// 是否从本地代理（127.0.0.1 / localhost）打开
+function isViaProxy(){
+  try{
+    var h = (location.host || "").toLowerCase();
+    return /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(h);
+  }catch(e){ return false; }
+}
+function meowBaseUrl(){
+  var b = meowCfg().base_url;
+  // 实测 platform.meowid.net 响应里没有 Access-Control-Allow-Origin，浏览器直连必被 CORS 拦。
+  // 从本地代理打开时走相对路径 → 同源请求，不存在跨域。用户手填了别的地址则尊重输入。
+  if (isViaProxy() && (!b || b === "https://platform.meowid.net")) return "";
+  return String(b).replace(/\/+$/, "");
+}
+function meowAuthHeaders(extra){
+  var h = { "Authorization": "Bearer " + meowCfg().api_key };
+  if (extra){
+    Object.keys(extra).forEach(function(k){ h[k] = extra[k]; });
+  }
+  return h;
+}
+function meowErrText(err){
+  if (!err) return "未知错误";
+  if (err.message) return err.message;
+  if (err.code) return String(err.code);
+  return String(err);
+}
+
+/* MeowID 网络封装：统一 try/catch + 429 退避 + 原始错误打印 */
+async function meowFetch(path, opts){
+  opts = opts || {};
+  var url = meowBaseUrl() + path;
+  var resp;
+  try{
+    resp = await fetch(url, opts);
+  }catch(err){
+    var raw = "fetch 网络错误：" + meowErrText(err);
+    console.error("[MeowID fetch]", raw);
+    var e = new Error(raw);
+    e._cors = /CORS|cross-origin|Failed to fetch|NetworkError|TypeError/i.test(meowErrText(err));
+    throw e;
+  }
+  var text = "";
+  try{ text = await resp.text(); }catch(e){ text = ""; }
+  var body = null;
+  if (text){
+    try{ body = JSON.parse(text); }catch(e){ body = null; }
+  }
+  // 429 退避
+  if (resp.status === 429){
+    var ra = resp.headers && resp.headers.get("Retry-After");
+    var waitMs = ra ? parseInt(ra, 10) * 1000 : 2000;
+    if (!(waitMs > 0)) waitMs = 2000;
+    console.error("[MeowID] 429 限速，退避 " + waitMs + "ms");
+    await sleep(waitMs);
+    var re = new Error("请求被限速(429)，已按 Retry-After 退避后请重试");
+    re._retryable = true;
+    throw re;
+  }
+  if (!resp.ok){
+    var msg = "MeowID 错误 " + resp.status;
+    var detail = "";
+    if (body){
+      if (body.error) detail = JSON.stringify(body.error);
+      else if (body.message) detail = body.message;
+      else if (body.detail) detail = JSON.stringify(body.detail);
+      else detail = text.slice(0, 300);
+    }else if (text){
+      detail = text.slice(0, 300);
+    }
+    if (detail) msg += "：" + detail;
+    console.error("[MeowID]", msg, "(" + path + ")");
+    var err2 = new Error(msg);
+    if (resp.status === 401 && /invalid_api_key|expired_api_key/i.test(detail)) err2._auth = true;
+    if (resp.status === 403) err2._auth = true;
+    err2._cors = false;
+    throw err2;
+  }
+  return { status: resp.status, body: body, text: text };
+}
+
+function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+
+function makeCOS(){
+  var cfg = getCfg();
+  if (!cfg || !cfg.SecretId || !cfg.SecretKey) throw new Error("未配置密钥，请先设置");
+  return new window.COS({ SecretId: cfg.SecretId, SecretKey: cfg.SecretKey });
+}
+function nowISO(){ return new Date().toISOString(); }
+function nowDate(){
+  var d = new Date();
+  var m = String(d.getMonth()+1).padStart(2,"0");
+  var day = String(d.getDate()).padStart(2,"0");
+  return d.getFullYear() + "-" + m + "-" + day;
+}
+function encodeKeySegments(key){
+  return String(key).split("/").map(function(s){ return encodeURIComponent(s); }).join("/");
+}
+function buildCopySource(key){
+  var cfg = getCfg();
+  return cfg.Bucket + ".cos." + cfg.Region + ".myqcloud.com/" + encodeKeySegments(key);
+}
+function publicUrl(key){
+  return PUBLIC_HOST + "/" + key;
+}
+
+/* ==================== COS 调用封装（回调转 Promise） ==================== */
+function cosGetBucket(cos, opts){
+  return new Promise(function(resolve, reject){
+    cos.getBucket(opts, function(err, data){
+      if (err) return reject(err);
+      resolve(data);
+    });
+  });
+}
+function cosGetObjectUrl(cos, key){
+  return new Promise(function(resolve, reject){
+    cos.getObjectUrl({ Bucket:getCfg().Bucket, Region:getCfg().Region, Key:key, Sign:true },
+      function(err, data){
+        if (err) return reject(err);
+        resolve(data && data.Url);
+      });
+  });
+}
+function cosGetObject(cos, key){
+  return new Promise(function(resolve, reject){
+    cos.getObject({ Bucket:getCfg().Bucket, Region:getCfg().Region, Key:key, DataType:"text" },
+      function(err, data){
+        if (err) return reject(err);
+        resolve(data);
+      });
+  });
+}
+function cosPutObjectCopy(cos, key, copySource){
+  return new Promise(function(resolve, reject){
+    cos.putObjectCopy({ Bucket:getCfg().Bucket, Region:getCfg().Region, Key:key,
+      CopySource:copySource, ACL:"public-read" }, function(err, data){
+        if (err) return reject(err);
+        resolve(data);
+      });
+  });
+}
+function cosPutObject(cos, key, body, contentType){
+  return new Promise(function(resolve, reject){
+    cos.putObject({ Bucket:getCfg().Bucket, Region:getCfg().Region, Key:key,
+      Body:body, ContentType:contentType, ACL:"public-read" }, function(err, data){
+        if (err) return reject(err);
+        resolve(data);
+      });
+  });
+}
+
+/* 分页列出某个前缀下所有 Key */
+async function listAllKeys(cos, prefix){
+  var cfg = getCfg();
+  var all = [];
+  var marker = "";
+  for(;;){
+    var data = await cosGetBucket(cos, {
+      Bucket: cfg.Bucket, Region: cfg.Region,
+      Prefix: prefix, MaxKeys: 1000, Marker: marker
+    });
+    var contents = data.Contents || [];
+    contents.forEach(function(o){ if (o && o.Key) all.push(o.Key); });
+    if (String(data.IsTruncated) === "true"){
+      marker = data.NextMarker || (contents.length ? contents[contents.length-1].Key : "");
+      if (!marker) break;
+    }else{
+      break;
+    }
+  }
+  return all;
+}
+
+/* ==================== 进度存取 ==================== */
+function loadProgress(){
+  try{
+    var raw = localStorage.getItem(PROGRESS_KEY);
+    return raw ? JSON.parse(raw) : { photos:{}, total:0 };
+  }catch(e){ return { photos:{}, total:0 }; }
+}
+function saveProgress(p){ localStorage.setItem(PROGRESS_KEY, JSON.stringify(p)); }
+
+function progressStats(){
+  var p = loadProgress();
+  var keys = Object.keys(p.photos);
+  var done = keys.filter(function(k){ return p.photos[k] && p.photos[k].action; }).length;
+  return { done: done, total: p.total || keys.length };
+}
+function renderProgress(){
+  var s = progressStats();
+  var pct = s.total > 0 ? Math.round(s.done / s.total * 100) : 0;
+  document.getElementById("progressText").textContent = "已处理 " + s.done + " / " + s.total;
+  document.getElementById("progressPct").textContent = pct + "%";
+  document.getElementById("progressFill").style.width = pct + "%";
+}
+
+/* ==================== 筛选专用进度条 ==================== */
+/* 已用时间 / 已处理张数 = 每张平均耗时，再乘剩余张数得 ETA。前 3 张样本太少不估算。 */
+var SIEVE_ETA_MIN_SAMPLE = 3;
+
+function fmtDuration(ms){
+  var sec = Math.max(0, Math.round(ms / 1000));
+  var m = Math.floor(sec / 60);
+  var s = sec % 60;
+  if (m <= 0) return s + " 秒";
+  if (s === 0) return m + " 分钟";
+  return m + " 分 " + s + " 秒";
+}
+
+function showSieveBar(total){
+  var wrap = document.getElementById("sieveWrap");
+  if (!wrap) return;
+  var idle = document.getElementById("sieveIdle");
+  var active = document.getElementById("sieveActive");
+  if (idle) idle.style.display = "none";
+  if (active) active.style.display = "";
+  updateSieveBar(0, total, 0, Date.now());
+}
+
+function hideSieveBar(){
+  var idle = document.getElementById("sieveIdle");
+  var active = document.getElementById("sieveActive");
+  if (active) active.style.display = "none";
+  if (idle) idle.style.display = "";
+}
+
+function updateSieveBar(processed, total, autoCount, startedAt){
+  var wrap = document.getElementById("sieveWrap");
+  if (!wrap) return;
+  var pct = total > 0 ? Math.round(processed / total * 100) : 0;
+  if (pct > 100) pct = 100;
+  document.getElementById("sieveText").textContent = "筛选识别 " + processed + " / " + total;
+  document.getElementById("sievePct").textContent = pct + "%";
+  document.getElementById("sieveFill").style.width = pct + "%";
+  document.getElementById("sieveAuto").textContent = "已自动标 " + autoCount + " 张";
+
+  var etaText = "预计还需：估算中…";
+  if (processed >= SIEVE_ETA_MIN_SAMPLE && startedAt){
+    var elapsed = Date.now() - startedAt;
+    var perItem = elapsed / processed;
+    var remain = total - processed;
+    etaText = remain <= 0 ? "即将完成" : ("预计还需 " + fmtDuration(perItem * remain));
+  }
+  document.getElementById("sieveEta").textContent = etaText;
+}
+
+/* ==================== UI 初始化 ==================== */
+function renderLegend(){
+  var wrap = document.getElementById("legend");
+  wrap.innerHTML = "";
+  CATS.forEach(function(c, i){
+    var item = document.createElement("span");
+    item.className = "legend-item";
+    var dot = document.createElement("span");
+    dot.className = "legend-dot";
+    dot.style.background = LEGEND_COLORS[i % LEGEND_COLORS.length];
+    item.appendChild(dot);
+    item.appendChild(document.createTextNode(c.name));
+    wrap.appendChild(item);
+  });
+}
+
+function catColor(catId){
+  var idx = CATS.findIndex(function(c){ return c.id === catId; });
+  return LEGEND_COLORS[(idx < 0 ? 0 : idx) % LEGEND_COLORS.length];
+}
+
+/* ==================== 密钥设置 ==================== */
+function fillSetupForm(){
+  var cfg = getCfg();
+  document.getElementById("inSecretId").value = cfg && cfg.SecretId ? cfg.SecretId : "";
+  document.getElementById("inSecretKey").value = cfg && cfg.SecretKey ? cfg.SecretKey : "";
+  document.getElementById("inBucket").value = (cfg && cfg.Bucket) || DEFAULT_BUCKET;
+  document.getElementById("inRegion").value = (cfg && cfg.Region) || DEFAULT_REGION;
+  fillMeowSetupForm();
+  // 从本地代理打开时提示不用填 base_url
+  var banner = document.getElementById("proxyBanner");
+  if (banner && isViaProxy()) banner.style.display = "block";
+}
+function readSetupForm(){
+  return {
+    SecretId: document.getElementById("inSecretId").value.trim(),
+    SecretKey: document.getElementById("inSecretKey").value.trim(),
+    Bucket: document.getElementById("inBucket").value.trim() || DEFAULT_BUCKET,
+    Region: document.getElementById("inRegion").value.trim() || DEFAULT_REGION
+  };
+}
+function showSetup(){
+  fillSetupForm();
+  document.getElementById("setupPanel").classList.remove("hidden");
+  document.getElementById("mainPanel").classList.add("hidden");
+  document.getElementById("setupStatus").textContent = "";
+}
+
+async function testConnection(){
+  var st = document.getElementById("setupStatus");
+  st.textContent = "正在连接…";
+  st.className = "";
+  try{
+    await loadCOS();
+    var cfg = readSetupForm();
+    if (!cfg.SecretId || !cfg.SecretKey){
+      st.textContent = "请先填写 SecretId 和 SecretKey";
+      st.className = "err";
+      return;
+    }
+    saveCfg(cfg);
+    var cos = new window.COS({ SecretId: cfg.SecretId, SecretKey: cfg.SecretKey });
+    var data = await cosGetBucket(cos, { Bucket: cfg.Bucket, Region: cfg.Region, MaxKeys: 1000 });
+    var n = (data.Contents || []).length;
+    var msg = "连接成功，共 " + n + " 个对象";
+    if (String(data.IsTruncated) === "true") msg += "（超过 1000，仅显示前 1000）";
+    st.textContent = msg;
+    st.className = "ok";
+    toast(msg, "ok");
+  }catch(err){
+    var t = "连接失败：" + errText(err);
+    st.textContent = t;
+    st.className = "err";
+    toast(t, "err");
+  }
+}
+
+function saveAndEnter(){
+  var cfg = readSetupForm();
+  if (!cfg.SecretId || !cfg.SecretKey){
+    toast("请先填写 SecretId 和 SecretKey", "err");
+    return;
+  }
+  saveCfg(cfg);
+  enterMain();
+}
+
+function enterMain(){
+  document.getElementById("setupPanel").classList.add("hidden");
+  document.getElementById("mainPanel").classList.remove("hidden");
+  renderProgress();
+  renderAnchorSelect();
+}
+
+/* ==================== MeowID 设置面板 ==================== */
+function fillMeowSetupForm(){
+  var c = meowCfg();
+  document.getElementById("inMeowProjectId").value = c.project_id || "";
+  document.getElementById("inMeowApiKey").value = c.api_key || "";
+  document.getElementById("inMeowBaseUrl").value = c.base_url || "https://platform.meowid.net";
+  document.getElementById("inMeowThreshold").value = (typeof c.threshold === "number" ? c.threshold : 0.85);
+}
+function readMeowSetupForm(){
+  var th = parseFloat(document.getElementById("inMeowThreshold").value);
+  if (isNaN(th)) th = 0.85;
+  return {
+    project_id: document.getElementById("inMeowProjectId").value.trim(),
+    api_key: document.getElementById("inMeowApiKey").value.trim(),
+    base_url: document.getElementById("inMeowBaseUrl").value.trim() || "https://platform.meowid.net",
+    threshold: th
+  };
+}
+function meowCorsHint(err){
+  if (err && err._cors){
+    var via = "";
+    try{ via = location.protocol + "//" + location.host + location.pathname; }catch(e){}
+    if (!isViaProxy()){
+      return "请求失败：当前是 file:// 直接打开的页面，浏览器不允许它访问 MeowID（无 CORS 响应头）。\n" +
+             "请改用本地代理地址 http://127.0.0.1:8787 打开本页面。\n（当前页面：" + via + "）";
+    }
+    return "被跨域拦截(CORS)：即使走本地代理仍失败，请确认 meowid-proxy.js 正在运行。" +
+           "\n（当前页面：" + via + "，base_url=" + (meowCfg().base_url || "(同源)") + "）";
+  }
+  return null;
+}
+function meowAuthHint(err){
+  if (err && err._auth){
+    return "（密钥无效或被禁用，请检查 project_id / api_key 是否匹配）";
+  }
+  return "";
+}
+
+async function testMeowConnection(){
+  var st = document.getElementById("meowSetupStatus");
+  st.textContent = "正在连接…";
+  st.className = "";
+  try{
+    var cfg = readMeowSetupForm();
+    if (!cfg.project_id || !cfg.api_key){
+      st.textContent = "请先填写 project_id 和 api_key";
+      st.className = "err";
+      return;
+    }
+    saveMeowCfg(cfg);
+    var r = await meowFetch("/v1/projects/" + encodeURIComponent(cfg.project_id) + "/cats",
+      { method:"GET", headers: meowAuthHeaders() });
+    var cats = (r && r.body && Array.isArray(r.body)) ? r.body :
+      ((r && r.body && Array.isArray(r.body.items)) ? r.body.items : []);
+    var n = cats.length;
+    var msg = "连接成功，已有 " + n + " 只注册猫";
+    st.textContent = msg;
+    st.className = "ok";
+    toast(msg, "ok");
+  }catch(err){
+    var corsHint = meowCorsHint(err);
+    var t = corsHint ? corsHint : ("连接失败：" + meowErrText(err) + meowAuthHint(err));
+    console.error("[MeowID 测试连接]", err);
+    st.textContent = t;
+    st.className = "err";
+    toast(t, "err");
+  }
+}
+function saveMeowSetup(){
+  var cfg = readMeowSetupForm();
+  saveMeowCfg(cfg);
+  var st = document.getElementById("meowSetupStatus");
+  st.textContent = "已保存 MeowID 设置";
+  st.className = "ok";
+  toast("已保存 MeowID 设置", "ok");
+}
+
+/* ==================== MeowID API 端点 ==================== */
+// GET /v1/projects/{project_id}/cats → 返回数组
+async function meowListCats(){
+  var r = await meowFetch("/v1/projects/" + encodeURIComponent(meowCfg().project_id) + "/cats",
+    { method:"GET", headers: meowAuthHeaders() });
+  if (r && r.body && Array.isArray(r.body)) return r.body;
+  if (r && r.body && Array.isArray(r.body.items)) return r.body.items;
+  if (r && r.body && Array.isArray(r.body.data)) return r.body.data;
+  return [];
+}
+// POST /v1/projects/{project_id}/cats
+async function meowCreateCat(name, localId){
+  var body = { name: name, metadata: { local_id: localId }, active: true };
+  var r = await meowFetch("/v1/projects/" + encodeURIComponent(meowCfg().project_id) + "/cats",
+    { method:"POST", headers: meowAuthHeaders({ "Content-Type":"application/json" }),
+      body: JSON.stringify(body) });
+  var id = null;
+  if (r && r.body){
+    id = r.body.id || r.body.cat_id || (r.body.cat && r.body.cat.id) || r.body.uuid || null;
+  }
+  return { raw: r, id: id };
+}
+// 找 MeowID 猫：按 metadata.local_id 或 name 匹配
+async function meowFindCat(localId, name){
+  var cats = await meowListCats();
+  for (var i = 0; i < cats.length; i++){
+    var c = cats[i];
+    var meta = c.metadata || {};
+    if (meta.local_id === localId) return c;
+  }
+  for (var j = 0; j < cats.length; j++){
+    if (cats[j].name === name) return cats[j];
+  }
+  return null;
+}
+// POST /v1/projects/{project_id}/cats/{cat_id}/images → 202 + task_id
+async function meowEnrollImage(meowCatId, file){
+  var fd = new FormData();
+  fd.append("image", file, file.name || "image.jpg");
+  var r = await meowFetch("/v1/projects/" + encodeURIComponent(meowCfg().project_id) +
+    "/cats/" + encodeURIComponent(meowCatId) + "/images",
+    { method:"POST", headers: meowAuthHeaders(), body: fd });
+  var taskId = null;
+  if (r && r.body){
+    taskId = r.body.task_id || r.body.taskId || (r.body.task && r.body.task.id) || null;
+  }
+  return taskId;
+}
+// GET /v1/projects/{project_id}/tasks?limit=200&offset=0
+async function meowListTasks(){
+  var r = await meowFetch("/v1/projects/" + encodeURIComponent(meowCfg().project_id) + "/tasks?limit=200&offset=0",
+    { method:"GET", headers: meowAuthHeaders() });
+  var arr = null;
+  if (r && r.body){
+    if (Array.isArray(r.body)) arr = r.body;
+    else if (Array.isArray(r.body.tasks)) arr = r.body.tasks;
+    else if (Array.isArray(r.body.items)) arr = r.body.items;
+    else if (Array.isArray(r.body.data)) arr = r.body.data;
+  }
+  return arr || [];
+}
+// waiting_user 解除：POST /tasks/{id}/selection {candidate_index:N}
+// 实测必调：enroll 遇到多候选猫脸时会停在 waiting_user，不选就永远不 completed
+async function meowResolveSelection(taskId, candidateIndex){
+  var ctl = new AbortController();
+  var timer = setTimeout(function(){ ctl.abort(); }, 20000);
+  try{
+    var resp = await fetch(meowBaseUrl() + ("/v1/projects/" + encodeURIComponent(meowCfg().project_id) +
+      "/tasks/" + encodeURIComponent(taskId) + "/selection"), {
+      method: "POST",
+      headers: meowAuthHeaders({ "Content-Type":"application/json" }),
+      body: JSON.stringify({ candidate_index: candidateIndex === undefined ? 0 : candidateIndex }),
+      signal: ctl.signal
+    });
+    return resp.ok;
+  }catch(e){
+    return false;
+  }finally{
+    clearTimeout(timer);
+  }
+}
+// 轮询 enrollment 任务直到 completed/failed（自动处理 waiting_user）
+async function meowWaitTask(taskId, timeoutMs){
+  var start = Date.now();
+  var maxWait = timeoutMs || 90000;
+  var selectionsSent = 0;
+  while (Date.now() - start < maxWait){
+    var tasks = await meowListTasks();
+    var t = null;
+    for (var i = 0; i < tasks.length; i++){
+      var id = tasks[i].id || tasks[i].task_id || tasks[i]._id;
+      if (id === taskId){ t = tasks[i]; break; }
+    }
+    if (t){
+      var st = (t.status || t.state || "").toLowerCase();
+      if (st === "completed" || st === "succeeded" || st === "done" || t.completed === true || t.success === true){
+        return "completed";
+      }
+      if (st === "failed" || st === "error" || st === "cancelled" || t.failed === true || t.error){
+        return "failed";
+      }
+      if (st === "waiting_user"){
+        // 实测：多数情况选 candidate 0（主脸）即可放行
+        if (selectionsSent < 3){
+          selectionsSent++;
+          await meowResolveSelection(taskId, 0);
+          await sleep(800);
+          continue;
+        }
+      }
+    }
+    await sleep(1000);
+  }
+  return "timeout";
+}
+// POST /v1/projects/{project_id}/search?top_k=5 → 同步推理
+async function meowSearch(file, topK){
+  var fd = new FormData();
+  fd.append("image", file, file.name || "image.jpg");
+  var r = await meowFetch("/v1/projects/" + encodeURIComponent(meowCfg().project_id) + "/search?top_k=" + (topK || 5),
+    { method:"POST", headers: meowAuthHeaders(), body: fd });
+  return r;
+}
+
+/* ==================== MeowID search 结果防御性解析 ==================== */
+function pickNumber(v){
+  var n = parseFloat(v);
+  return isNaN(n) ? null : n;
+}
+// 从 matches 候选对象里读猫标识
+function catIdFromMatch(m){
+  if (!m || typeof m !== "object") return null;
+  if (m.id !== undefined && m.id !== null) return m.id;
+  if (m.cat_id !== undefined && m.cat_id !== null) return m.cat_id;
+  if (m.catId !== undefined && m.catId !== null) return m.catId;
+  if (m.cat !== undefined && m.cat !== null){
+    if (typeof m.cat === "object"){
+      if (m.cat.id !== undefined && m.cat.id !== null) return m.cat.id;
+      if (m.cat.cat_id !== undefined && m.cat.cat_id !== null) return m.cat.cat_id;
+      if (m.cat.name !== undefined && m.cat.name !== null) return m.cat.name;
+      return null;
+    }
+    return m.cat;
+  }
+  return null;
+}
+// 从 matches 候选对象里读相似度分数（不预设区间）
+function scoreFromMatch(m){
+  if (!m || typeof m !== "object") return null;
+  var keys = ["score","similarity","confidence","similarity_score","similarityScore","match_score","matchScore","probability","cosine","cosine_similarity"];
+  for (var i = 0; i < keys.length; i++){
+    if (m[keys[i]] !== undefined && m[keys[i]] !== null){
+      var n = pickNumber(m[keys[i]]);
+      if (n !== null) return n;
+    }
+  }
+  // 嵌套 cat.score / cat.similarity
+  var c = m.cat;
+  if (c && typeof c === "object"){
+    for (var j = 0; j < keys.length; j++){
+      if (c[keys[j]] !== undefined && c[keys[j]] !== null){
+        var n2 = pickNumber(c[keys[j]]);
+        if (n2 !== null) return n2;
+      }
+    }
+  }
+  return null;
+}
+// 解析 search 返回：返回 { unknown, matches:[{catId, score}], raw }
+function parseMeowSearchResult(body){
+  var unknown = null;
+  if (body && typeof body.unknown === "boolean") unknown = body.unknown;
+  else if (body && typeof body.unknown === "string") unknown = (body.unknown === "true" || body.unknown === "1");
+  var matchesRaw = [];
+  if (body){
+    if (Array.isArray(body.matches)) matchesRaw = body.matches;
+    else if (Array.isArray(body.candidates) && body.candidates.length){
+      // 回退：candidates 里可能嵌 matches
+      var c0 = body.candidates[0] || {};
+      if (Array.isArray(c0.matches)) matchesRaw = c0.matches;
+    }
+  }
+  var matches = [];
+  matchesRaw.forEach(function(m){
+    var catId = catIdFromMatch(m);
+    var score = scoreFromMatch(m);
+    if (catId || score !== null){
+      matches.push({ catId: catId, score: score, raw: m });
+    }
+  });
+  // 若 matches 为空但 top 层有猫标识字段（防御性）
+  if (matches.length === 0 && body){
+    var topCat = body.cat_id || body.catId || body.cat || body.top_cat || body.best_cat || null;
+    var topScore = scoreFromMatch(body);
+    if (topCat || topScore !== null){
+      matches.push({ catId: (topCat && typeof topCat === "object") ? (topCat.id || topCat.cat_id || topCat.name) : topCat,
+        score: topScore, raw: body });
+    }
+  }
+  return { unknown: unknown, matches: matches, raw: body };
+}
+
+/* ==================== 锚点筛选（筛更多同猫） ==================== */
+let stopSieve = false;
+let sieving = false;
+
+function renderAnchorSelect(){
+  var sel = document.getElementById("selAnchorCat");
+  if (!sel) return;
+  var cur = sel.value;
+  sel.innerHTML = "";
+  CATS.forEach(function(c){
+    var opt = document.createElement("option");
+    opt.value = c.id;
+    opt.textContent = c.name;
+    sel.appendChild(opt);
+  });
+  if (cur && CAT_BY_ID[cur]) sel.value = cur;
+}
+
+// 从 COS 拿一张照片的 File（优先 getObjectUrl+fetch，失败回退 getObject blob）
+async function fetchPhotoFile(cos, key){
+  try{
+    var url = await cosGetObjectUrl(cos, key);
+    var resp = await fetch(url);
+    if (resp.ok){
+      var blob = await resp.blob();
+      return new File([blob], key.split("/").pop() || "image.jpg", { type: blob.type || "image/jpeg" });
+    }
+  }catch(e){ /* fallthrough */ }
+  // 回退：COS getObject 拿二进制（不定 DataType，取 Buffer/ArrayBuffer）
+  var data = await new Promise(function(resolve, reject){
+    cos.getObject({ Bucket: getCfg().Bucket, Region: getCfg().Region, Key: key },
+      function(err, data){ if (err) reject(err); else resolve(data); });
+  });
+  var bytes = null;
+  if (data && data.Body){
+    var b = data.Body;
+    if (typeof b === "string"){
+      var b64 = b;
+      if (b64.indexOf(",") >= 0) b64 = b64.split(",")[1];
+      var bin = atob(b64);
+      bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    }else if (b instanceof ArrayBuffer){
+      bytes = new Uint8Array(b);
+    }else if (ArrayBuffer.isView(b)){
+      bytes = new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
+    }else if (b && b.buffer){
+      bytes = new Uint8Array(b.buffer, b.byteOffset || 0, b.byteLength || b.length);
+    }
+  }
+  if (!bytes) throw new Error("无法读取照片内容：" + key);
+  var type = IMG_RE.test(key) ? ("image/" + (key.match(/\\.(jpe?g|png|webp)$/i)[1] === "jpg" ? "jpeg" : key.match(/\\.(jpe?g|png|webp)$/i)[1])) : "image/jpeg";
+  return new File([bytes], key.split("/").pop() || "image.jpg", { type: type });
+}
+
+// 判定是否「明显领先 top2」
+// 实测（MeowID 真实返回）：matches[].score 同猫 = 1.0，异猫 = 0.007~0.053，天然差 20 倍以上。
+// 但仍要防两只猫分数接近（如 0.90 vs 0.88）时误标，因此要求绝对差 ≥ MARGIN。
+var AHEAD_MARGIN = 0.15;
+function clearlyAhead(top1Score, top2Score){
+  if (top1Score === null) return false;
+  if (top2Score === null || top2Score === undefined) return true;
+  return (top1Score - top2Score) >= AHEAD_MARGIN;
+}
+
+async function sieveSameCat(){
+  if (sieving){ toast("正在筛选中，请先停止", "err"); return; }
+  var sel = document.getElementById("selAnchorCat");
+  var anchorCatId = sel ? sel.value : null;
+  if (!anchorCatId || !CAT_BY_ID[anchorCatId]){
+    toast("请先选择一只猫", "err");
+    return;
+  }
+  var anchor = CAT_BY_ID[anchorCatId];
+  var cfg = meowCfg();
+  if (!cfg.project_id || !cfg.api_key){
+    toast("请先在「密钥设置」里填好 MeowID 的 project_id 和 api_key", "err");
+    return;
+  }
+  var p = loadProgress();
+  // 该猫已人工 assign 的照片
+  var anchors = Object.keys(p.photos).filter(function(k){
+    var r = p.photos[k];
+    return r && r.action === "assign" && r.cat_id === anchorCatId;
+  });
+  if (anchors.length === 0){
+    toast("请先手动认 1 张「" + anchor.name + "」的照片，再筛更多", "err");
+    return;
+  }
+  if (!scannedKeys.length){
+    toast("请先扫描照片", "err");
+    return;
+  }
+  // 尚未标注的照片
+  var pending = scannedKeys.filter(function(k){
+    var r = p.photos[k];
+    return !(r && r.action);
+  });  if (pending.length === 0){
+    toast("没有待筛选的照片了", "err");
+    return;
+  }
+  if (!confirm("将对 " + pending.length + " 张照片发起「" + anchor.name + "」的猫脸识别（锚点照片 " + anchors.length + " 张），按次计费。是否继续？")){
+    return;
+  }
+
+  var btn = document.getElementById("btnSieveSameCat");
+  var stopBtn = document.getElementById("btnStopAI");
+  btn.disabled = true;
+  stopBtn.disabled = false;
+  stopSieve = false;
+  sieving = true;
+  setStatus("准备「" + anchor.name + "」锚点底库…", "");
+
+  try{
+    await loadCOS();
+    var cos = makeCOS();
+    // 1. 确保 MeowID 猫存在（按 local_id / name 去重）
+    var map = getMeowMap();
+    var meowCatId = map[anchorCatId];
+    if (!meowCatId){
+      var existing = await meowFindCat(anchorCatId, anchor.name);
+      if (existing){
+        meowCatId = existing.id || existing.cat_id || existing.uuid;
+        map[anchorCatId] = meowCatId;
+        saveMeowMap(map);
+      }else{
+        var created = await meowCreateCat(anchor.name, anchorCatId);
+        meowCatId = created.id;
+        if (!meowCatId){
+          throw new Error("建猫失败，未拿到 MeowID cat id：" + JSON.stringify(created.raw && created.raw.body || {}));
+        }
+        map[anchorCatId] = meowCatId;
+        saveMeowMap(map);
+      }
+    }
+    // 2. enroll 该猫所有人工确认照片
+    setStatus("注册「" + anchor.name + "」的 " + anchors.length + " 张锚点照片…", "");
+    for (var a = 0; a < anchors.length; a++){
+      if (stopSieve) throw new Error("已停止");
+      var file = await fetchPhotoFile(cos, anchors[a]);
+      var taskId = await meowEnrollImage(meowCatId, file);
+      if (taskId){
+        var st = await meowWaitTask(taskId);
+        if (st === "failed"){
+          throw new Error("锚点照片注册失败（enrollment failed）：" + anchors[a]);
+        }
+      }
+      await sleep(200); // enrollment 间隔 ≥ 200ms
+      setStatus("注册锚点 " + (a+1) + " / " + anchors.length, "");
+    }
+
+    // 3. 对 pending 逐张 search
+    setStatus("开始识别 " + pending.length + " 张待筛照片…", "");
+    var threshold = cfg.threshold;
+    var autoCount = 0;
+    var suggCount = 0;
+    var pendingTotal = pending.length;
+    // 筛选专用进度条：从搜索循环开始计时（前面的 enroll 不参与 ETA 估算）
+    var sieveStartedAt = Date.now();
+    var sieveDone = 0;
+    showSieveBar(pendingTotal);
+    updateSieveBar(0, pendingTotal, 0, sieveStartedAt);
+    // 重绘节流：最多每 3 秒或每 10 张一次，且认猫弹窗打开时跳过
+    var GRID_REFRESH_MIN_MS = 3000;
+    var GRID_REFRESH_MIN_COUNT = 10;
+    var lastGridRefreshAt = 0;
+    var lastGridRefreshCount = 0;
+    var sieveStopped = false;
+    for (var i = 0; i < pendingTotal; i++){
+      if (stopSieve){
+        sieveStopped = true;
+        setStatus("已停止：识别了 " + i + " / " + pendingTotal + " 张", "");
+        break;
+      }
+      var key = pending[i];
+
+      // 【关键】每轮重新读最新进度：用户可能刚刚认了别的猫，
+      // 若仍用开头那份旧对象整份覆盖，会把用户中途的标注冲掉。
+      p = loadProgress();
+
+      // pending 是循环开始时的快照，这一张可能已被用户中途认领/跳过 → 尊重用户决定，跳过
+      var cur = p.photos[key];
+      if (cur && cur.action){
+        sieveDone++;
+        updateSieveBar(sieveDone, pendingTotal, autoCount, sieveStartedAt);
+        continue;
+      }
+
+      setStatus("识别 " + (i+1) + " / " + pendingTotal + "：" + key, "");
+      renderProgress();
+      try{
+        var f = await fetchPhotoFile(cos, key);
+        var sr = await meowSearch(f, 5);
+        var parsed = parseMeowSearchResult(sr && sr.body);
+        var matches = parsed.matches || [];
+        var top1 = matches[0] || null;
+        var top2 = matches[1] || null;
+
+        // 网络往返期间用户可能又标注了这张，写入前再取一次最新进度
+        p = loadProgress();
+        var recNow = p.photos[key];
+        if (recNow && recNow.action){
+          sieveDone++;
+          updateSieveBar(sieveDone, pendingTotal, autoCount, sieveStartedAt);
+          await sleep(600);
+          continue;
+        }
+
+        var rec = p.photos[key] || {};
+        if (top1 && top1.catId){
+          // 映射回本地 cat id：直接是本地 id 或经 MeowID map 反查
+          var localId = resolveLocalCatId(top1.catId, map);
+          var top1Score = top1.score;
+          var top2Score = top2 ? top2.score : null;
+          var rec2 = p.photos[key] || {};
+          // 存 AI 建议（供弹窗置顶高亮）
+          var sugg = (rec2.ai && rec2.ai.top) ? rec2.ai.top.slice() : [];
+          if (sugg.length === 0 && localId){
+            sugg.push({ cat_id: localId, score: top1Score });
+          }
+          rec2.ai = { score: top1Score, source: "meowid", top: sugg };
+          p.photos[key] = rec2;
+
+          // 判定是否自动 assign：top1 就是当前锚点猫，且 ≥ 阈值，且明显领先 top2
+          if (localId === anchorCatId && top1Score !== null && top1Score >= threshold && clearlyAhead(top1Score, top2Score)){
+            p.photos[key] = { action:"assign", cat_id: anchorCatId, applied:false, ai:{ score: top1Score, source: "meowid" } };
+            autoCount++;
+          }else{
+            // 不自动，但记录 top 候选（供弹窗建议）
+            if (localId){
+              var rec3 = p.photos[key] || {};
+              var tops = (rec3.ai && rec3.ai.top) ? rec3.ai.top.slice() : [];
+              tops.push({ cat_id: localId, score: top1Score });
+              rec3.ai = { score: top1Score, source: "meowid", top: tops };
+              p.photos[key] = rec3;
+              suggCount++;
+            }
+          }
+        }else{
+          // matches 为空或读不到猫标识 → 归待人工，但记 unknown
+          var rec4 = p.photos[key] || {};
+          rec4.ai = { score: top1 ? top1.score : null, source: "meowid", top: (rec4.ai && rec4.ai.top) || [] };
+          p.photos[key] = rec4;
+        }
+      }catch(err){
+        console.error("[MeowID search]", key, err);
+        setStatus("识别失败 " + key + "：" + meowErrText(err), "err");
+      }
+      saveProgress(p);
+      sieveDone++;
+      updateSieveBar(sieveDone, pendingTotal, autoCount, sieveStartedAt);
+      // 重绘节流：弹窗打开时不重绘（避免打断用户正在认的猫）
+      var nowTs = Date.now();
+      if (!modalKey && (sieveDone - lastGridRefreshCount >= GRID_REFRESH_MIN_COUNT ||
+                        nowTs - lastGridRefreshAt >= GRID_REFRESH_MIN_MS)){
+        lastGridRefreshAt = nowTs;
+        lastGridRefreshCount = sieveDone;
+        refreshBadges();
+      }
+      renderProgress();
+      await sleep(600); // 识别节流 ≥ 600ms
+    }
+
+    if (!sieveStopped){
+      setStatus("筛选完成：自动打标 " + autoCount + " 张，建议候选 " + suggCount + " 张，剩余 " + (pendingTotal - autoCount - suggCount) + " 张待人工", "ok");
+      toast("筛选完成：自动 " + autoCount + " 张 / 建议 " + suggCount + " 张", "ok");
+    }
+    refreshBadges();
+    renderProgress();
+  }catch(err){
+    if (err && err.message === "已停止"){
+      setStatus("已停止筛选", "");
+    }else{
+      var corsHint = meowCorsHint(err);
+      var t = corsHint ? corsHint : ("筛选失败：" + meowErrText(err) + meowAuthHint(err));
+      setStatus(t, "err");
+      toast(t, "err");
+    }
+  }finally{
+    sieving = false;
+    btn.disabled = false;
+    stopBtn.disabled = true;
+    hideSieveBar();
+  }
+}
+
+// 把 MeowID cat 标识（id/name）反查本地 cat id
+function resolveLocalCatId(meowCatId, map){
+  if (!meowCatId) return null;
+  // 直接命中本地 id
+  if (CAT_BY_ID[meowCatId]) return meowCatId;
+  // 经 map 反查（MeowID UUID → 本地 id）
+  for (var localId in map){
+    if (Object.prototype.hasOwnProperty.call(map, localId) && map[localId] === meowCatId){
+      return localId;
+    }
+  }
+  // 按猫名匹配（matches 可能只给 name）
+  var byName = null;
+  CATS.forEach(function(c){
+    if (c.name === meowCatId) byName = c.id;
+  });
+  return byName;
+}
+
+function stopSieveNow(){
+  stopSieve = true;
+  document.getElementById("btnStopAI").disabled = true;
+  setStatus("正在停止…", "");
+}
+
+/* ==================== 扫描照片 ==================== */
+let scannedKeys = [];
+let signedUrls = {};
+let scanCos = null;
+
+async function scanPhotos(){
+  var btn = document.getElementById("btnScan");
+  btn.disabled = true;
+  setStatus("正在扫描 compressed/ 图片…", "");
+  try{
+    await loadCOS();
+    scanCos = makeCOS();
+    var keys = await listAllKeys(scanCos, SOURCE_PREFIX);
+    var imgs = keys.filter(function(k){ return IMG_RE.test(k); }).sort();
+    if (imgs.length === 0){
+      setStatus("compressed/ 下没有找到图片", "err");
+      toast("没有找到图片", "err");
+      return;
+    }
+    scannedKeys = imgs;
+    signedUrls = {};
+    renderGrid(imgs);
+
+    for (var i = 0; i < imgs.length; i++){
+      setStatus("签名 " + (i+1) + " / " + imgs.length + "：" + imgs[i], "");
+      var url;
+      try{
+        url = await cosGetObjectUrl(scanCos, imgs[i]);
+      }catch(err){
+        url = null;
+      }
+      signedUrls[imgs[i]] = url;
+      var img = document.getElementById("img-" + i);
+      if (img){
+        if (url){ img.src = url; }
+        else { markBroken(img); }
+      }
+    }
+
+    var p = loadProgress();
+    p.total = imgs.length;
+    saveProgress(p);
+    renderProgress();
+    setStatus("扫描完成：共 " + imgs.length + " 张照片", "ok");
+    toast("扫描完成，共 " + imgs.length + " 张照片", "ok");
+  }catch(err){
+    setStatus("扫描失败：" + errText(err), "err");
+    toast("扫描失败：" + errText(err), "err");
+  }finally{
+    btn.disabled = false;
+  }
+}
+
+function markBroken(img){
+  var card = img.closest(".card");
+  if (card){ card.classList.add("broken"); }
+}
+
+function renderGrid(keys){
+  var grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  var p = loadProgress();
+  keys.forEach(function(key, i){
+    var card = document.createElement("div");
+    card.className = "card";
+    var img = document.createElement("img");
+    img.id = "img-" + i;
+    img.loading = "lazy";
+    img.alt = key;
+    if (signedUrls && signedUrls[key]){ img.src = signedUrls[key]; }
+    img.addEventListener("error", function(){ markBroken(img); });
+
+    var errDiv = document.createElement("div");
+    errDiv.className = "img-err";
+    errDiv.textContent = "加载失败";
+
+    var keyLabel = document.createElement("div");
+    keyLabel.className = "key-label";
+    keyLabel.textContent = key;
+
+    card.appendChild(img);
+    card.appendChild(errDiv);
+    card.appendChild(keyLabel);
+
+    var rec = p.photos[key];
+    if (rec && rec.action){
+      var isAI = !!(rec.ai && rec.ai.source === "meowid");
+      var badge = document.createElement("div");
+      badge.className = "badge" + (rec.action === "skip" ? " skip" : (isAI ? " ai" : ""));
+      badge.textContent = rec.action === "skip" ? "跳过"
+        : ((isAI ? "AI·" : "") + (CAT_BY_ID[rec.cat_id] ? CAT_BY_ID[rec.cat_id].name : rec.cat_id));
+      badge.style.background = rec.action === "skip" ? "#8A948E" : (isAI ? "#2E86DE" : catColor(rec.cat_id));
+      if (isAI) card.classList.add("ai-auto");
+      card.appendChild(badge);
+    }else if (rec && rec.ai && rec.ai.top && rec.ai.top.length){
+      // 有 AI 建议但未自动打标：蓝色半透明角标
+      var top = rec.ai.top[0];
+      var sugBadge = document.createElement("div");
+      sugBadge.className = "badge ai-sug";
+      sugBadge.textContent = "疑似·" + (CAT_BY_ID[top.cat_id] ? CAT_BY_ID[top.cat_id].name : top.cat_id);
+      card.appendChild(sugBadge);
+    }
+
+    card.addEventListener("click", function(){ openModal(key); });
+    grid.appendChild(card);
+  });
+}
+
+/* ==================== 认猫弹窗 ==================== */
+let modalKey = null;
+
+function openModal(key){
+  modalKey = key;
+  var img = document.getElementById("modalImg");
+  var url = signedUrls[key];
+  if (url){ img.src = url; img.style.display = "block"; }
+  else { img.style.display = "none"; }
+
+  renderModalCats();
+  hideNewCatForm();
+  document.getElementById("modal").classList.remove("hidden");
+}
+
+/* 重绘弹窗里的猫名按钮列表（新建猫后也要能重绘） */
+function renderModalCats(){
+  var wrap = document.getElementById("modalCats");
+  if (!wrap) return;
+  wrap.innerHTML = "";
+
+  // 收集 AI 建议（置顶高亮）
+  var p0 = loadProgress();
+  var rec0 = p0.photos[modalKey];
+  var suggIds = {};
+  var suggScores = {};
+  if (rec0 && rec0.ai && rec0.ai.top && rec0.ai.top.length){
+    rec0.ai.top.forEach(function(s){
+      if (s && s.cat_id){
+        suggIds[s.cat_id] = true;
+        if (suggScores[s.cat_id] === undefined && s.score !== undefined && s.score !== null){
+          suggScores[s.cat_id] = s.score;
+        }
+      }
+    });
+  }
+
+  // 建议的猫先放
+  CATS.forEach(function(c){
+    if (suggIds[c.id]){
+      var b = document.createElement("button");
+      b.className = "cat-btn sugg";
+      var label = document.createElement("span");
+      label.textContent = c.name;
+      var sc = document.createElement("span");
+      sc.className = "sugg-score";
+      sc.textContent = suggScores[c.id] !== undefined
+        ? ("疑似 · 相似度 " + Number(suggScores[c.id]).toFixed(2))
+        : "疑似";
+      b.appendChild(label);
+      b.appendChild(sc);
+      b.addEventListener("click", function(){ assignCat(c.id); });
+      wrap.appendChild(b);
+    }
+  });
+  // 其余猫按原顺序
+  CATS.forEach(function(c){
+    if (suggIds[c.id]) return;
+    var b = document.createElement("button");
+    b.className = "cat-btn";
+    b.textContent = c.name;
+    b.addEventListener("click", function(){ assignCat(c.id); });
+    wrap.appendChild(b);
+  });
+  var nb = document.createElement("button");
+  nb.className = "cat-btn new";
+  nb.textContent = "+ 新建猫";
+  nb.addEventListener("click", function(){ showNewCatForm(); });
+  wrap.appendChild(nb);
+}
+function closeModal(){
+  document.getElementById("modal").classList.add("hidden");
+  modalKey = null;
+}
+
+/* ==================== 新建猫 ==================== */
+let selectedColour = "orange";
+function hideNewCatForm(){
+  document.getElementById("newCatForm").classList.add("hidden");
+  document.getElementById("modalMainActions").classList.remove("hidden");
+}
+function showNewCatForm(){
+  document.getElementById("newCatForm").classList.remove("hidden");
+  document.getElementById("modalMainActions").classList.add("hidden");
+  var nameEl = document.getElementById("newCatName");
+  nameEl.value = "";
+  nameEl.focus();
+}
+function renderColourGrid(){
+  var wrap = document.getElementById("colourGrid");
+  wrap.innerHTML = "";
+  COLOURS.forEach(function(c){
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "colour-btn" + (c.marker === selectedColour ? " active" : "");
+    b.textContent = c.label;
+    b.addEventListener("click", function(){
+      selectedColour = c.marker;
+      renderColourGrid();
+    });
+    wrap.appendChild(b);
+  });
+}
+function colourLabel(marker){
+  for (var i = 0; i < COLOURS.length; i++){
+    if (COLOURS[i].marker === marker) return COLOURS[i].label;
+  }
+  return marker;
+}
+function nextCatNo(){
+  var maxNo = -1;
+  CATS.forEach(function(c){
+    var m = c._no ? String(c._no).match(/^c(\d+)$/) : null;
+    if (m){ maxNo = Math.max(maxNo, parseInt(m[1], 10)); }
+  });
+  return "c" + (maxNo + 1);
+}
+function nextCatId(){
+  var maxN = 11;
+  CATS.forEach(function(c){
+    var m = c.id ? String(c.id).match(/^demo-cat-(\d+)$/) : null;
+    if (m){ maxN = Math.max(maxN, parseInt(m[1], 10)); }
+  });
+  return "demo-cat-" + (maxN + 1);
+}
+function confirmNewCat(){
+  var name = document.getElementById("newCatName").value.trim();
+  if (!name){ toast("请输入猫名", "err"); return; }
+  var dup = CATS.find(function(c){ return c.name === name; });
+  if (dup){ toast("已存在同名猫", "err"); return; }
+
+  var iso = nowISO();
+  var cat = {
+    _id: nextCatId(),
+    _no: nextCatNo(),
+    name: name,
+    nickname: "",
+    campus: "南校园",
+    area: "",
+    birthday: "",
+    colour: colourLabel(selectedColour),
+    gender: "",
+    characteristics: "",
+    habit: "",
+    tutorial: "",
+    popularity: 0,
+    sterilized: false,
+    sterilized_time: null,
+    adopt: 0,
+    adopt_time: null,
+    missing: false,
+    missing_time: null,
+    to_star: false,
+    deceased_time: null,
+    relations: [],
+    haunts: [],
+    rating: {
+      count: 0,
+      scores: { r1:0, r2:0, r3:0, r4:0, r5:0 },
+      avgScore: 0,
+      avgScoreDisp: "0.0",
+      dimSums: { r1:0, r2:0, r3:0, r4:0, r5:0 },
+      dimCounts: { r1:0, r2:0, r3:0, r4:0, r5:0 },
+      dimAvg: { r1:0, r2:0, r3:0, r4:0, r5:0 }
+    },
+    photo_count_best: 0,
+    photo_count_total: 0,
+    comment_count: 0,
+    follow_count: 0,
+    latitude: 23.1,
+    longitude: 113.29,
+    mphoto: 0,
+    deleted: 0,
+    create_time: iso,
+    update_time: iso,
+    marker: selectedColour,
+    _custom: true
+  };
+
+  var custom = loadCustomCats();
+  custom.push(cat);
+  saveCustomCats(custom);
+  rebuildCats();
+  renderLegend();
+
+  // 重绘弹窗猫名按钮，让新猫立刻出现在列表里（不自动认领，由用户点选）
+  renderModalCats();
+  toast("已新建猫：" + name + "，点它的名字即可认领", "ok");
+}
+function cancelNewCat(){
+  hideNewCatForm();
+}
+
+function assignCat(catId){
+  if (!modalKey) return;
+  var p = loadProgress();
+  p.photos[modalKey] = { action:"assign", cat_id: catId, applied:false };
+  saveProgress(p);
+  closeModal();
+  refreshBadges();
+  renderProgress();
+  toast("已标注：" + (CAT_BY_ID[catId] ? CAT_BY_ID[catId].name : catId), "ok");
+}
+function skipPhoto(){
+  if (!modalKey) return;
+  var p = loadProgress();
+  p.photos[modalKey] = { action:"skip", cat_id: null, applied:false };
+  saveProgress(p);
+  closeModal();
+  refreshBadges();
+  renderProgress();
+  toast("已跳过", "ok");
+}
+
+function refreshBadges(){
+  if (!scannedKeys.length) return;
+  renderGrid(scannedKeys);
+}
+
+/* ==================== 应用结果 ==================== */
+async function applyResults(){
+  var btn = document.getElementById("btnApply");
+  btn.disabled = true;
+  setStatus("准备应用…", "");
+  try{
+    await loadCOS();
+    var cos = makeCOS();
+
+    var p = loadProgress();
+    var assigns = Object.keys(p.photos).filter(function(k){
+      var r = p.photos[k];
+      return r && r.action === "assign" && !r.applied;
+    });
+    if (assigns.length === 0){
+      setStatus("没有待应用的结果（请先扫描并认猫）", "");
+      toast("没有待应用的结果", "err");
+      return;
+    }
+    setStatus("读取 data/photo.json + data/cat.json…", "");
+
+    var photoJson = JSON.parse(String((await cosGetObject(cos, "data/photo.json")).Body));
+    var catJson = JSON.parse(String((await cosGetObject(cos, "data/cat.json")).Body));
+    var photoItems = photoJson.items || [];
+    var catItems = catJson.items || [];
+
+    // 合并本机新建的猫（_custom）进 cat.json items，按 _id 去重
+    loadCustomCats().forEach(function(customCat){
+      if (customCat && customCat._id && !catItems.some(function(c){ return c._id === customCat._id; })){
+        catItems.push(customCat);
+      }
+    });
+
+    var markerByCat = {};
+    photoItems.forEach(function(it){
+      if (it && it.cat_id && it.marker_type && markerByCat[it.cat_id] === undefined){
+        markerByCat[it.cat_id] = it.marker_type;
+      }
+    });
+    function markerOf(catId){
+      if (markerByCat[catId] !== undefined) return markerByCat[catId];
+      var c = CAT_BY_ID[catId];
+      return c ? c.marker : "orange";
+    }
+    function catOf(catId){
+      var found = catItems.find(function(c){ return c._id === catId; });
+      return found || CAT_BY_ID[catId] || null;
+    }
+
+    var maxN = 0;
+    photoItems.forEach(function(it){
+      if (it && it._id){
+        var m = String(it._id).match(/^relink-photo-(\d+)$/);
+        if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
+      }
+    });
+    var globalN = maxN + 1;
+
+    var catIds = Array.from(new Set(assigns.map(function(k){ return p.photos[k].cat_id; })));
+    var nextSeq = {};
+    for (var ci = 0; ci < catIds.length; ci++){
+      var cid = catIds[ci];
+      setStatus("统计 " + cid + " 现有照片序号…", "");
+      var keys = await listAllKeys(cos, "photos/" + cid + "/");
+      var maxSeq = 0;
+      keys.forEach(function(k){
+        var base = k.split("/").pop();
+        var m = base.match(/^(\d{1,})\.(jpe?g|png|webp)$/i);
+        if (m){
+          var n = parseInt(m[1], 10);
+          if (n > maxSeq) maxSeq = n;
+        }
+      });
+      nextSeq[cid] = maxSeq + 1;
+    }
+
+    var newPhotoRecords = [];
+    var catAssignCount = {};
+    var appliedKeys = [];
+
+    for (var i = 0; i < assigns.length; i++){
+      var key = assigns[i];
+      var catId = p.photos[key].cat_id;
+      var seq = nextSeq[catId];
+      var seqStr = String(seq).padStart(4, "0");
+      var destKey = "photos/" + catId + "/" + seqStr + ".jpg";
+
+      setStatus("复制 " + (i+1) + " / " + assigns.length + "：" + key, "");
+      await cosPutObjectCopy(cos, destKey, buildCopySource(key));
+
+      var cat = catOf(catId);
+      var url = publicUrl(destKey);
+      var rec = {
+        _id: "relink-photo-" + globalN,
+        cat_id: catId,
+        _openid: "relink",
+        userInfo: { nickName: "猫友", avatarUrl: "/pages/public/images/info/default_avatar.png" },
+        photo_id: url,
+        photo_compressed: url,
+        photo_watermark: url,
+        verified: true,
+        best: false,
+        photographer: "猫友",
+        shooting_date: nowDate(),
+        create_date: nowISO(),
+        mdate: nowISO(),
+        like_count: 0,
+        latitude: cat ? cat.latitude : null,
+        longitude: cat ? cat.longitude : null,
+        marker_type: markerOf(catId),
+        deleted: 0
+      };
+      newPhotoRecords.push(rec);
+      appliedKeys.push(key);
+      nextSeq[catId] = seq + 1;
+      globalN++;
+      catAssignCount[catId] = (catAssignCount[catId] || 0) + 1;
+    }
+
+    photoItems.push.apply(photoItems, newPhotoRecords);
+    photoJson.items = photoItems;
+
+    var affectedCatNames = [];
+    catItems.forEach(function(c){
+      if (catAssignCount[c._id]){
+        var add = catAssignCount[c._id];
+        c.photo_count_total = (typeof c.photo_count_total === "number" ? c.photo_count_total : 0) + add;
+        affectedCatNames.push(c.name + "(+" + add + ")");
+      }
+    });
+    catJson.items = catItems;
+
+    setStatus("上传 data/photo.json…", "");
+    await cosPutObject(cos, "data/photo.json", JSON.stringify(photoJson), "application/json; charset=utf-8");
+    setStatus("上传 data/cat.json…", "");
+    await cosPutObject(cos, "data/cat.json", JSON.stringify(catJson), "application/json; charset=utf-8");
+
+    appliedKeys.forEach(function(k){ p.photos[k].applied = true; });
+    saveProgress(p);
+    refreshBadges();
+    renderProgress();
+
+    var summary = "应用完成：新增 " + newPhotoRecords.length + " 条记录 / " + affectedCatNames.length + " 只猫";
+    if (affectedCatNames.length) summary += "（" + affectedCatNames.join("、") + "）";
+    setStatus(summary, "ok");
+    toast(summary, "ok");
+  }catch(err){
+    var t = "应用失败：" + errText(err);
+    setStatus(t, "err");
+    toast(t, "err");
+  }finally{
+    btn.disabled = false;
+  }
+}
+
+/* ==================== 清空重来 ==================== */
+function clearAll(){
+  if (!confirm("确定全部重来？将清空已认进度与 AI 底库，密钥和猫名单保留。")) return;
+  var p = loadProgress();
+  p.photos = {};
+  p.total = scannedKeys.length || 0;
+  saveProgress(p);
+  saveMeowMap({}); // 清 AI 底库映射
+  signedUrls = {};
+  if (scannedKeys.length){
+    renderGrid(scannedKeys);
+  }else{
+    document.getElementById("grid").innerHTML = "";
+  }
+  renderProgress();
+  renderAnchorSelect();
+  setStatus("已清空进度与 AI 底库", "");
+  toast("已清空，可以重新认猫", "ok");
+}
+
+/* ==================== 启动 ==================== */
+renderLegend();
+renderColourGrid();
+
+document.getElementById("btnTestConn").addEventListener("click", testConnection);
+document.getElementById("btnSaveEnter").addEventListener("click", saveAndEnter);
+document.getElementById("btnMeowTestConn").addEventListener("click", testMeowConnection);
+document.getElementById("btnMeowSave").addEventListener("click", saveMeowSetup);
+document.getElementById("btnScan").addEventListener("click", scanPhotos);
+document.getElementById("btnApply").addEventListener("click", applyResults);
+document.getElementById("btnSieveSameCat").addEventListener("click", sieveSameCat);
+document.getElementById("btnStopAI").addEventListener("click", stopSieveNow);
+document.getElementById("btnClear").addEventListener("click", clearAll);
+document.getElementById("btnSetup").addEventListener("click", showSetup);
+document.getElementById("btnSkip").addEventListener("click", skipPhoto);
+document.getElementById("btnCancel").addEventListener("click", closeModal);
+document.getElementById("btnNewCatOk").addEventListener("click", confirmNewCat);
+document.getElementById("btnNewCatCancel").addEventListener("click", cancelNewCat);
+document.getElementById("newCatName").addEventListener("keydown", function(e){
+  if (e.key === "Enter"){ e.preventDefault(); confirmNewCat(); }
+});
+document.getElementById("modal").addEventListener("click", function(e){
+  if (e.target === document.getElementById("modal")) closeModal();
+});
+
+(function boot(){
+  renderAnchorSelect();
+  var cfg = getCfg();
+  if (cfg && cfg.SecretId && cfg.SecretKey){
+    enterMain();
+  }else{
+    showSetup();
+  }
+})();
+</script>
+</body>
+</html>

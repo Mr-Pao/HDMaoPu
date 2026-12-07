@@ -212,26 +212,14 @@
     ]
   },
   "window": {
-    "backgroundColor": "#f7f7f7",
+    "backgroundColor": "#f7f7fa",
     "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#ffd101",
-    "navigationBarTitleText": "笃行猫谱",
-    "navigationBarTextStyle": "black"
+    "navigationBarBackgroundColor": "#0C5F03",
+    "navigationBarTitleText": "火大猫谱",
+    "navigationBarTextStyle": "white"
   },
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",
-  "requiredPrivateInfos": [
-    "getFuzzyLocation",
-    "chooseLocation"
-  ],
-  "permission": {
-    "scope.userLocation": {
-      "desc": "用于记录猫咪照片的拍摄位置，在地图上展示猫咪分布"
-    },
-    "scope.userFuzzyLocation": {
-      "desc": "用于记录猫咪照片的拍摄位置，在地图上展示猫咪分布"
-    }
-  },
   "__usePrivacyCheck__": true,
   "embeddedAppIdList": [
     "wxebadf544ddae62cb",

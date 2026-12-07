@@ -1,0 +1,275 @@
+[
+  {
+    "page": "pages/genealogy/genealogy",
+    "ok": true,
+    "errors": [],
+    "warnings": 4,
+    "exception": null
+  },
+  {
+    "page": "pages/genealogy/addPhoto/addPhoto",
+    "ok": true,
+    "errors": [],
+    "warnings": 1,
+    "exception": null
+  },
+  {
+    "page": "pages/genealogy/detailCat/detailCat",
+    "ok": true,
+    "errors": [],
+    "warnings": 13,
+    "exception": null
+  },
+  {
+    "page": "pages/genealogy/commentBoard/commentBoard",
+    "ok": true,
+    "errors": [],
+    "warnings": 1,
+    "exception": null
+  },
+  {
+    "page": "pages/genealogy/feedbackDetail/feedbackDetail",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/genealogy/detailCat/badgeDetail/badgeDetail",
+    "ok": true,
+    "errors": [],
+    "warnings": 1,
+    "exception": null
+  },
+  {
+    "page": "pages/genealogy/detailCat/ratingDetail/ratingDetail",
+    "ok": true,
+    "errors": [],
+    "warnings": 1,
+    "exception": null
+  },
+  {
+    "page": "pages/info/info",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/info/reward/reward",
+    "ok": true,
+    "errors": [],
+    "warnings": 1,
+    "exception": null
+  },
+  {
+    "page": "pages/info/feedback/feedback",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/info/feedback/myFeedback/myFeedback",
+    "ok": true,
+    "errors": [],
+    "warnings": 1,
+    "exception": null
+  },
+  {
+    "page": "pages/info/devTeam/devTeam",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/info/userInfo/userInfo",
+    "ok": true,
+    "errors": [],
+    "warnings": 5,
+    "exception": null
+  },
+  {
+    "page": "pages/info/agreement/agreement",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/info/myFollowCats/myFollowCats",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/followFeed/followFeed",
+    "ok": true,
+    "errors": [],
+    "warnings": 1,
+    "exception": null
+  },
+  {
+    "page": "pages/news/news",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/news/detailNews/detailNews",
+    "ok": true,
+    "errors": [],
+    "warnings": 1,
+    "exception": null
+  },
+  {
+    "page": "pages/news/modifyNews/modifyNews",
+    "ok": true,
+    "errors": [],
+    "warnings": 1,
+    "exception": null
+  },
+  {
+    "page": "pages/news/createNews/createNews",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/news/sciDetail/sciDetail",
+    "ok": true,
+    "errors": [],
+    "warnings": 2,
+    "exception": null
+  },
+  {
+    "page": "pages/leaderboard/leaderboard",
+    "ok": true,
+    "errors": [],
+    "warnings": 1,
+    "exception": null
+  },
+  {
+    "page": "pages/manage/imProcess/imProcess",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/manage/checkPhotos/checkPhotos",
+    "ok": true,
+    "errors": [],
+    "warnings": 1,
+    "exception": null
+  },
+  {
+    "page": "pages/manage/filters/filters",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/manage/checkFeedbacks/checkFeedbacks",
+    "ok": true,
+    "errors": [],
+    "warnings": 1,
+    "exception": null
+  },
+  {
+    "page": "pages/manage/replyFeedback/replyFeedback",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/manage/pageSettings/pageSettings",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/manage/badgeDef/badgeDef",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/manage/badgeDef/addBadgeDef/addBadgeDef",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/manage/badgeCode/badgeCode",
+    "ok": true,
+    "errors": [],
+    "warnings": 2,
+    "exception": null
+  },
+  {
+    "page": "pages/manage/badgeCode/addBadgeCode/addBadgeCode",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/manage/catManage/catManage",
+    "ok": true,
+    "errors": [],
+    "warnings": 1,
+    "exception": null
+  },
+  {
+    "page": "pages/manage/review/review",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/manage/admin/admin",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  },
+  {
+    "page": "pages/manage/dashboard/dashboard",
+    "ok": true,
+    "errors": [],
+    "warnings": 2,
+    "exception": null
+  },
+  {
+    "page": "pages/packageA/pages/recognize/recognize",
+    "ok": true,
+    "errors": [],
+    "warnings": 1,
+    "exception": null
+  },
+  {
+    "page": "pages/packageA/pages/info/badge/badge",
+    "ok": true,
+    "errors": [],
+    "warnings": 7,
+    "exception": null
+  },
+  {
+    "page": "pages/packageA/pages/info/badge/badgeHistory/badgeHistory",
+    "ok": true,
+    "errors": [],
+    "warnings": 0,
+    "exception": null
+  }
+]

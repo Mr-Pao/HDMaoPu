@@ -107,7 +107,7 @@
 
           <view class="field-label field-required">小程序名称</view>
           <input class="field-input" value="{{profile.name}}" data-field="name" bindinput="onProfileInput"
-                 maxlength="20" placeholder="例如：笃行猫谱" />
+                 maxlength="20" placeholder="例如：火大猫谱" />
 
           <view class="field-label">一句话简介</view>
           <input class="field-input" value="{{profile.desc}}" data-field="desc" bindinput="onProfileInput"

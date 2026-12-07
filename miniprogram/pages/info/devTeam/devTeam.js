@@ -8,7 +8,7 @@ Page({
    */
   data: {
     text_cfg: text_cfg,
-    github_link: "https://github.com/sysucats/zhongdamaopu",
+    github_link: "https://github.com/Mr-Pao/HDMaoPu",
     update_log: [{
       version: "v2.1.2",
       content: [

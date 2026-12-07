@@ -43,18 +43,31 @@ function run(args, { capture = false } = {}) {
 }
 
 // 1. 种子数据：maintenance/initDatabase 是唯一数据源，转成 JS 模块（cpt 只打包 .js）
+// 支持 .json（jsonl，每行一个文档）与 .jsonl（每行一个文档）两种扩展名。
 function syncSeed() {
   const src = path.join(ROOT, 'maintenance/initDatabase')
-  const read = (name) => fs.readFileSync(path.join(src, name), 'utf8')
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => JSON.parse(line))
-  const data = { science: read('science.json'), setting: read('setting.json') }
+  const read = (name) => {
+    const file = [name, name.replace(/\.json$/, '.jsonl')].find((f) => fs.existsSync(path.join(src, f)))
+    if (!file) return []
+    return fs.readFileSync(path.join(src, file), 'utf8')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => JSON.parse(line))
+  }
+  const data = {
+    science: read('science.json'),
+    setting: read('setting.json'),
+    cat: read('cat.json'),
+    photo: read('photo.json'),
+    comment: read('comment.json'),
+    news: read('news.json'),
+  }
   const out = '// 由 maintenance/scripts/deploy.mjs 从 maintenance/initDatabase 生成，勿手改。\n'
     + `module.exports = ${JSON.stringify(data, null, 2)}\n`
   fs.writeFileSync(path.join(ROOT, 'functionsCloud/unionOp/seedData.js'), out)
-  console.log(`种子数据已生成 → functionsCloud/unionOp/seedData.js（science ${data.science.length} 条 / setting ${data.setting.length} 条）`)
+  const parts = Object.entries(data).map(([k, v]) => `${k} ${v.length} 条`).join(' / ')
+  console.log(`种子数据已生成 → functionsCloud/unionOp/seedData.js（${parts}）`)
 }
 
 // 2. 远端已有哪些函数（输出带 ANSI 颜色和进度帧，先洗掉）
