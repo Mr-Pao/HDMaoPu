@@ -4,16 +4,16 @@ page {
    * 次按钮：灰底深字；禁用：灰底灰字；删除：灰底红字或红底白字。
    */
   /* 浅底按钮的深色文字。 */
-  --color-primary-text: #92400E;
+  --color-primary-text: #0C5F03;
   /* 主题色底上再暗一档的文字（选中态胶囊），用于 25rpx 以下的小字。 */
-  --color-primary-ink: #3a2f00;
+  --color-primary-ink: #073c02;
   /* 主题按钮按下时的底色，不用作浅底文字。 */
-  --color-primary-dark: #dfb600;
+  --color-primary-dark: #084602;
   /* 主按钮底色。 */
-  --color-primary: #ffd101;
+  --color-primary: #0C5F03;
   /* 浅主题底色，配 primary-text。 */
-  --color-primary-light: #fffced;
-  --color-primary-bg: #fffef7;
+  --color-primary-light: #e8f3e6;
+  --color-primary-bg: #f2f8f1;
 
   --color-white-dark: #fafafa;
   /* 普通卡片底色。 */

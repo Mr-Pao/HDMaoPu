@@ -212,11 +212,11 @@
     ]
   },
   "window": {
-    "backgroundColor": "#f7f7f7",
+    "backgroundColor": "#f7f7fa",
     "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#ffd101",
+    "navigationBarBackgroundColor": "#0C5F03",
     "navigationBarTitleText": "火大猫谱",
-    "navigationBarTextStyle": "black"
+    "navigationBarTextStyle": "white"
   },
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",
