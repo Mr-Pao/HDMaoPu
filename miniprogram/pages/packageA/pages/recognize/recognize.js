@@ -18,6 +18,10 @@ const app = getApp();
 
 // MeowID 开放平台默认地址，配置里没写 apiBase 时用它兜底
 const DEFAULT_API_BASE = 'https://platform.meowid.net';
+// 兜底默认值：线上 setting 还没写入 MeowID 配置时，直接用它们启用识猫。
+// 等管理后台能正常填写后，setting 里的值会优先于这里。
+const DEFAULT_PROJECT_ID = '0627e727-c9c1-4194-a896-545c5106b676';
+const DEFAULT_API_KEY = 'mk_live_7f530ff5217c0123_LiHDRBN8vZb3IhP7IGEiYQZkJLsrRQyTkQYCh2geOng';
 // 一次识别最多展示几只候选
 const MAX_DISPLAY = 5;
 // 上传超时：MeowID 首次推理冷启动可能很慢，别设太短
@@ -118,8 +122,8 @@ Page({
     apiBase = apiBase.replace(/\/+$/, '');
     const topK = parseInt(settings.topK, 10);
     this.jsData.apiBase = apiBase;
-    this.jsData.projectId = (settings.projectId || '').trim();
-    this.jsData.apiKey = (settings.apiKey || '').trim();
+    this.jsData.projectId = (settings.projectId || DEFAULT_PROJECT_ID).trim();
+    this.jsData.apiKey = (settings.apiKey || DEFAULT_API_KEY).trim();
     this.jsData.topK = isNaN(topK) || topK <= 0 ? 3 : Math.min(topK, 20);
     this.jsData.configLoaded = true;
   },
