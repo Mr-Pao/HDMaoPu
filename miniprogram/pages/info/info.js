@@ -149,6 +149,7 @@ function selfAppid() {
 Page({
   data: {
     logo_img,
+    statusBarHeight: 20,
     friendApps: [],
     // 跑马灯：每行一个 transform 位移的轨道，offset/dur 由页面按格推进
     flRows: [],
@@ -313,6 +314,12 @@ Page({
   },
 
   onLoad: async function (options) {
+    // 沉浸式导航栏：顶部无系统标题栏，用状态栏高度给品牌区兜底
+    try {
+      const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+      this.setData({ statusBarHeight: win.statusBarHeight || 20 });
+    } catch (e) {}
+
     // 友链管理页保存后会发 friendLinksUpdated：这里只记一笔，回到本页 onShow 时再重载
     this.onFriendLinksUpdated = () => { this._friendLinksDirty = true; };
     app.globalData.eventBus.$on('friendLinksUpdated', this.onFriendLinksUpdated);
