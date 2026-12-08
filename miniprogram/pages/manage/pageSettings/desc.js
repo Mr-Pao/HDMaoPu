@@ -237,16 +237,31 @@ module.exports = {
     },
   },
   recognize: {
-    tip: "识猫页设置",
+    tip: "识猫页设置（MeowID 平台）",
     showRecognizeBtn: {
       type: "bool",
       tip: "是否显示识猫按钮",
       default: true
     },
-    secretKey: {
+    apiBase: {
       type: "text",
-      tip: "识猫接口秘钥",
-      default: "key"
+      tip: "MeowID 接口地址",
+      default: "https://platform.meowid.net"
+    },
+    projectId: {
+      type: "text",
+      tip: "MeowID 项目 ID",
+      default: ""
+    },
+    apiKey: {
+      type: "text",
+      tip: "MeowID API Key",
+      default: ""
+    },
+    topK: {
+      type: "number",
+      tip: "一次最多返回几只候选（建议 3）",
+      default: 3
     },
   }
 }

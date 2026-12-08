@@ -3,7 +3,6 @@ import {
   cat_status_adopt
 } from "../../../../config";
 import {
-  hex_sha256,
   randomInt
 } from "../../../../utils/utils";
 import {
@@ -12,11 +11,20 @@ import {
 } from "../../../../utils/page";
 
 import drawUtils from "../../../../utils/draw";
-import { signPhotoUrls } from  "../../../../utils/cat";
-import api from "../../../../utils/cloudApi";
+import { signPhotoUrls } from "../../../../utils/cat";
 
 const share_text = text_cfg.app_name + ' - ' + text_cfg.recognize.share_tip;
 const app = getApp();
+
+// MeowID 开放平台默认地址，配置里没写 apiBase 时用它兜底
+const DEFAULT_API_BASE = 'https://platform.meowid.net';
+// 一次识别最多展示几只候选
+const MAX_DISPLAY = 5;
+// 上传超时：MeowID 首次推理冷启动可能很慢，别设太短
+const UPLOAD_TIMEOUT = 90 * 1000;
+// 平台偶发连接重置，重试一次能把成功率拉回来不少
+const MAX_UPLOAD_ATTEMPTS = 2;
+
 Page({
 
   /**
@@ -35,9 +43,9 @@ Page({
     colourList: ['所有花色'],
     colourIndex: 0,
     catList: [], // 展示的猫猫列表
-    catBoxList: [], // 展示的猫猫框列表
-    catIdx: null, // 在有多只猫猫的图片中，识别的猫猫的编号
     showResultBox: false, // 用来配合动画延时展示resultBox
+    resultTitle: '', // 结果区标题（认出来 / 没认出来 / 没猫）
+    showNoCatIcon: false, // 没检测到猫时显示提示图标
     showAdBox: true, // 展示banner广告
     ad: {},
     text_cfg: text_cfg,
@@ -47,16 +55,35 @@ Page({
   },
 
   jsData: {
-    // 接口秘钥，onShow中从数据库拉取。
-    secretKey: null,
-    canvasSideLen: 500,
-    // 图片长宽比，在compresPhoto函数中记录。用于重新映射后端返回的catBox位置信息。
-    widthHeightRatio: null,
-    // 接口返回的识别结果。展示的结果为在此基础上筛选。
+    // MeowID 接口设置，onShow 中从数据库拉取。
+    apiBase: null,
+    projectId: null,
+    apiKey: null,
+    topK: 3,
+    configLoaded: false,
+    canvasSideLen: 720,
+    // 最后一次接口返回的原始信息（用于区分「没检测到猫」和「没认出来」）
+    lastSearch: null,
+    // 接口返回的候选猫猫（已查过本地 cat 集合），展示的结果为在此基础上筛选。
     recognizeResults: [],
   },
 
   async onLoad() {
+    // 页面顶层的 jsData 是复杂对象，新版基础库实例化时可能把它丢掉，
+    // 这里在 onLoad 时兜底补回，避免 loadRecognizeSettings 里写 this.jsData 抛 TypeError。
+    if (!this.jsData) {
+      this.jsData = {
+        apiBase: null,
+        projectId: null,
+        apiKey: null,
+        topK: 3,
+        configLoaded: false,
+        canvasSideLen: 720,
+        lastSearch: null,
+        recognizeResults: []
+      };
+    }
+
     var res = await loadFilter();
     console.log('filterRes:', res);
     this.setData({
@@ -76,15 +103,30 @@ Page({
   },
 
   async onShow() {
-    if (!this.jsData.secretKey) {
-      var settings = await getGlobalSettings('recognize');
-      this.jsData.secretKey = settings.secretKey;
-      await this.recognizeChatImage();
-    } else { // 没杀后台回到聊天重新识别的情况
-      this.recognizeChatImage()
-    }
+    await this.loadRecognizeSettings();
+    // 从聊天素材打开时自动识别（scene 1173）
+    this.recognizeChatImage();
   },
 
+  // 读取识猫接口配置（MeowID：apiBase / projectId / apiKey / topK）
+  async loadRecognizeSettings() {
+    let settings = await getGlobalSettings('recognize') || {};
+    let apiBase = (settings.apiBase || DEFAULT_API_BASE).trim();
+    if (apiBase && !/^https?:\/\//i.test(apiBase)) {
+      apiBase = 'https://' + apiBase;
+    }
+    apiBase = apiBase.replace(/\/+$/, '');
+    const topK = parseInt(settings.topK, 10);
+    this.jsData.apiBase = apiBase;
+    this.jsData.projectId = (settings.projectId || '').trim();
+    this.jsData.apiKey = (settings.apiKey || '').trim();
+    this.jsData.topK = isNaN(topK) || topK <= 0 ? 3 : Math.min(topK, 20);
+    this.jsData.configLoaded = true;
+  },
+
+  hasRecognizeConfig() {
+    return !!(this.jsData.projectId && this.jsData.apiKey);
+  },
 
   recognizeChatImage() {
     var launchOptions = wx.getEnterOptionsSync();
@@ -92,7 +134,11 @@ Page({
     if (launchOptions.scene !== 1173) {
       return;
     }
-    var chatImage = launchOptions.forwardMaterials[0].path;
+    var materials = launchOptions.forwardMaterials;
+    if (!materials || !materials.length || !materials[0].path) {
+      return;
+    }
+    var chatImage = materials[0].path;
     if (this.data.photoPath === chatImage) {
       // 已经识别了
       return;
@@ -146,60 +192,139 @@ Page({
     });
   },
 
+  toastTip(title, duration) {
+    wx.showToast({
+      icon: 'none',
+      title: title,
+      duration: duration || 2500,
+      mask: true
+    });
+  },
+
+  // 把 MeowID 的响应统一成候选数组。
+  // 单猫时后端可能直接返回扁平对象（没有 candidates 包裹），这里一并兼容。
+  extractCandidates(resp) {
+    if (!resp) return [];
+    if (Array.isArray(resp.candidates)) {
+      return resp.candidates;
+    }
+    return [resp];
+  },
+
   async recognizePhoto() {
     // 检查接口设置
-    if (!this.jsData.secretKey) {
-      wx.showToast({
-        icon: 'error',
-        title: '出错了'
-      });
-      console.log("no secretKey");
+    if (!this.jsData.configLoaded) {
+      await this.loadRecognizeSettings();
+    }
+    if (!this.hasRecognizeConfig()) {
+      this.toastTip(text_cfg.recognize.no_config_tip);
       return;
     }
+
     wx.showLoading({
       title: '翻阅猫谱中...',
       mask: true
     });
-    // 压缩图片
-    const compressPhotoPath = await this.compressPhoto();
 
-    const compressPhotoInfo = await wx.getImageInfo({
-      src: compressPhotoPath,
-    });
-    this.jsData.compressPhotoInfo = compressPhotoInfo;
-    console.log("compressPhotoInfo", compressPhotoInfo);
-
-    // 计算签名
-    const photoBase64 = wx.getFileSystemManager().readFileSync(compressPhotoPath, 'base64');
-    console.log(photoBase64);
-    const timestamp = Math.round(new Date().getTime() / 1000);
-    const signature = hex_sha256(photoBase64 + timestamp + this.jsData.secretKey);
-    // 调用云函数 catFace 进行识别
-    const params = {
-      photoBase64: photoBase64,
-      signature: signature,
-      timestamp: timestamp,
-    };
-    if (this.data.catIdx !== null) {
-      params.catIdx = this.data.catIdx; // 保留 tapCatBox 重新识别某只猫的能力
-    }
-    console.log(params);
+    let compressPhotoPath;
     try {
-      const res = await api.catFace(params);
-      if (res && res.ok === true) {
-        await this.loadRecognizeResult(res.data);
-      } else {
-        throw res;
-      }
+      compressPhotoPath = await this.compressPhoto();
     } catch (err) {
-      console.log('get error from catFace:', err);
       wx.hideLoading();
-      wx.showToast({
-        icon: 'error',
-        title: '出错了'
-      });
-      wx.reportMonitor('recognizeCatPhotoError', 1);
+      this.toastTip(text_cfg.recognize.network_tip);
+      return;
     }
+
+    // 平台（Cloudflare 后面）经常要几十秒才回，且偶发连接重置，
+    // 所以这里失败会重试一次；4xx 是确定性错误，不重试。
+    let lastErr = null;
+    for (let attempt = 1; attempt <= MAX_UPLOAD_ATTEMPTS; attempt++) {
+      let resp;
+      try {
+        resp = await this.uploadCatPhoto(compressPhotoPath);
+      } catch (err) {
+        lastErr = err;
+        continue;
+      }
+
+      let body = null;
+      try {
+        body = JSON.parse(resp.data);
+      } catch (err) {
+        body = null;
+      }
+
+      if (resp.statusCode == 200 && body) {
+        this.loadRecognizeResult(body);
+        return;
+      }
+      if (resp.statusCode != 200 && resp.statusCode < 500) {
+        wx.hideLoading();
+        this.toastTip(this.describeError(resp.statusCode, body), 3500);
+        wx.reportMonitor('recognizeCatPhotoError', 1);
+        return;
+      }
+      lastErr = { errMsg: 'HTTP ' + resp.statusCode };
+    }
+
+    wx.hideLoading();
+    // 非正式版把底层 errMsg 一起显示：域名白名单（url not in domain list）、
+    // 证书、超时等问题只有看原文才分得清
+    const errMsg = (lastErr && lastErr.errMsg) || '';
+    const isDev = __wxConfig.envVersion !== 'release';
+    const tip = isDev && errMsg
+      ? text_cfg.recognize.network_tip + '（' + errMsg + '）'
+      : text_cfg.recognize.network_tip;
+    this.toastTip(tip, isDev ? 6000 : 2500);
+    wx.reportMonitor('recognizeCatPhotoError', 1);
+  },
+
+  // 单次上传，成功/失败都走 resolve/reject，方便外层统一重试
+  uploadCatPhoto(filePath) {
+    const { apiBase, projectId, apiKey, topK } = this.jsData;
+    const url = `${apiBase}/v1/projects/${encodeURIComponent(projectId)}/search?top_k=${topK}`;
+    return new Promise((resolve, reject) => {
+      wx.uploadFile({
+        filePath: filePath,
+        name: 'image', // MeowID 的 multipart 字段名固定为 image
+        url: url,
+        header: {
+          // MeowID 只认 Authorization: Bearer <api key>
+          Authorization: 'Bearer ' + apiKey
+        },
+        timeout: UPLOAD_TIMEOUT,
+        success: resolve,
+        fail: reject
+      });
+    });
+  },
+
+  // 把接口错误翻译成人话
+  describeError(statusCode, body) {
+    const detail = body && body.detail;
+    const code = (detail && detail.code) || (body && body.code) || '';
+    if (code === 'project_mismatch') {
+      return text_cfg.recognize.project_mismatch_tip;
+    }
+    if (code === 'invalid_api_key') {
+      return text_cfg.recognize.key_invalid_tip;
+    }
+    if (code === 'AUTH_SESSION_EXPIRED') {
+      return text_cfg.recognize.key_expired_tip;
+    }
+    if (detail && typeof detail === 'object' && detail.message) {
+      return detail.message;
+    }
+    if (typeof detail === 'string' && detail) {
+      return detail;
+    }
+    if (statusCode === 413) {
+      return text_cfg.recognize.too_large_tip;
+    }
+    if (statusCode === 429) {
+      return text_cfg.recognize.rate_limit_tip;
+    }
+    return text_cfg.recognize.network_tip;
   },
 
   async compressPhoto() {
@@ -208,13 +333,11 @@ Page({
       src: this.data.photoPath,
     });
     console.log('photo info:', photoInfo);
-    // 记录图片长宽比。用于重新映射后端返回的catBox位置信息。
-    this.jsData.widthHeightRatio = photoInfo.width / photoInfo.height;
     // 使用canvas方法压缩图片
     const { canvasSideLen } = this.jsData;
     const drawRate = Math.max(photoInfo.width, photoInfo.height) / canvasSideLen; // 计算缩放比
-    const drawWidth = photoInfo.width / drawRate;
-    const drawHeight = photoInfo.height / drawRate;
+    const drawWidth = Math.round(photoInfo.width / drawRate);
+    const drawHeight = Math.round(photoInfo.height / drawRate);
     if (!this.jsData.ctx) {
       const { ctx, canvas } = await drawUtils.initCanvas('#canvasForCompress');
       this.jsData.ctx = ctx;
@@ -234,42 +357,117 @@ Page({
     return compressPhotoPath;
   },
 
-  async loadRecognizeResult(result) {
-    // 解析猫猫框
-    let catBoxes = result.catBoxes;
-    let catBoxList = [];
-    const previewSideLen = 675; // view#previewArea的长宽rpx值
-    const compressSideLen = this.jsData.canvasSideLen; // 上传到后台的图片的长边长度
-    const ratio = previewSideLen / compressSideLen; // 缩放比
-    const { compressPhotoInfo } = this.jsData;
-    for (let catBox of catBoxes) {
-      let xOffset = 0, yOffset = 0;
-      // 短边由于居中会产生offset
-      if (this.jsData.widthHeightRatio < 1) {
-        xOffset = previewSideLen * ((1 - this.jsData.widthHeightRatio) / 2);
-      } else {
-        yOffset = previewSideLen * ((1 - 1 / this.jsData.widthHeightRatio) / 2);
+  async loadRecognizeResult(resp) {
+    const candidates = this.extractCandidates(resp);
+    const faceDetected = candidates.some(c => c && c.face_detected);
+    this.jsData.lastSearch = {
+      faceDetected: faceDetected,
+      unknown: candidates.some(c => c && c.unknown),
+    };
+
+    // 拍平所有候选的 matches，按相似度从高到低排
+    let matches = [];
+    for (const candidate of candidates) {
+      if (candidate && Array.isArray(candidate.matches)) {
+        matches = matches.concat(candidate.matches);
       }
-      console.log(catBox, ratio, xOffset, yOffset, previewSideLen);
-
-      // PC端压缩后的照片，尺寸不一定是500
-      const realDrawRate = compressSideLen / Math.max(compressPhotoInfo.width, compressPhotoInfo.height);
-
-      catBoxList.push({
-        x: catBox.xmin * realDrawRate * ratio + xOffset,
-        y: catBox.ymin * realDrawRate * ratio + yOffset,
-        width: (catBox.xmax - catBox.xmin) * realDrawRate * ratio,
-        height: (catBox.ymax - catBox.ymin) * realDrawRate * ratio
-      });
     }
-    console.log("cat box list:", catBoxList);
-    this.setData({
-      catBoxList: catBoxList
+    matches.sort((a, b) => (b.score || 0) - (a.score || 0));
+    // 同一只猫只保留最高分那一条
+    const seen = {};
+    matches = matches.filter(m => {
+      if (!m || !m.cat_id || seen[m.cat_id]) return false;
+      seen[m.cat_id] = true;
+      return true;
     });
-    // 识别结果
-    this.jsData.recognizeResults = await Promise.all(result.recognizeResults.map(this.getCatInfo));
-    await this.pickCatList();
+
+    // 并行查本地猫谱，查不到的（本地没注册这只猫）直接丢掉
+    const cats = await Promise.all(matches.map(m => this.getCatInfo(m)));
+    this.jsData.recognizeResults = cats.filter(c => !!c);
+
+    await this.applyFilterAndShow();
+  },
+
+  catFilter(res) {
+    //点击筛选picker
+    var type = res.currentTarget.dataset.type;
+    // picker 返回的是字符串，统一转成数字，避免筛选与回滚时索引类型不一致
+    var value = parseInt(res.detail.value, 10);
+    if (isNaN(value) || value < 0) {
+      value = this.data[type + 'Index'];
+    }
+    this.setData({
+      [type + 'IndexOld']: this.data[type + 'Index'],
+      lastFilterType: type,
+      [type + 'Index']: value
+    })
+    this.applyFilterAndShow();
+  },
+
+  // 按位置/花色筛选，生成展示列表（直接用接口给的相似度，不再做 softmax）
+  filterCatList() {
+    const choseCampus = this.data.campusList[this.data.campusIndex];
+    const choseColour = this.data.colourList[this.data.colourIndex];
+    return this.jsData.recognizeResults.filter(cat => {
+      const campusOk = choseCampus === '所有校区' || cat.campus === choseCampus;
+      const colourOk = choseColour === '所有花色' || cat.colour === choseColour;
+      return campusOk && colourOk;
+    });
+  },
+
+  async applyFilterAndShow() {
+    wx.showLoading({
+      title: '筛选中...',
+    });
+
+    const filtered = this.filterCatList();
+    const lastSearch = this.jsData.lastSearch || {};
+
+    if (filtered.length === 0) {
+      wx.hideLoading();
+      // 筛选没结果时回滚选项；识别本身没结果是正常情况，不回滚
+      if (this.jsData.recognizeResults.length > 0 && this.data.lastFilterType) {
+        this.setData({
+          [this.data.lastFilterType + 'Index']: this.data[this.data.lastFilterType + "IndexOld"]
+        });
+        this.toastTip('找不到这样的猫猫，试试换个选项吧', 2000);
+        return false;
+      }
+      this.setData({
+        catList: [],
+        showNoCatIcon: !lastSearch.faceDetected,
+        // 没检测到猫时只靠上方的 tip 图标行提示，标题留空避免文案重复；
+        // 检测到猫但没匹配上时，才用标题提示「没录入猫谱」。
+        resultTitle: lastSearch.faceDetected
+          ? text_cfg.recognize.unrecognized_tip
+          : '',
+        showResultBox: false,
+      });
+      // 结果区上移的动画留一点时间
+      const that = this;
+      setTimeout(() => {
+        that.setData({ showResultBox: true });
+      }, 300);
+      return false;
+    }
+
+    const displayList = [];
+    for (let index = 0; index < filtered.length && index < MAX_DISPLAY; index++) {
+      const catInfo = filtered[index];
+      catInfo.photo = await this.getCatPhoto(catInfo);
+      displayList.push(catInfo);
+    }
+
     wx.hideLoading();
+    this.setData({
+      catList: displayList,
+      showNoCatIcon: false,
+      resultTitle: displayList.length === 1
+        ? text_cfg.recognize.single_cat_rec_tip
+        : text_cfg.recognize.multi_cat_rec_tip,
+      showResultBox: false,
+    });
+
     // 在布局完成上移后展示resultBox
     const that = this;
     setTimeout(() => {
@@ -277,111 +475,58 @@ Page({
         showResultBox: true,
       });
     }, 500);
+    return true;
   },
 
-  catFilter(res) {
-    //点击筛选picker
-    var type = res.currentTarget.dataset.type;
-    this.setData({
-      [type + 'IndexOld']: this.data[type + 'Index'],
-      lastFilterType: type,
-      [type + 'Index']: res.detail.value
-    })
-    this.pickCatList();
-  },
-
-  async pickCatList() {
-    wx.showLoading({
-      title: '筛选中...',
-    })
-
-    const that = this;
-    console.log("recognizeResults:", this.jsData.recognizeResults);
-    const choseCampus = that.data.campusList[that.data.campusIndex];
-    const choseColour = that.data.colourList[that.data.colourIndex];
-    const catList = this.jsData.recognizeResults.filter(cat => {
-      if ((choseCampus === cat.campus || choseCampus === "所有校区") && (choseColour === cat.colour || choseColour === "所有花色")) {
-        return true; //筛选结果
-      }
-    });
-
-    console.log("catList:", catList);
-    if (catList.length === 0) {
-      wx.hideLoading();
-      this.setData({
-        [this.data.lastFilterType + 'Index']: this.data[this.data.lastFilterType + "IndexOld"] // 无筛选结果，恢复原选项
-      })
-      wx.showToast({
-        title: '找不到这样的猫猫，试试换个选项吧',
-        duration: 2000,
-        icon: 'none',
-        mask: true
-      })
-      return false;
-    } else {
-      this.calculateSoftmaxProb(catList);
-    }
-
-    let displayList = [];
-    // 少于maxNum只全部展示；多于maxNum：最多maxNum只，最少minNum只，去除概率太低的
-    const minProb = 0.001;
-    const minNum = 3;
-    const maxNum = 5;
-
-    if (catList.length <= maxNum) {
-      for (let index = 0; index < catList.length; index++) {
-        const catInfo = catList[index];
-        catInfo.photo = await this.getCatPhoto(catInfo);
-        displayList.push(catInfo);
-      }
-    } else {
-      for (let index = 0; index < maxNum; index++) {
-        if (catList[index].prob > minProb || index < minNum) {
-          const catInfo = catList[index];
-          catInfo.photo = await this.getCatPhoto(catInfo);
-          displayList.push(catInfo);
-        } else {
-          break;
-        }
+  // MeowID 的 cat_id 是建档时服务端生成的，猫谱本地主键是 _id。
+  // 优先用 cat 集合的 meowid_id 对上，其次兼容「直接把 _id 当 cat_id 注册」，
+  // 最后按猫名兜底（手工在控制台建的同名猫）。
+  async getCatInfo(match) {
+    let catInfo = null;
+    if (match.cat_id) {
+      const { result: byMeowid } = await app.cloud.db.collection('cat').findOne({ meowid_id: match.cat_id });
+      catInfo = byMeowid;
+      if (!catInfo) {
+        const { result: byId } = await app.cloud.db.collection('cat').findOne({ _id: match.cat_id });
+        catInfo = byId;
       }
     }
-
-    this.setData({
-      catList: displayList
-    });
-    wx.hideLoading();
-  },
-
-  // 根据模型输出的得分（即每个对象的score属性）计算softmax概率，并将结果放到原对象的prob属性上
-  calculateSoftmaxProb(catList) {
-    // const scores = catList.map(item => item.score);
-    // const maxScore = scores.reduce((prev, cur) => Math.max(prev, cur));
-    // const expScoreSum = scores.reduce((prev, cur) => prev + Math.exp(cur - maxScore), 0);
-    catList.forEach(item => {
-      // 目前的 yolo 识猫模型，会直接输出概率，不需要再次 softmax
-      item.prob = item.score;
-      // item.prob = Math.exp(item.score - maxScore) / expScoreSum;
-    });
-  },
-
-  async getCatInfo(cat) {
-    const { result: catInfo } = await app.cloud.db.collection('cat').findOne({ _id: cat.catID });
-    catInfo.score = cat.score;
+    if (!catInfo && match.cat_name) {
+      const { result: byName } = await app.cloud.db.collection('cat').findOne({ name: match.cat_name });
+      catInfo = byName;
+    }
+    if (!catInfo) {
+      return null;
+    }
+    // 直接用接口返回的相似度（0-1），页面上用 prob 展示
+    catInfo.prob = match.score;
+    catInfo.support = match.support;
     return catInfo;
   },
 
   async getCatPhoto(catInfo) {
-    // 从精选照片里随机挑选一张
-    const query = {
+    // 优先从精选照片里随机挑一张
+    const best = await this.queryOnePhoto({
       cat_id: catInfo._id,
       verified: true,
       best: true
-    };
-    var total = catInfo.photo_count_best;
-    var index = randomInt(0, total);
-    var { result: photoURL } = await app.cloud.db.collection('photo').findOne(query, { skip: index });
-    const signedPhotoURL = await signPhotoUrls(photoURL);
-    return signedPhotoURL;
+    }, catInfo.photo_count_best);
+    if (best) return best;
+    // 没有精选图就退而求其次，随便拿一张过审的
+    return await this.queryOnePhoto({
+      cat_id: catInfo._id,
+      verified: true
+    }, catInfo.photo_count_total);
+  },
+
+  async queryOnePhoto(query, count) {
+    const total = Math.max(1, parseInt(count, 10) || 1);
+    const index = randomInt(0, total);
+    const { result: photo } = await app.cloud.db.collection('photo').findOne(query, { skip: index });
+    if (photo) return await signPhotoUrls(photo);
+    // skip 越界（计数不准）时退回第一条
+    const { result: fallback } = await app.cloud.db.collection('photo').findOne(query);
+    return fallback ? await signPhotoUrls(fallback) : null;
   },
 
   async choosePhoto() {
@@ -401,13 +546,15 @@ Page({
   },
 
   reset() {
+    this.jsData.recognizeResults = [];
+    this.jsData.lastSearch = null;
     this.setData({
       photoPath: null,
       photoBase64: null,
-      catBoxList: [],
       catList: [],
-      catIdx: null,
       showResultBox: false,
+      resultTitle: '',
+      showNoCatIcon: false,
       campusIndex: 0,
       colourIndex: 0
     });
@@ -456,23 +603,10 @@ Page({
     });
   },
 
-  tapCatBox(e) {
-    const index = e.currentTarget.dataset.index;
-    const currentCatIdx = this.data.catIdx in this.data.catBoxList ? this.data.catIdx : 0;
-    if (index !== currentCatIdx) {
-      this.setData({
-        catList: [],
-        showResultBox: false,
-        catIdx: index,
-      });
-      this.recognizePhoto();
-    }
-  },
-
   onShareAppMessage() {
     return {
       title: share_text,
-      imageUrl: '/pages/public/images/recognize/share_cover.jpg'
+      imageUrl: '/pages/packageA/pages/images/recognize/share_cover.jpg'
     };
   },
   onShareTimeline: function () {
