@@ -63,3 +63,4 @@ release-notes-*.md
 functionsCloud/testRunner/
 functionsCloud/migrate/secret.js
 .secrets/
+.env
