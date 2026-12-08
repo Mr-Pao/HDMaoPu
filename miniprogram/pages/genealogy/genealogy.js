@@ -76,6 +76,9 @@ Page({
     loadnomore: false,
     adopt_desc: config.cat_status_adopt,
     adopt_count: 0,
+    total_count: 0,
+    new_count: 0,
+    hero_mode: '',
     ad_show: {},
     ad: {},
     newsList: [],
@@ -468,7 +471,7 @@ Page({
     
     await Promise.all([
       this.loadMoreCats(),
-      this.countWaitingAdopt(),
+      this.loadStats(),
       this.setFCampusCache()
     ]);
     
@@ -513,6 +516,7 @@ Page({
       d.photo = undefined; // 首图稍后由 loadCatPhoto 按需拉取
       // 卡片上花色单独成胶囊，特征行只放其余描述
       d.traits_string = [].concat(d.characteristics || []).filter(Boolean).join('，'); // 可能是数组也可能是字符串
+      d.trait_text = d.traits_string;
       
       if (d.mphoto) {
         const modified_date = new Date(d.mphoto);
@@ -713,15 +717,9 @@ Page({
   clickCatCard(e, isCatId) {
     const cat_id = isCatId ? e : e.currentTarget.dataset.cat_id;
     const index = this.data.cats.findIndex(cat => cat._id == cat_id);
-
-    // scene 深链（isCatId=true）直接跳详情，不走展开（无列表数据，不带首屏缓存）
-    if (isCatId) {
-      this.toDetailPage(cat_id);
-      return;
-    }
-
+    if (isCatId) { this.toDetailPage(cat_id); return; }
     if (index === -1) return;
-    this.toggleExpand(index);
+    this.toDetailPage(cat_id, this.data.cats[index]);
   },
 
   // 展开/收起卡片：展开时加 wide 样式 + 平滑滚动到顶部 + 显示动作按钮；再次点击进入详情相册
@@ -1148,6 +1146,14 @@ Page({
       filters_count,
     });
     
+    // 数据看板卡三格筛选：待领养 / 本月新增
+    if (this.data.hero_mode === 'adopt') {
+      const value = config.cat_status_adopt.indexOf(config.cat_status_adopt_target);
+      conditions.push({ adopt: value });
+    } else if (this.data.hero_mode === 'new') {
+      conditions.push({ create_time: { $gte: this.getMonthStartISO() } });
+    }
+
     // 添加软删除过滤条件
     conditions.push({ deleted: { $ne: 1 } });
     // 单键条件直接拍平合并，尽量不产生 $and
@@ -1275,6 +1281,37 @@ Page({
     const value = config.cat_status_adopt.indexOf(target);
     const { result: adopt_count } = await app.cloud.db.collection('cat').count({ adopt: value, deleted: { $ne: 1 } });
     this.setData({ adopt_count });
+  },
+
+  getMonthStartISO() {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  },
+
+  async loadStats() {
+    const target = config.cat_status_adopt_target;
+    const value = config.cat_status_adopt.indexOf(target);
+    const [adoptRes, totalRes, newRes] = await Promise.all([
+      app.cloud.db.collection('cat').count({ adopt: value, deleted: { $ne: 1 } }),
+      app.cloud.db.collection('cat').count({ deleted: { $ne: 1 } }),
+      app.cloud.db.collection('cat').count({ create_time: { $gte: this.getMonthStartISO() }, deleted: { $ne: 1 } })
+    ]);
+    this.setData({
+      adopt_count: adoptRes.result || 0,
+      total_count: totalRes.result || 0,
+      new_count: newRes.result || 0
+    });
+  },
+
+  async heroFilter(e) {
+    const type = e.currentTarget.dataset.type;
+    const hero_mode = type === 'all' ? '' : type;
+    await this.setData({ hero_mode });
+    await this.reloadCats();
+  },
+
+  toDashboard() {
+    wx.navigateTo({ url: '/pages/info/dashboard/dashboard' });
   },
 
   async clickAdoptBtn() {

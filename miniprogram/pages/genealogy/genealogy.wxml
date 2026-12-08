@@ -10,7 +10,10 @@
 
 <!-- 自定义导航栏：小程序名字靠左，和胶囊同一行 -->
 <view class='nav-bar'>
-  <view class='nav-title'>{{text_cfg.app_name}}</view>
+  <view class='nav-l'>
+    <text class='nav-k'>MAOPU / CAMPUS CAT</text>
+    <text class='nav-t'>{{text_cfg.app_name}}</text>
+  </view>
 </view>
 
 <!-- 搜索栏浮在卡片列表上方，卡片滚动时从磨砂玻璃下面经过；滚过阈值后收进导航栏，列表重新加载时展开（见 collapseNav.wxs） -->
@@ -109,88 +112,67 @@
     </view>
   </scroll-view>
 
-  <block wx:for='{{cats}}' wx:key="_id">
-    <view class='card {{expandedCatIndex === index ? "wide" : ""}}' id="card-{{index}}" bindtap='clickCatCard' bindlongpress='bindManageCat' data-cat_id='{{item._id}}' data-index='{{index}}'>
-      <view class='image {{item.to_star? "to_star": ""}} {{!item.photo_count_best ? "no-photo" : ""}}'>
-        <!-- 无封面：暖色插画铺满占位区，有照片的猫不渲染 -->
-        <image wx:if='{{!item.photo_count_best}}' class='no-cover-art' src='/pages/public/images/card/no_cover.jpg' mode='aspectFill'></image>
-        <image
-          bindload="bindImageLoaded"
-          mode='{{expandedCatIndex === index && item.panDistance > 0 ? "widthFix" : "aspectFill"}}'
-          src='{{item.photo.photo_compressed || item.photo.photo_id}}'
-          data-index="{{index}}"
-          class="{{expandedCatIndex === index && item.panDistance > 0 ? 'pan-animate' : 'mode-fill'}}"
-          style="--pan-distance: {{item.panDistance || 0}}px; --pan-duration: {{item.panDuration || 6}}s;"
-        ></image>
-        <!-- 新照片：左上角磨砂胶囊，点「详情相册」后消失 -->
-        <view class='photo-chip new-photo' wx:if="{{item.mphoto_new}}"><view class='new-dot'></view>{{text_cfg.genealogy.new_photo_tip}}<text class='new-photo-time' wx:if="{{item.mphoto_ago}}">· {{item.mphoto_ago}}</text></view>
-        <!-- 展开时右上角"管理"按钮（仅管理员） -->
-        <view wx:if="{{expandedCatIndex === index && isManager}}" class="photo-chip card-manage-btn" catchtap='clickManageBtn' data-cat_id='{{item._id}}'>管理</view>
-
-        <!-- 照片底部渐隐：名字 / 状态·花色·位置 / 拍摄者 -->
-        <view class='photo-overlay'>
-          <view class='overlay-head'>
-            <text class='name'>{{item.name}}</text>
-            <block wx:if='{{item.gender}}'>
-              <image mode='aspectFill' class='gender' wx:if='{{item.gender === "公"}}' src="/pages/public/images/card/card/male.png"></image>
-              <image mode='aspectFill' class='gender' wx:if='{{item.gender === "母"}}' src="/pages/public/images/card/card/female.png"></image>
-            </block>
-            <view class='overlay-counts'>
-              <view class='count'>
-                <view class='iconfont icon-fire'></view>
-                <text>{{item.popularity + (item.photo_count_total? item.photo_count_total * photoPopWeight: 0) }}</text>
-              </view>
-              <view class='count' wx:if="{{item.comment_count}}">
-                <view class='iconfont icon-chat'></view>
-                <text>{{item.comment_count}}</text>
-              </view>
-            </view>
-          </view>
-          <view class='overlay-chips'>
-            <view class="cat-status-rows" wx:if="{{cs.list(item, 'list', text_cfg, adopt_desc).length}}" aria-label="{{cs.label(cs.list(item, 'list', text_cfg, adopt_desc))}}">
-              <view wx:for="{{cs.rows(item, 'list', text_cfg, adopt_desc)}}" wx:for-item="row" wx:key="key"
-                    class="cat-status-list cat-status-joined">
-                <view wx:for="{{row.items}}" wx:for-item="status" wx:key="key"
-                      class="tag cat-status-tag status-{{status.tone}}"><text>{{status.text}}</text></view>
-              </view>
-            </view>
-            <view class='tag overlay-chip' wx:if="{{item.colour}}">{{item.colour}}</view>
-            <view class='tag overlay-chip' wx:if="{{item.campus || item.area}}"><view class='iconfont icon-map-pin'></view>{{item.campus}}{{item.area}}</view>
-          </view>
-          <view class='overlay-credit' wx:if='{{!item.photo_count_best || item.photo_count_best === 0}}'>{{text_cfg.genealogy.no_photo_tip}}</view>
-          <view class='overlay-credit' wx:else>{{item.photo.photo_id? (text_cfg.genealogy.photo_by_tip + (item.photo.photographer ||(item.photo.userInfo? item.photo.userInfo.nickName: text_cfg.genealogy.photo_by_unknow_tip))): text_cfg.genealogy.photo_loading_tip}}</view>
-        </view>
+  <!-- 数据看板卡 -->
+  <view class='hero' bindtap='toDashboard'>
+    <view class='hero-head'>
+      <view class='hero-k'>CAMPUS CAT INDEX</view>
+      <view class='hero-link'>
+        <text class='hero-link-t'>数据看板</text>
+        <text class='hero-link-arrow'>›</text>
       </view>
+    </view>
+    <view class='hero-row'>
+      <view class='hero-cell {{hero_mode === "" ? "on" : ""}}' catchtap='heroFilter' data-type='all'>
+        <text class='hero-n'>{{total_count || catsMax || cats.length}}</text>
+        <text class='hero-k2'>在册</text>
+      </view>
+      <view class='hero-cell {{hero_mode === "adopt" ? "on" : ""}}' catchtap='heroFilter' data-type='adopt'>
+        <text class='hero-n hero-n--accent'>{{adopt_count || 0}}</text>
+        <text class='hero-k2'>待领养</text>
+      </view>
+      <view class='hero-cell {{hero_mode === "new" ? "on" : ""}}' catchtap='heroFilter' data-type='new'>
+        <text class='hero-n'>{{new_count || 0}}</text>
+        <text class='hero-k2'>本月新增</text>
+      </view>
+    </view>
+  </view>
 
-      <view class='info' hover-class="hoverInfo">
-        <view class='line' wx:if="{{item.birthday}}">
-          <view class='iconfont icon-clock'></view>
-          <text>{{item.birthday}}</text>
+  <block wx:for='{{cats}}' wx:key="_id">
+    <view class='row {{item.to_star? "row--star": ""}}' bindtap='clickCatCard' bindlongpress='bindManageCat' data-cat_id='{{item._id}}' data-index='{{index}}'>
+      <view class='row-pic'>
+        <image class='row-img' bindload="bindImageLoaded" mode='aspectFill' src='{{item.photo.photo_compressed || item.photo.photo_id}}' data-index="{{index}}" lazy-load="{{true}}"></image>
+        <view class='row-new' wx:if="{{item.mphoto_new}}">{{text_cfg.genealogy.new_photo_tip}}</view>
+        <view class='row-new row-new--empty' wx:elif='{{!item.photo_count_best || item.photo_count_best === 0}}'>{{text_cfg.genealogy.no_photo_tip}}</view>
+      </view>
+      <view class='row-main'>
+        <view class='row-top'>
+          <text class='row-name'>{{item.name}}</text>
+          <image mode='aspectFill' class='row-sex' wx:if='{{item.gender === "公"}}' src="/pages/public/images/card/card/male.png"></image>
+          <image mode='aspectFill' class='row-sex' wx:if='{{item.gender === "母"}}' src="/pages/public/images/card/card/female.png"></image>
+          <view class='row-adopt' wx:if='{{item.adopt}}'>{{adopt_desc[item.adopt]}}</view>
+          <view class='row-star' wx:if='{{item.to_star}}'>{{text_cfg.genealogy.to_star_tip}}</view>
         </view>
-        <view class='line' wx:if="{{item.traits_string}}">
-          <view class='iconfont icon-relation'></view>
-          <text>{{item.traits_string}}</text>
+        <view class='row-traits'>
+          <view class='row-trait-v' wx:if='{{item.trait_text}}'>{{item.trait_text}}</view>
+          <view class='row-trait-v row-trait-v--empty' wx:else>{{text_cfg.genealogy.traits_empty_tip}}</view>
         </view>
-        <view class='line' wx:if="{{item.habit}}">
-          <view class='iconfont icon-heart'></view>
-          <text>{{item.habit}}</text>
+        <view class='row-meta'>
+          <text class='row-chip' wx:if='{{item.colour}}'>{{item.colour}}</text>
+          <text class='row-meta-t'>{{item.area ? item.campus + ' ' + item.area : (item.campus || '-')}}</text>
         </view>
-        <!-- 上方无任何信息行时去掉分割线与上留白，只留底栏页码 -->
-        <view class='info-foot {{(item.birthday || item.traits_string || item.habit) ? "" : "no-detail"}}'>
-          <view class="stars" wx:if="{{item.rating}}">
-            <view class="one-star {{item.rating.avgScore >= j+1 ? '' : 'gray'}}"  wx:for="*****" wx:key="*this" wx:for-item="y" wx:for-index="j">
-              <image src="/pages/public/images/button/rating_star.svg" mode="aspectFill"/>
-            </view>
-            <view class="score">{{item.rating.avgScoreDisp || '0.0'}}</view>
+        <view class='row-score'>
+          <text class='row-score-v'>{{item.rating.avgScoreDisp || '0.0'}}</text>
+          <view class='row-bar'>
+            <view class='row-bar-fill' style='width: {{(item.rating.avgScore || 0) / 5 * 100}}%'></view>
           </view>
-          <view class='index'>{{index+1}} / {{catsMax}}</view>
+          <text class='row-score-k'>猫德</text>
         </view>
-
-        <!-- 展开时底部动作按钮：上传喵照（可选）/ 便利贴墙（可选）/ 详情相册（始终显示，主操作） -->
-        <view wx:if="{{expandedCatIndex === index}}" class="card-action-row">
-          <button wx:if="{{canUpload}}" class="form-button medium card-action-btn" catchtap='clickUploadBtn' data-cat_id='{{item._id}}'>上传喵照</button>
-          <button wx:if="{{canComment}}" class="form-button medium card-action-btn" catchtap='clickCommentBtn' data-cat_id='{{item._id}}'>便利贴墙</button>
-          <button class="form-button medium primary card-action-btn" catchtap='clickDetailBtn' data-cat_id='{{item._id}}'>详情相册</button>
+        <view class='row-nums'>
+          <text class='row-num'>{{item.comment_count || 0}}<text class='row-num-k'>便利贴</text></text>
+          <text class='row-sep'>|</text>
+          <text class='row-num'>{{item.photo_count_total || 0}}<text class='row-num-k'>照片</text></text>
+          <text class='row-sep'>|</text>
+          <text class='row-num'>{{item.like_count || 0}}<text class='row-num-k'>点赞</text></text>
         </view>
       </view>
     </view>
