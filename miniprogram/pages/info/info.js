@@ -183,6 +183,10 @@ Page({
         label: "开发团队",
         path: "/pages/info/devTeam/devTeam",
       }, {
+        icon: "/pages/public/images/info/btn/history.svg",
+        label: "版本记录",
+        path: "/pages/info/versionLog/versionLog",
+      }, {
         icon: "/pages/public/images/info/btn/reward.svg",
         label: "投喂罐头",
         path: "/pages/info/reward/reward",

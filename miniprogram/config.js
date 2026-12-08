@@ -153,7 +153,11 @@ module.exports = {
     // 开发团队页，pages/info/devTeam/devTeam
     dev_team: {
       share_tip: "开发团队",
-      team: "程序开发：渔政、蓝卷、XD、zJ、ArcherJo、yw、lauzeyu、xuannfx、LightHouse-1024\n资料维护：Lo\n初期资料整理：hehe、玥琪、大米\n以及各校区猫群的小伙伴~\n非常欢迎新朋友加入设计开发哇~！",
+      team: "非常欢迎新朋友加入设计开发哇~！",
+    },
+    // 版本记录页，pages/info/versionLog/versionLog
+    version_log: {
+      share_tip: "版本记录",
     },
     // 识猫页，pages/recognize/recognize
     recognize: {

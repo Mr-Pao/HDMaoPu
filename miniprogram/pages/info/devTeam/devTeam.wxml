@@ -1,23 +1,20 @@
-<view class="content-page">
-  <view class="content-card">
-    <view class="content-title">开发团队</view>
-    <view class="content-text"><text selectable="{{true}}">{{text_cfg.dev_team.team}}</text></view>
+<view class="dev-page">
+  <view class="block">
+    <view class="block-tag">本校开发</view>
+    <view class="desc">
+      <text>一只袍 </text>
+      <text class="hl" bindtap="copyWechat">Pao_Leo</text>
+      <text>\n</text>
+      <text>{{text_cfg.dev_team.team}}</text>
+    </view>
   </view>
 
-  <view class="content-card">
-    <view class="content-title">开源代码</view>
-    <view class="content-text">小程序代码开源啦！配备部署教程~</view>
-    <button class="source-row" bindtap="copyOpenSourceLink" aria-label="复制开源链接">
-      <text class="iconfont icon-copy source-copy"></text>
-      <text class="source-link content-text">{{github_link}}</text>
-    </button>
-  </view>
-
-  <view class="content-card">
-    <view class="content-title">更新日志</view>
-    <view class="content-group" wx:for="{{update_log}}" wx:for-item="log" wx:key="version">
-      <view class="content-group-heading"><text>{{log.version}}</text><text class="content-note">{{log.time}}</text></view>
-      <view class="content-entry content-text" wx:for="{{log.content}}" wx:for-item="entry" wx:key="*this"><text>·</text><text>{{entry}}</text></view>
+  <view class="block">
+    <view class="block-tag">开源代码团队</view>
+    <view class="desc">
+      <text>程序开发：渔政、蓝卷、XD、zJ、ArcherJo、yw、lauzeyu、xuannfx、LightHouse-1024\n</text>
+      <text>开源代码（点击复制）\n</text>
+      <text class="link" bindtap="copyOpenSourceLink">{{github_link}}</text>
     </view>
   </view>
 </view>

@@ -112,6 +112,12 @@
       ]
     },
     {
+      "root": "pages/info/versionLog",
+      "pages": [
+        "versionLog"
+      ]
+    },
+    {
       "root": "pages/info/userInfo",
       "pages": [
         "userInfo"

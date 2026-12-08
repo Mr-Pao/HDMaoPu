@@ -1,0 +1,65 @@
+@import "/pages/public/wxss/card.wxss";
+
+page { background: var(--dk-bg); }
+
+.ver-page {
+  padding: 40rpx 30rpx calc(40rpx + env(safe-area-inset-bottom));
+}
+
+/* 深绿标签 + 白卡片：与 cos 版「版本记录」一致 */
+.block {
+  position: relative;
+  margin-top: 44rpx;
+  padding: 44rpx 30rpx 28rpx;
+  background: var(--dk-card);
+  border-radius: var(--dk-radius);
+  box-shadow: 0 6rpx 24rpx rgba(12, 95, 3, 0.06);
+}
+
+.block-tag {
+  position: absolute;
+  top: -22rpx;
+  left: 24rpx;
+  padding: 8rpx 24rpx;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 26rpx;
+  font-weight: 600;
+  line-height: 1.4;
+  border-radius: 999rpx;
+  box-shadow: 0 4rpx 12rpx rgba(12, 95, 3, 0.18);
+}
+
+.block .desc {
+  font-size: 26rpx;
+  color: var(--dk-text);
+  line-height: 48rpx;
+}
+
+/* 版本记录：一条一行头（版本号 + 日期），下面跟条目 */
+.v-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-top: 30rpx;
+  padding-bottom: 8rpx;
+  border-bottom: 1rpx solid var(--dk-line);
+}
+
+.v-version {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--dk-accent);
+}
+
+.v-time {
+  font-size: 24rpx;
+  color: var(--color-gray-max);
+}
+
+.v-item {
+  font-size: 26rpx;
+  color: var(--color-black-light);
+  line-height: 46rpx;
+  padding-left: 8rpx;
+}

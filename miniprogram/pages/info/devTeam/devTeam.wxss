@@ -1,31 +1,47 @@
 @import "/pages/public/wxss/card.wxss";
 
-page { background: var(--color-gray-light); }
-.source-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  width: 100%;
-  min-height: 88rpx;
-  min-height: max(88rpx, 44px);
-  margin: var(--space-sm) 0 0;
-  padding: 0;
-  background: transparent;
-  text-align: left;
-  line-height: 1.75;
+page { background: var(--dk-bg); }
+
+.dev-page {
+  padding: 40rpx 30rpx calc(40rpx + env(safe-area-inset-bottom));
 }
-.source-row::after { border: none; }
-.source-row:active { opacity: 0.65; }
-.source-link {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--color-primary-text);
+
+/* 深绿标签 + 白卡片：与 cos 版「本校开发 / 开源代码团队」一致 */
+.block {
+  position: relative;
+  margin-top: 44rpx;
+  padding: 44rpx 30rpx 28rpx;
+  background: var(--dk-card);
+  border-radius: var(--dk-radius);
+  box-shadow: 0 6rpx 24rpx rgba(12, 95, 3, 0.06);
 }
-.source-copy {
-  flex-shrink: 0;
+
+.block-tag {
+  position: absolute;
+  top: -22rpx;
+  left: 24rpx;
+  padding: 8rpx 24rpx;
+  background: var(--color-primary);
+  color: #fff;
+  font-size: 26rpx;
+  font-weight: 600;
+  line-height: 1.4;
+  border-radius: 999rpx;
+  box-shadow: 0 4rpx 12rpx rgba(12, 95, 3, 0.18);
+}
+
+.block .desc {
+  font-size: 26rpx;
+  color: var(--dk-text);
+  line-height: 48rpx;
+}
+
+.block .hl {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.block .link {
   color: var(--color-primary-text);
-  font-size: 32rpx;
+  word-break: break-all;
 }
