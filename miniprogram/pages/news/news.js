@@ -12,6 +12,7 @@ const app = getApp();
 Page({
   data: {
     text_cfg: text_cfg,
+    navVars: '',
     newsList: [],
     newsList_show: [],
     updateRequest: false,
@@ -49,6 +50,7 @@ Page({
    * 生命周期函数--监听页面加载
    */
   onLoad: async function (options) {
+    this.initNavMetrics();
     var { result } = await app.cloud.db.collection('news').find({}, { sort: { date: -1 } });
 
     // 签名 coverPath 字段
@@ -72,6 +74,19 @@ Page({
     // 科普部分
     this.setSciImgs();
   },
+  // 胶囊位置因机型而异，只能在 JS 里读；算好后以 CSS 变量挂到根节点，供自绘导航栏使用
+  initNavMetrics: function () {
+    const win = wx.getWindowInfo();
+    const capsule = wx.getMenuButtonBoundingClientRect();
+    const statusBar = win.statusBarHeight || 20;
+    const platform = (wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync()).platform;
+    const rowHeight = platform === 'android' ? 48 : 44;
+    const navBottom = Math.max(statusBar + rowHeight, capsule.bottom + (capsule.top - statusBar));
+    this.setData({
+      navVars: `--cap-top: ${capsule.top}px; --cap-h: ${capsule.height}px; --nav-bottom: ${navBottom}px;`,
+    });
+  },
+
   onShow: function () {
     // 切换自定义tab
     showTab(this);
