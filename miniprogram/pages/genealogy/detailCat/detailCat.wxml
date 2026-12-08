@@ -153,24 +153,6 @@
         </view>
       </view>
 
-      <!-- 疫苗记录 -->
-      <view class="content-card card" wx:if="{{cat.lastVaccine}}">
-        <view class="card-header">
-          <view class="card-title">
-            <view class="iconfont icon-report-medical"></view>
-            疫苗记录
-          </view>
-          <view class="badge-all" bindtap="toVaccineDetail">查看详情</view>
-        </view>
-        <view class="latest-vaccine">
-          <view class="iconfont icon-check"></view>
-          <view class="vaccine-info">
-            <text>{{cat.lastVaccine.vaccine_type}}</text>
-            <text>{{cat.lastVaccine.vaccine_date_formatted}}</text>
-          </view>
-        </view>
-      </view>
-
       <!-- 医疗记录 -->
       <view class="content-card card medical-card" wx:if="{{medicalTimeline.length || is_manager}}">
         <view class="card-header">
@@ -352,30 +334,6 @@
   <view slot="footer" class="form-actions">
     <button class="form-button" bindtap="toGetBadge">获取徽章</button>
     <button class="form-button primary {{activeUserBadge == -1 ? 'is-disabled' : ''}}" disabled="{{activeUserBadge == -1}}" bindtap="toGiveBadge">赠予</button>
-  </view>
-</popup>
-
-<!-- 疫苗记录弹出层 -->
-<popup show="{{showVaccineHistory}}" position="center" bind:close="hideVaccineHistory">
-  <popup-header slot="header" title="{{cat.name}}的疫苗记录" bind:close="hideVaccineHistory" />
-  <view class="medical-timeline" wx:if="{{vaccineHistory && vaccineHistory.length}}">
-    <view class="timeline-item" wx:for="{{vaccineHistory}}" wx:key="_id">
-      <view class="timeline-node {{index === 0 ? 'recent' : ''}} {{item.is_expired ? 'expired' : ''}}"></view>
-      <view class="timeline-connector" wx:if="{{index !== vaccineHistory.length - 1}}"></view>
-      <view class="timeline-content">
-        <view class="timeline-meta">
-          <view class="timeline-title">{{item.vaccine_type}}</view>
-          <view class="timeline-date">{{item.vaccine_date_formatted}}</view>
-        </view>
-        <view class="timeline-body">
-          <view class="timeline-info" wx:if="{{item.hospital}}">接种地点：{{item.hospital}}</view>
-          <view class="timeline-info" wx:if="{{item.expire_date_formatted && !item.is_expired}}">有效期至：{{item.expire_date_formatted}}</view>
-          <view class="timeline-info expired" wx:if="{{item.is_expired}}">已过期</view>
-          <view class="timeline-info" wx:if="{{item.next_vaccine_date_formatted}}">下次接种：{{item.next_vaccine_date_formatted}}</view>
-          <view class="timeline-info" wx:if="{{item.remarks}}">备注：{{item.remarks}}</view>
-        </view>
-      </view>
-    </view>
   </view>
 </popup>
 

@@ -35,10 +35,8 @@
         "badgeCode/badgeCode",
         "badgeCode/addBadgeCode/addBadgeCode",
         "catManage/catManage",
-        "medicalManage/medicalManage",
         "checkAdoption/checkAdoption",
-        "photoLocation/photoLocation",
-        "photoManagement/photoManagement"
+        "photoLocation/photoLocation"
       ]
     },
     {
@@ -214,14 +212,26 @@
     ]
   },
   "window": {
-    "backgroundColor": "#f7f7fa",
+    "backgroundColor": "#f7f7f7",
     "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#0C5F03",
+    "navigationBarBackgroundColor": "#ffd101",
     "navigationBarTitleText": "火大猫谱",
-    "navigationBarTextStyle": "white"
+    "navigationBarTextStyle": "black"
   },
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",
+  "requiredPrivateInfos": [
+    "getFuzzyLocation",
+    "chooseLocation"
+  ],
+  "permission": {
+    "scope.userLocation": {
+      "desc": "用于记录猫咪照片的拍摄位置，在地图上展示猫咪分布"
+    },
+    "scope.userFuzzyLocation": {
+      "desc": "用于记录猫咪照片的拍摄位置，在地图上展示猫咪分布"
+    }
+  },
   "__usePrivacyCheck__": true,
   "embeddedAppIdList": [
     "wxebadf544ddae62cb",

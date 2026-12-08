@@ -980,22 +980,3 @@ one-rating-title {
   color: var(--color-primary-text);
 }
 
-/* 疫苗记录 */
-.latest-vaccine {
-  background-color: var(--color-vaccine-light);
-  border-radius: 15rpx;
-  padding: 15rpx;
-  width: 100%;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-}
-.latest-vaccine .icon-check {
-  margin-right: 10rpx;
-}
-.vaccine-info {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-}
-

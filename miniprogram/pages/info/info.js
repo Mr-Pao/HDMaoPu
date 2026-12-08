@@ -213,11 +213,6 @@ Page({
             icon: "icon-map-pin"
           },
           {
-            name: "照片管理",
-            path: "/pages/manage/photoManagement/photoManagement",
-            icon: "icon-photo"
-          },
-          {
             name: "领养审核",
             path: "/pages/manage/checkAdoption/checkAdoption",
             num: "numChkAdoptions",

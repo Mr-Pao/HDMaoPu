@@ -359,10 +359,10 @@ Page({
         iconPath,
         callout: {
           content: cat.name || '猫咪',
-          color: '#ffffff',
+          color: '#92400E',
           fontSize: 11,
           borderRadius: 6,
-          bgColor: '#0C5F03',
+          bgColor: '#ffd101',
           padding: 4,
           display: 'ALWAYS',
           textAlign: 'center'
@@ -388,10 +388,10 @@ Page({
           iconPath: '/pages/public/images/map/haunt_pin.png',
           callout: {
             content: `${cat.name || '猫咪'} · ${h.name || '常出没'}`,
-            color: '#ffffff',
+            color: '#92400E',
             fontSize: 11,
             borderRadius: 6,
-            bgColor: '#0C5F03',
+            bgColor: '#ffd101',
             padding: 4,
             display: 'ALWAYS',
             textAlign: 'center'
@@ -1004,8 +1004,8 @@ Page({
         canvas.height = canvasH * dpr;
         ctx.scale(dpr, dpr);
 
-        // 主题色圆角框（--color-primary: #0C5F03）
-        const themeColor = '#0C5F03';
+        // 主题色圆角框（--color-primary: #ffd101）
+        const themeColor = '#ffd101';
         ctx.fillStyle = themeColor;
         ctx.beginPath();
         ctx.moveTo(borderRadius, 0);
@@ -1020,8 +1020,8 @@ Page({
         ctx.closePath();
         ctx.fill();
 
-        // 白色文字（在深绿背景上用白色，提高可读性）
-        ctx.fillStyle = '#ffffff';
+        // 深色文字（在黄色背景上用深色，提高可读性）
+        ctx.fillStyle = '#92400E';
         ctx.font = `bold ${fontSize}px sans-serif`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
