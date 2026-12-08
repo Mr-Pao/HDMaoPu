@@ -94,6 +94,16 @@ Page({
     // 医疗记录相关
     showMedicalHistory: false,
     medicalTimeline: [],
+    medicalTypeName: {
+      vaccine: '疫苗',
+      sterilize: '绝育',
+      clinic: '就诊',
+      deworm: '驱虫',
+      injury: '伤病',
+      other: '其他',
+    },
+    showVaccineHistory: false,
+    vaccineHistory: [],
 
   },
 
@@ -314,6 +324,7 @@ Page({
       this.loadRelations(),
       this.reloadCatBadge(),
       this.getMedicalTimeline(cat._id),
+      this.getLatestVaccine(cat._id),
     ]);
 
     var query = wx.createSelectorQuery();
@@ -987,6 +998,56 @@ Page({
     }
   },
 
+  // 获取最新疫苗记录（疫苗已并入医疗记录，从 medical 集合按 type=vaccine 读取）
+  async getLatestVaccine(cat_id) {
+    try {
+      const result = await api.medicalOp({
+        operation: 'list',
+        cat_id: cat_id,
+        type: 'vaccine'
+      });
+
+      if (result?.result === true && Array.isArray(result.data) && result.data.length > 0) {
+        const normalized = result.data.map(record => ({
+          ...record,
+          vaccine_type: record.title,
+          vaccine_date: record.record_date,
+        }));
+        const vaccineHistory = normalized.map(vaccine => {
+          const today = new Date();
+          const expireDate = vaccine.expire_date ? new Date(vaccine.expire_date) : null;
+          const is_expired = expireDate ? today > expireDate : false;
+          return {
+            ...vaccine,
+            vaccine_date_formatted: vaccine.vaccine_date ? formatDate(vaccine.vaccine_date, "yyyy-MM-dd") : '',
+            expire_date_formatted: vaccine.expire_date ? formatDate(vaccine.expire_date, "yyyy-MM-dd") : '',
+            next_vaccine_date_formatted: vaccine.next_vaccine_date ? formatDate(vaccine.next_vaccine_date, "yyyy-MM-dd") : '',
+            is_expired
+          };
+        });
+        vaccineHistory.sort((a, b) => {
+          const dateA = a.vaccine_date ? new Date(a.vaccine_date).getTime() : 0;
+          const dateB = b.vaccine_date ? new Date(b.vaccine_date).getTime() : 0;
+          return dateB - dateA;
+        });
+        this.setData({ vaccineHistory });
+        if (vaccineHistory[0] && vaccineHistory[0].vaccine_date) {
+          this.setData({ 'cat.lastVaccine': vaccineHistory[0] });
+        }
+      }
+    } catch (error) {
+      console.error('获取疫苗记录失败:', error);
+    }
+  },
+
+  toVaccineDetail() {
+    this.setData({ showVaccineHistory: true });
+  },
+
+  hideVaccineHistory() {
+    this.setData({ showVaccineHistory: false });
+  },
+
   // 获取统一的医疗记录时间线（包含疫苗）
   async getMedicalTimeline(cat_id) {
     try {
@@ -1037,7 +1098,7 @@ Page({
   toMedicalManage() {
     this.jsData.medicalTabOpened = true;
     wx.navigateTo({
-      url: '/pages/manage/catManage/catManage?cat_id=' + this.jsData.cat_id + '&activeTab=medical',
+      url: '/pages/manage/medicalManage/medicalManage?cat_id=' + this.jsData.cat_id,
     });
   },
 
