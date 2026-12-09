@@ -5,6 +5,7 @@ const app = getApp();
 async function _getMsgConfig() {
   let subscribe = await getGlobalSettings("subscribe");
   let res = {};
+  if (!subscribe) return res;
   for (const key in subscribe) {
     const value = subscribe[key];
     let [name, field] = key.split("#");
@@ -19,15 +20,36 @@ async function _getMsgConfig() {
 let msgConfig = null;
 _getMsgConfig().then(x => { msgConfig = x });
 
+// 订阅请求进行中标记：微信不允许上一次弹窗未关闭时再次调用 requestSubscribeMessage，
+// 快速连点会触发第二次调用报错，用锁拦下重复调用
+let noticePending = false;
+
 function getMsgTplId(template) {
+  const cfg = msgConfig && msgConfig[template];
+  if (!cfg || !cfg.ID || cfg.ID === 'your_template_id') {
+    return '';
+  }
   console.log(template, msgConfig)
-  return msgConfig[template].ID;
+  return cfg.ID;
 }
 
 // 订阅请求
 async function requestNotice(template) {
-  const cfg = msgConfig[template];
+  const cfg = msgConfig && msgConfig[template];
   console.log(template, cfg);
+
+  // 模板 ID 未配置（占位符或空）时静默跳过，避免弹出「订阅消息出错」
+  if (!cfg || !cfg.ID || cfg.ID === 'your_template_id') {
+    console.warn(`[requestNotice] 订阅消息模板「${template}」未配置，跳过订阅请求`);
+    return false;
+  }
+
+  // 上一次订阅弹窗未结束时跳过本次，避免快速连点连续调用报错
+  if (noticePending) {
+    console.warn('[requestNotice] 订阅请求进行中，跳过重复调用');
+    return false;
+  }
+  noticePending = true;
 
   try {
     let res = await wx.requestSubscribeMessage({
@@ -69,6 +91,8 @@ async function requestNotice(template) {
       showCancel: false,
     });
     return false;
+  } finally {
+    noticePending = false;
   }
 }
 
