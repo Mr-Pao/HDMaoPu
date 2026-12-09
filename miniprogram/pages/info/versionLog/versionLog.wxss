@@ -36,6 +36,16 @@ page { background: var(--dk-bg); }
   line-height: 48rpx;
 }
 
+.block .hl {
+  color: var(--color-primary);
+  font-weight: 600;
+}
+
+.block .link {
+  color: var(--color-primary-text);
+  word-break: break-all;
+}
+
 /* 版本记录：一条一行头（版本号 + 日期），下面跟条目 */
 .v-head {
   display: flex;

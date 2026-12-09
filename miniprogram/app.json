@@ -106,12 +106,6 @@
       ]
     },
     {
-      "root": "pages/info/devTeam",
-      "pages": [
-        "devTeam"
-      ]
-    },
-    {
       "root": "pages/info/versionLog",
       "pages": [
         "versionLog"

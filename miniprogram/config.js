@@ -150,7 +150,7 @@ module.exports = {
       contract_tip_title: "更多联系",
       contract_tip: "有关猫猫信息添加、小程序的建议、照片维权、猫猫领养咨询等事项，请关注笃行志愿服务队公众号后留言，或邮件：dxzyfwd@163.com",
     },
-    // 开发团队页，pages/info/devTeam/devTeam
+    // 开发团队文案（合并进版本记录页 pages/info/versionLog/versionLog）
     dev_team: {
       share_tip: "开发团队",
       team: "非常欢迎新朋友加入设计开发哇~！",

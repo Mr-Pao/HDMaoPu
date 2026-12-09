@@ -179,10 +179,6 @@ Page({
         path: "/pages/info/myAchievement/myAchievement",
         dot: "numNewBadges",
       }, {
-        icon: "/pages/public/images/info/btn/team.svg",
-        label: "开发团队",
-        path: "/pages/info/devTeam/devTeam",
-      }, {
         icon: "/pages/public/images/info/btn/history.svg",
         label: "版本记录",
         path: "/pages/info/versionLog/versionLog",
