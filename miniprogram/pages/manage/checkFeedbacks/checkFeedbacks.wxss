@@ -55,7 +55,7 @@ page {
   margin-top: var(--space-md);
 }
 .reply-date { color: var(--color-gray-max); font-size: 22rpx; }
-.reply-content { color: var(--color-text-onPrimary); font-size: 26rpx; }
+.reply-content { color: var(--color-text-main); font-size: 26rpx; }
 .feedback-notice {
   margin-top: var(--space-md);
   color: var(--color-gray-max);

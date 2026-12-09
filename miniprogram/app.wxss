@@ -193,8 +193,8 @@ page {
   --color-vaccine: #FFC043; 
   --color-vaccine-light: rgba(255, 192, 67, 0.15);
 
-  /* 主题色底上的文字和图标。 */
-  --color-text-onPrimary: var(--color-text-main);
+  /* 主题色（深绿）底上的文字和图标，固定白色，避免深绿底叠深字看不清。 */
+  --color-text-onPrimary: #fff;
 
   /* 沉浸式主题变量（首页 hero/row 卡片用） */
   --dk-bg: #F5F7F5;
