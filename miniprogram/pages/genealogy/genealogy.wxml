@@ -143,6 +143,10 @@
         <image class='row-img' bindload="bindImageLoaded" mode='aspectFill' src='{{item.photo.photo_compressed || item.photo.photo_id}}' data-index="{{index}}" lazy-load="{{true}}"></image>
         <view class='row-new' wx:if="{{item.mphoto_new}}">{{text_cfg.genealogy.new_photo_tip}}</view>
         <view class='row-new row-new--empty' wx:elif='{{!item.photo_count_best || item.photo_count_best === 0}}'>{{text_cfg.genealogy.no_photo_tip}}</view>
+        <view class='row-hot' wx:if='{{item.popularity != undefined}}'>
+          <text class='iconfont icon-fire row-hot-ic'></text>
+          <text class='row-hot-v'>{{item.popularity + (item.photo_count_total ? item.photo_count_total * photoPopWeight : 0)}}</text>
+        </view>
       </view>
       <view class='row-main'>
         <view class='row-top'>
@@ -158,7 +162,9 @@
         </view>
         <view class='row-meta'>
           <text class='row-chip' wx:if='{{item.colour}}'>{{item.colour}}</text>
-          <text class='row-meta-t'>{{item.area ? item.campus + ' ' + item.area : (item.campus || '-')}}</text>
+          <text class='row-meta-t'>
+            <text class='iconfont icon-map-pin row-meta-ic'></text>{{item.area ? item.campus + ' ' + item.area : (item.campus || '-')}}
+          </text>
         </view>
         <view class='row-score'>
           <text class='row-score-v'>{{item.rating.avgScoreDisp || '0.0'}}</text>
@@ -168,11 +174,11 @@
           <text class='row-score-k'>猫德</text>
         </view>
         <view class='row-nums'>
-          <text class='row-num'>{{item.comment_count || 0}}<text class='row-num-k'>便利贴</text></text>
+          <text class='row-num'><text class='iconfont icon-chat row-num-ic'></text>{{item.comment_count || 0}}<text class='row-num-k'>便利贴</text></text>
           <text class='row-sep'>|</text>
-          <text class='row-num'>{{item.photo_count_total || 0}}<text class='row-num-k'>照片</text></text>
+          <text class='row-num'><text class='iconfont icon-photo row-num-ic'></text>{{item.photo_count_total || 0}}<text class='row-num-k'>照片</text></text>
           <text class='row-sep'>|</text>
-          <text class='row-num'>{{item.like_count || 0}}<text class='row-num-k'>点赞</text></text>
+          <text class='row-num'><text class='iconfont icon-heart row-num-ic'></text>{{item.like_count || 0}}<text class='row-num-k'>点赞</text></text>
         </view>
       </view>
     </view>

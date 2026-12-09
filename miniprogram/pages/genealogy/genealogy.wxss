@@ -1251,6 +1251,33 @@ scroll-view {
   font-weight: 400;
 }
 
+/* 热度角标：照片右上角，火焰 + 热力值 */
+.row-hot {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  padding: 6rpx 14rpx;
+  background-color: rgba(16, 22, 15, 0.62);
+  border-radius: 0 0 0 14rpx;
+  color: #FFFFFF;
+  font-size: 20rpx;
+  line-height: 1;
+}
+
+.row-hot-ic {
+  color: #FF8C42;
+  font-size: 20rpx;
+  margin-right: 4rpx;
+}
+
+.row-hot-v {
+  color: #FFFFFF;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
 .row-main {
   flex: 1;
   display: flex;
@@ -1359,6 +1386,12 @@ scroll-view {
   text-overflow: ellipsis;
 }
 
+.row-meta-ic {
+  margin-right: 6rpx;
+  font-size: 22rpx;
+  color: var(--dk-accent-2);
+}
+
 .row-score {
   display: flex;
   align-items: center;
@@ -1411,6 +1444,12 @@ scroll-view {
   font-weight: 400;
   color: var(--dk-text-3);
   margin-left: 4rpx;
+}
+
+.row-num-ic {
+  margin-right: 4rpx;
+  font-size: 20rpx;
+  color: var(--dk-accent-2);
 }
 
 .row-sep {

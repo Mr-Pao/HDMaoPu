@@ -50,6 +50,21 @@ page {
   box-shadow: 0rpx 1rpx 10rpx var(--color-ltblack-transparent);
   background-color: white;
 }
+/* 「建议作者」是 button open-type=contact，清掉微信 button 默认外观，对齐 .card */
+.card.contact-btn {
+  margin: 0;
+  padding: 0;
+  border: none;
+  box-sizing: border-box;
+  line-height: normal;
+  font-size: 30rpx;
+  color: var(--color-black-light);
+  text-align: left;
+}
+.card.contact-btn::after {
+  border: none;
+  display: none;
+}
 /* 卡片底部主题色横条，暂停使用
 .card:after {
   content: '';
@@ -176,6 +191,41 @@ page {
   flex-wrap: wrap;
 }
 
+
+/* 其他作品：作者自己的另外两个小程序，样式与友链卡片一致（圆形图标 + 名字） */
+.other-works {
+  padding-left: 0;
+  padding-right: 0;
+  display: flex;
+}
+
+.other-work {
+  width: calc((100vw - var(--space-lg) * 2) / 4);
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  padding: 0 12rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.other-work image {
+  width: 100rpx;
+  height: 100rpx;
+  border-radius: 50rpx;
+  flex-shrink: 0;
+}
+
+.other-work-text {
+  width: 100%;
+  font-size: var(--font-size-caption);
+  line-height: 1.5;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
 
 /* 友链：跑马灯，行数由 js 按条数决定（≤8 一行，更多两行）。
    位移由 js 写 translate3d、wxss 只给过渡曲线，

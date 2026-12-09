@@ -2,7 +2,6 @@
 import { isManagerAsync } from "../../utils/user";
 import { text as text_cfg, mpcode_img } from "../../config";
 import { showTab } from "../../utils/page";
-import { getNewBadgeCount } from "../../utils/achievement";
 import { signCosUrl, formatCount } from "../../utils/common";
 import { fallbackLogo, appLogo } from "../../utils/assets";
 import api from "../../utils/cloudApi";
@@ -151,6 +150,19 @@ Page({
     logo_img,
     statusBarHeight: 20,
     friendApps: [],
+    // 其他作品：作者自己另外两个小程序，固定展示在友情链接上方
+    otherWorks: [
+      {
+        appid: "wxb1a4cbb5fa337016",
+        name: "SpaceLaunch",
+        logo: "/pages/public/images/info/works/space.png",
+      },
+      {
+        appid: "wx6f2cf8d324868b78",
+        name: "MyTools",
+        logo: "/pages/public/images/info/works/mytools.png",
+      },
+    ],
     // 跑马灯：每行一个 transform 位移的轨道，offset/dur 由页面按格推进
     flRows: [],
     friendDetail: null,
@@ -166,26 +178,17 @@ Page({
         label: "个人主页",
         path: "/pages/info/userInfo/userInfo",
       }, {
-        icon: "/pages/public/images/info/btn/dashboard.svg",
-        label: "数据看板",
-        path: "/pages/info/dashboard/dashboard"
-      }, {
         icon: "/pages/public/images/info/btn/badge.svg",
         label: "徽章口袋",
         path: "/pages/packageA/pages/info/badge/badge",
-      }, {
-        icon: "/pages/public/images/info/btn/achievement.svg",
-        label: "我的成就",
-        path: "/pages/info/myAchievement/myAchievement",
-        dot: "numNewBadges",
       }, {
         icon: "/pages/public/images/info/btn/history.svg",
         label: "版本记录",
         path: "/pages/info/versionLog/versionLog",
       }, {
-        icon: "/pages/public/images/info/btn/reward.svg",
-        label: "投喂罐头",
-        path: "/pages/info/reward/reward",
+        icon: "/pages/public/images/info/btn/feedback.svg",
+        label: "建议作者",
+        contact: true,
       }
     ],
 
@@ -351,11 +354,6 @@ Page({
     this.setData({
       version: getApp().globalData.version
     });
-
-    // 新点亮的成就：「我的成就」入口加红点，不阻塞后面的统计
-    getNewBadgeCount()
-      .then(count => this.setData({ "nums.numNewBadges": count }))
-      .catch(error => console.warn('读取新成就失败', error));
 
     // 获取普通用户也能看的数据
     // 所有猫猫数量
@@ -763,6 +761,28 @@ Page({
     });
   },
 
+  // 「其他作品」：作者自己的另外两个小程序，点一下直接跳过去
+  openOtherWork(e) {
+    const appid = e.currentTarget.dataset.appid;
+    if (!appid) return;
+    wx.navigateToMiniProgram({
+      appId: appid,
+      fail: (err) => {
+        // 用户在确认框里点取消也会走 fail，这不是错误，别弹窗
+        const msg = String((err && err.errMsg) || "");
+        if (msg.indexOf("cancel") >= 0) return;
+        wx.showModal({
+          title: "打不开这个小程序",
+          content: "可能对方还没发布，或者已经下线了。",
+          showCancel: false,
+          confirmText: "知道了",
+        });
+      },
+    });
+  },
+
+  // 阻止点弹窗本体时冒泡到遮罩（会直接把弹窗关掉）
+  noop() {},
   /**
    * 图裂了先别认输：快照里的链接可能已过期，现取一张新的再试一次；还是不行才换默认图。
    *

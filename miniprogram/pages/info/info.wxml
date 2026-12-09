@@ -38,12 +38,29 @@
 
 <!-- 卡片布局 -->
 <view class="card-container">
-  <view class="card {{item.css}}" wx:for="{{cards}}" wx:key="label" bindtap='clickbtn' data-to='{{item.path}}'>
-    <view wx:if="{{item.icon}}" class="icon-wrap">
-      <image class="icon" src="{{item.icon}}"></image>
-      <view wx:if="{{item.dot && nums[item.dot]}}" class="icon-dot"></view>
+  <block wx:for="{{cards}}" wx:key="label">
+    <button wx:if="{{item.contact}}" class="card contact-btn" open-type="contact" hover-class="none">
+      <view class="icon-wrap">
+        <image class="icon" src="{{item.icon}}"></image>
+      </view>
+      <view class="card-text">{{item.label}}</view>
+    </button>
+    <view wx:else class="card {{item.css}}" bindtap='clickbtn' data-to='{{item.path}}'>
+      <view wx:if="{{item.icon}}" class="icon-wrap">
+        <image class="icon" src="{{item.icon}}"></image>
+        <view wx:if="{{item.dot && nums[item.dot]}}" class="icon-dot"></view>
+      </view>
+      <view class="card-text">{{item.label}}</view>
     </view>
-    <view class="card-text">{{item.label}}</view>
+  </block>
+</view>
+
+<!-- 其他作品：作者自己的另外两个小程序，固定展示在友情链接上方 -->
+<view class='block-name'>其他作品</view>
+<view class="content-card other-works">
+  <view class="other-work" wx:for="{{otherWorks}}" wx:key="appid" bindtap="openOtherWork" data-appid="{{item.appid}}">
+    <image mode="aspectFit" src="{{item.logo}}"></image>
+    <view class="other-work-text">{{item.name}}</view>
   </view>
 </view>
 

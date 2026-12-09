@@ -30,7 +30,7 @@ function apply(m, p, ins) {
 
   // 名字在搜索行升进胶囊那一行（进度 ps）之前淡出并略微上移
   var tp = clamp(p / m.ps);
-  ins.selectComponent('.nav-title').setStyle('opacity: ' + (1 - tp) + '; transform: translateY(' + (-6 * tp) + 'px);');
+  ins.selectComponent('.nav-l').setStyle('opacity: ' + (1 - tp) + '; transform: translateY(' + (-6 * tp) + 'px);');
 }
 
 // 从当前进度动画到 target；动画中途改了目标就地掉头

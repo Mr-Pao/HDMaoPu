@@ -197,7 +197,8 @@ Page({
     if (c.habit) c.characteristics_string += c.habit;
     if (c.rating) {
       // 浅拷贝 rating，避免写 catRatings 污染列表页的数据
-      c.rating = { ...c.rating, catRatings: convertRatingList(c.rating.scores) };
+      // 「各项评分」读 dimAvg（每维平均分），scores.rN 是「综合分=N 的得票数」不能当分数用
+      c.rating = { ...c.rating, catRatings: convertRatingList(c.rating.dimAvg || {}) };
     }
     return c;
   },
@@ -224,6 +225,10 @@ Page({
    * 生命周期函数--监听页面显示
    */
   onShow: function () {
+    // 从评分页返回后雷达图要重绘（canvas 2d 在页面隐藏时会清空）
+    if (this.data.showDetailRating) {
+      this.drawRatingRadar();
+    }
     if (!this.jsData.medicalTabOpened) return;
     this.jsData.medicalTabOpened = false;
     // 不先清空列表：新数据回来前继续显示旧的，否则会闪一下「暂无医疗记录」
@@ -309,7 +314,7 @@ Page({
     cat.avatar = avatar || { photo_compressed: "/pages/public/images/info/default_avatar.png" };
 
     if (cat.rating) {
-      cat.rating.catRatings = convertRatingList(cat.rating.scores);
+      cat.rating.catRatings = convertRatingList(cat.rating.dimAvg || {});
     }
     this.setData({
       cat: cat
@@ -943,6 +948,107 @@ Page({
     this.setData({
       showDetailRating: !showDetailRating,
     });
+    if (!showDetailRating) {
+      this.drawRatingRadar();
+    }
+  },
+
+  // 五维评分雷达图（canvas 2d）：把 cat.rating.catRatings 画成五边形，空评时画空圈
+  drawRatingRadar() {
+    try {
+      const cats = (this.data.cat && this.data.cat.rating && this.data.cat.rating.catRatings) || [];
+      if (!cats.length) return;
+      const query = wx.createSelectorQuery();
+      query.select('#rating-radar').fields({ node: true, size: true }).exec((res) => {
+        if (!res || !res[0] || !res[0].node) return;
+        const canvas = res[0].node;
+        const ctx = canvas.getContext('2d');
+        let dpr = 2;
+        try {
+          dpr = (wx.getWindowInfo && wx.getWindowInfo().pixelRatio) || wx.getSystemInfoSync().pixelRatio || 2;
+        } catch (e) {}
+        const w = res[0].width;
+        const h = res[0].height;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        const cx = w / 2;
+        const cy = h / 2 + 6;
+        const radius = Math.min(w, h) / 2 - 30;
+        const n = cats.length;
+        const angle = (i) => -Math.PI / 2 + i * 2 * Math.PI / n;
+        const max = 5;
+
+        // 同心网格
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(12,95,3,0.12)';
+        for (let ring = 1; ring <= 4; ring++) {
+          const r = radius * ring / 4;
+          ctx.beginPath();
+          for (let i = 0; i <= n; i++) {
+            const a = angle(i % n);
+            const x = cx + r * Math.cos(a);
+            const y = cy + r * Math.sin(a);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+
+        // 轴线 + 维度标签
+        ctx.font = '10px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (let i = 0; i < n; i++) {
+          const a = angle(i);
+          const x = cx + radius * Math.cos(a);
+          const y = cy + radius * Math.sin(a);
+          ctx.strokeStyle = 'rgba(12,95,3,0.12)';
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+          const lx = cx + (radius + 16) * Math.cos(a);
+          const ly = cy + (radius + 16) * Math.sin(a);
+          ctx.fillStyle = '#55605A';
+          ctx.fillText(cats[i].name, lx, ly);
+        }
+
+        // 数据多边形
+        ctx.beginPath();
+        for (let i = 0; i <= n; i++) {
+          const idx = i % n;
+          const a = angle(idx);
+          const val = Math.max(0, Math.min(max, cats[idx].score || 0));
+          const r = radius * val / max;
+          const x = cx + r * Math.cos(a);
+          const y = cy + r * Math.sin(a);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(20,128,31,0.18)';
+        ctx.fill();
+        ctx.strokeStyle = '#14801F';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 数据点
+        for (let i = 0; i < n; i++) {
+          const a = angle(i);
+          const val = Math.max(0, Math.min(max, cats[i].score || 0));
+          const r = radius * val / max;
+          const x = cx + r * Math.cos(a);
+          const y = cy + r * Math.sin(a);
+          ctx.beginPath();
+          ctx.arc(x, y, 3, 0, 2 * Math.PI);
+          ctx.fillStyle = '#0C5F03';
+          ctx.fill();
+        }
+      });
+    } catch (e) {
+      console.warn('[detailCat] 雷达图绘制失败', e);
+    }
   },
 
   // 展示分享海报

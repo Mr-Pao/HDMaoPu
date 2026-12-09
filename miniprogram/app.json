@@ -5,7 +5,8 @@
     "pages/news/news",
     "pages/leaderboard/leaderboard",
     "pages/followFeed/followFeed",
-    "pages/map/map"
+    "pages/map/map",
+    "pages/gallery/gallery"
   ],
   "subPackages": [
     {
@@ -208,6 +209,12 @@
         "text": "喵地图",
         "iconPath": "images/map.png",
         "selectedIconPath": "images/map-active.png"
+      },
+      {
+        "pagePath": "pages/gallery/gallery",
+        "text": "猫片",
+        "iconPath": "images/gallery.png",
+        "selectedIconPath": "images/gallery-active.png"
       }
     ]
   },
