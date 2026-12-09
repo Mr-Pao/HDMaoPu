@@ -8,6 +8,13 @@ Page({
     github_link: "https://github.com/Mr-Pao/HDMaoPu",
     update_log: [
       {
+        version: "v5.0.0",
+        content: [
+          "后端迁移到支付宝云，云函数与数据库访问层重写",
+          "猫谱宇宙启动，友链功能升级"
+        ],
+        time: "2026/12/09"
+      }, {
         version: "v4.0.0",
         content: [
           "数据层改为JSON+COS静态分发，去掉云开发依赖",

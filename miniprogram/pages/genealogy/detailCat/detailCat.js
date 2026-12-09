@@ -755,13 +755,6 @@ Page({
     });
   },
 
-  //弹出层
-  showFunction() {
-    this.setData({ showFunc: true });
-  },
-  closeFunction() {
-    this.setData({ showFunc: false });
-  },
   async loadUser() {
     var user = await getUser({
       nocache: true,
@@ -1053,8 +1046,6 @@ Page({
 
   // 展示分享海报
   async showPoster() {
-    // 关掉弹窗
-    this.closeFunction();
     let posterComponent = this.selectComponent('#posterComponent');
     if (posterComponent) {
       posterComponent.startDrawing();

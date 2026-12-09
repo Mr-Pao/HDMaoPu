@@ -42,13 +42,17 @@
         <view class='iconfont icon-fire'></view>
         <text> {{cat.popularity + (cat.photo_count_total? cat.photo_count_total * photoPopWeight: 0)}}</text>
       </view>
-      <view class='count comment' bindtap="showPopTip"  data-tip="便利贴数">
+      <view class='count comment' bindtap="toComment">
         <view class='iconfont icon-chat'></view>
         <text> {{cat.comment_count || 0}}</text>
       </view>
       <view class='count comment' bindtap="showPopTip" data-tip="粉丝量">
         <view class='iconfont icon-heart'></view>
         <text> {{cat.follow_count || 0}}</text>
+      </view>
+      <view class="follow-btn {{followedCat ? 'followed' : ''}}" bindtap="followCat">
+        <image class="follow-icon {{followedCat ? 'gray' : ''}}" src='/pages/public/images/button/follow.svg'></image>
+        <text>{{followedCat ? '已关注' : '关注'}}</text>
       </view>
     </view>
 
@@ -59,6 +63,9 @@
           <view wx:for="{{row.items}}" wx:for-item="status" wx:key="key"
                 class="tag cat-status-tag status-{{status.tone}}"><text>{{status.text}}</text></view>
         </view>
+      </view>
+      <view class="share-id" bindtap="showPoster" aria-role="button" aria-label="分享喵ID">
+        <image class="share-id-icon" src='/pages/public/images/button/shareMeowId.svg'></image>
       </view>
       <view class="mpcode" bindtap="bingMpTap" aria-role="button" aria-label="查看猫猫二维码">
         <view class='iconfont icon-qrcode'></view>
@@ -79,6 +86,7 @@
             <view class="iconfont icon-id"></view>
             猫猫档案
           </view>
+          <view class="badge-all" bindtap="bindTapFeedback">{{text_cfg.detail_cat.button_feedback}}</view>
         </view>
         <view class='item long' wx:if="{{cat.nickname && cat.nickname.length > 0}}">
           <view class='label'>
@@ -125,8 +133,10 @@
           <view class='label'>
             <view class='label-block'></view>
             {{text_cfg.detail_cat.label_rating}} （共{{cat.rating.count || 0}}条）
-            <view class="badge-all" bindtap="bindDetailRating">{{showDetailRating ? '折叠详情' : '展开详情'}}</view>
-            <!-- <view class="badge-all" bindtap="bindRating">我要评分</view> -->
+            <view class="rating-actions">
+              <view class="badge-all" bindtap="bindRating">我要评分</view>
+              <view class="badge-all" bindtap="bindDetailRating">{{showDetailRating ? '折叠详情' : '展开详情'}}</view>
+            </view>
           </view>
           <view class="one-rating {{showDetailRating ? 'detail': ''}}">
             <view class="title" wx:if="{{showDetailRating}}">综合：</view>
@@ -252,6 +262,13 @@
         <view class='count'>共{{albumMax}}张照片</view>
       </view>
 
+      <view class='album-tools' wx:if="{{canUpload}}">
+        <view class='tool' hover-class='tool-hover' bindtap="bindAddPhoto">
+          <image class='tool-icon' mode='aspectFit' src='/pages/public/images/button/addPhoto.svg'></image>
+          <view class='tool-text'>上传喵照</view>
+        </view>
+      </view>
+
       <view class='sort-button'>
         <picker bindchange="bindphotoOrderChange" value="{{photoOrderSelected}}" range="{{photoOrderSelectorRange}}" range-key="{{photoOrderSelectorKey}}">
           <view class="picker">
@@ -286,39 +303,6 @@
   </view>
   <!-- album end -->
 
-  <!-- 把传照片留言按钮整到一个弹出框了 -->
-  <view class="plus" bindtap='showFunction'>
-    <image class="icon" src='/pages/public/images/button/plus.svg'></image>
-  </view>
-  <popup show="{{showFunc}}" bind:close="closeFunction">
-    <button class="withdrawbtn" bindtap="closeFunction" hover-class="withdraw-hover" aria-label="收起操作菜单"><image class="withdraw" src="/pages/public/images/button/withdraw.png" mode="aspectFit"></image></button>
-    <view class="buttons"> 
-      <view class="button" bindtap='toComment'>
-        <image class="icon" src='/pages/public/images/button/comment.svg'></image>
-        <view class="button-text">{{text_cfg.detail_cat.label_comment_board}}</view>
-      </view>
-      <view class="button" bindtap='bindAddPhoto' >
-        <image class="icon" src='/pages/public/images/button/addPhoto.svg'></image>
-        <view class="button-text">上传喵照</view>
-      </view>
-      <view class="button" bindtap='bindRating'>
-        <image class="icon" src='/pages/public/images/button/score.svg'></image>
-        <view class="button-text">我要评分</view>
-      </view>
-      <view class="button" bindtap='followCat'>
-        <image class="icon {{followedCat ? 'gray' : ''}}" src='/pages/public/images/button/follow.svg'></image>
-        <view class="button-text">{{followedCat ? "取消关注" : "关注动态"}}</view>
-      </view>
-      <view class="button" bindtap='bindTapFeedback'>
-        <image class="icon" src='/pages/public/images/button/flag.svg'></image>
-        <view class="button-text">{{text_cfg.detail_cat.button_feedback}}</view>
-      </view>
-      <view class="button" bindtap='showPoster' >
-        <image class="icon" src='/pages/public/images/button/shareMeowId.svg'></image>
-        <view class="button-text">分享喵ID</view>
-      </view>
-    </view>
- </popup>
 </scroll-view>
 
 <mp-gallery show="{{showGallery}}" gallery-photos="{{galleryPhotos}}" img-compressed-urls="{{imgCompressedUrls}}" img-urls="{{imgUrls}}" current="{{currentImg}}" hide-on-click="{{true}}" cat="{{cat}}" bindchange="bindGalleryChange" bindlikecountchanged="likeCountChanged"></mp-gallery>
