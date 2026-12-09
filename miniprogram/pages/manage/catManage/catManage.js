@@ -17,8 +17,6 @@ Page({
     catInfoTab: null, // 信息编辑组件实例
     isNewMode: false, // 新增模式标志
     hasShownInfoModal: false, // 是否已显示过添加猫咪的提示框
-    // 常出没地点选点浮层（内嵌 map 组件，不用 chooseLocation 定位接口）
-    hauntPicker: { show: false, latitude: 0, longitude: 0, scale: 17 },
 
     text_cfg: config.text, // 文本配置
   },
@@ -338,8 +336,6 @@ Page({
     const { activeTab } = this.data;
     if (activeTab === 'relation' || activeTab === 'medical') {
       this.handleAddRecord();
-    } else if (activeTab === 'haunt') {
-      this.addHaunt();
     } else if (activeTab === 'info') {
       if (this.data.selectedCat || this.data.isNewMode) {
         this.handleSaveCat();
@@ -349,91 +345,4 @@ Page({
     }
   },
 
-  // 添加常出没地点：先在嵌入地图上选点，再填名称
-  // （原来用 wx.chooseLocation，需 location 接口权限；小程序未开通，改用地图选点组件）
-  addHaunt() {
-    const cat = this.data.selectedCat;
-    if (!cat) {
-      wx.showToast({ title: '请先搜索选择猫猫', icon: 'none' });
-      return;
-    }
-    const first = (cat.haunts && cat.haunts[0]) || null;
-    const center = first || config.map_center;
-    this.setData({
-      hauntPicker: {
-        show: true,
-        latitude: center.latitude,
-        longitude: center.longitude,
-        scale: 17,
-      },
-    });
-  },
-
-  // 选点确认：弹输入框填地点名称，确认后保存
-  onHauntPickerConfirm(e) {
-    const { latitude, longitude } = e.detail || {};
-    const cat = this.data.selectedCat;
-    this.setData({ 'hauntPicker.show': false });
-    if (!cat || latitude == null || longitude == null) return;
-    wx.showModal({
-      title: '地点名称',
-      placeholderText: '如：三饭门口、图书馆西侧',
-      editable: true,
-      content: '',
-      success: (mres) => {
-        if (!mres.confirm) return;
-        const name = (mres.content || '').trim() || '常出没';
-        const haunts = (cat.haunts || []).concat([{
-          name: name,
-          latitude: Number(latitude.toFixed(6)),
-          longitude: Number(longitude.toFixed(6)),
-        }]);
-        this.saveHaunts(haunts);
-      }
-    });
-  },
-
-  onHauntPickerCancel() {
-    this.setData({ 'hauntPicker.show': false });
-  },
-
-  // 删除常出没地点
-  removeHaunt(e) {
-    const idx = e.currentTarget.dataset.index;
-    const cat = this.data.selectedCat;
-    if (!cat || !cat.haunts) return;
-    const haunts = cat.haunts.slice();
-    const removed = haunts.splice(idx, 1)[0];
-    wx.showModal({
-      title: '提示',
-      content: `确定删除地点「${removed.name}」？`,
-      success: (res) => {
-        if (res.confirm) {
-          this.saveHaunts(haunts);
-        }
-      }
-    });
-  },
-
-  // 保存常出没地点到 cat 记录
-  async saveHaunts(haunts) {
-    const cat = this.data.selectedCat;
-    if (!cat) return;
-    wx.showLoading({ title: '保存中...' });
-    try {
-      await api.curdOp({
-        operation: 'update',
-        collection: 'cat',
-        item_id: cat._id,
-        data: { haunts: haunts }
-      });
-      this.setData({ 'selectedCat.haunts': haunts });
-      wx.hideLoading();
-      wx.showToast({ title: '已保存', icon: 'success' });
-    } catch (err) {
-      console.error('保存常出没地点失败', err);
-      wx.hideLoading();
-      wx.showToast({ title: '保存失败，请重试', icon: 'none' });
-    }
-  },
 })

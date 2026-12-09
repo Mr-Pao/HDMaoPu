@@ -1,6 +1,3 @@
-<!-- 禁用页面滚动（地图选点打开时） -->
-<page-meta page-style="{{picker.show ? 'overflow: hidden;' : ''}}"></page-meta>
-
 <block wx:if="{{auth}}">
   <view class="form-page">
     <view class="form-section">
@@ -8,13 +5,10 @@
       <view class="filter-row" wx:for="{{filters[0].category}}" wx:for-item="ctg" wx:for-index="cateindex" wx:key="name">
         <view class="filter-copy">
           <view class="filter-name">{{ctg.name}}</view>
-          <view class="field-hint coord-text" wx:if="{{campusCenterStrs[ctg.name]}}">{{campusCenterStrs[ctg.name]}}</view>
-          <view class="field-hint" wx:else>未设置中心坐标</view>
         </view>
         <view class="filter-actions">
           <button class="form-button compact filter-move" bindtap="moveCampus" data-index="{{cateindex}}" data-direct="up" disabled="{{campusSaving || (cateindex === 0)}}" aria-label="上移{{ctg.name}}"><text class="iconfont icon-arrow-up"></text></button>
           <button class="form-button compact filter-move" bindtap="moveCampus" data-index="{{cateindex}}" data-direct="down" disabled="{{campusSaving || (cateindex === filters[0].category.length - 1)}}" aria-label="下移{{ctg.name}}"><text class="iconfont icon-arrow-down"></text></button>
-          <button disabled="{{campusSaving}}" class="form-button compact" bindtap="openMapPicker" data-campus="{{ctg.name}}">坐标</button>
           <button disabled="{{campusSaving}}" class="form-button compact danger" bindtap="deleteCampus" data-cateindex="{{cateindex}}">删除</button>
         </view>
       </view>
@@ -44,20 +38,5 @@
       </view>
     </view>
   </view>
-  <!-- 地图选点浮层：设校区中心，显示实时坐标和缩放级别 -->
-  <map-picker
-    show="{{picker.show}}"
-    latitude="{{picker.latitude}}"
-    longitude="{{picker.longitude}}"
-    scale="{{picker.scale}}"
-    title="{{picker.campus}}"
-    hint="拖动地图，将准星对准校区中心"
-    confirm-text="保存坐标"
-    show-coords="{{true}}"
-    extra-text="{{picker.hasCenter ? '删除坐标' : ''}}"
-    bind:confirm="onPickerConfirm"
-    bind:cancel="onPickerCancel"
-    bind:extra="deleteCampusCenter"
-  />
 </block>
 <no-auth wx:else tip-text="{{tipText}}"></no-auth>

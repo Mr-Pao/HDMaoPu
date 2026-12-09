@@ -110,7 +110,7 @@ Component({
                     return (photo.photo_compressed || photo.photo_watermark || photo.photo_id);
                 });
                 var imgUrls = newVal.map((photo) => {
-                    return (photo.photo_watermark || photo.photo_id);
+                    return (photo.photo_id || photo.photo_watermark || photo.photo_compressed);
                 });
                 this.setData({
                     photos: newVal,
@@ -215,7 +215,7 @@ Component({
         async bindGalleryLongPress(e) {
             const that = this;
             wx.showActionSheet({
-                itemList: ['保存（压缩图）'],
+                itemList: ['保存原图（无水印）'],
                 async success(res) {
                     // 用户选择取消时不会回调success，不过还是判断一下吧
                     if (res.tapIndex == 0) {
@@ -243,14 +243,6 @@ Component({
                     }
                 },
             });
-        },
-
-        // 展示分享海报
-        async showPoster() {
-            let posterComponent = this.selectComponent('#posterComponent');
-            if (posterComponent) {
-            posterComponent.startDrawing();
-            }
         }
     }
 });

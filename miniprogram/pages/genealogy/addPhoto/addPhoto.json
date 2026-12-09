@@ -1,8 +1,7 @@
 {
   "usingComponents": {
     "modifyUserInfo": "/components/modifyUserInfo/modifyUserInfo",
-    "profile-prompt": "/components/profilePrompt/profilePrompt",
-    "map-picker": "/components/mapPicker/mapPicker"
+    "profile-prompt": "/components/profilePrompt/profilePrompt"
   },
   "navigationBarTitleText": "添加照片"
 }

@@ -16,7 +16,6 @@ import config from "../../../config";
 import api from "../../../utils/cloudApi";
 import { uploadFile } from "../../../utils/common"
 import { isDemoMode, getDemoCat } from "../../../utils/demo";
-import { loadFilter } from "../../../utils/page";
 
 const app = getApp();
 
@@ -31,10 +30,6 @@ Page({
     canUpload: false,
     text_cfg: config.text,
     showEdit: false,
-    location: null,
-    campusCenters: {},  // 校区中心坐标字典
-    // 地图选点浮层（components/mapPicker）
-    picker: { show: false, latitude: 0, longitude: 0, scale: 14 },
     demoMode: false,
   },
 
@@ -61,16 +56,6 @@ Page({
       this.setData({
         canUpload: await checkCanUpload()
       });
-
-      // 加载校区中心坐标（用于地图选点默认定位）
-      try {
-        var filterRes = await loadFilter({ nocache: true });
-        if (filterRes.campusCenters) {
-          this.setData({ campusCenters: filterRes.campusCenters });
-        }
-      } catch (e) {
-        console.log('加载校区中心坐标失败:', e.message);
-      }
     }
 
     const today = new Date();
@@ -124,40 +109,6 @@ Page({
     const path = getCurrentPath(pagesStack);
     const share_text = `来给${this.data.cat.name}添加照片 - ${config.text.app_name}`;
     return shareTo(share_text, path);
-  },
-
-  // ==================== 地图选点（内嵌 map 组件） ====================
-
-  // 已去掉自动定位（小程序未开通定位接口）：位置一律在地图上手动拖动选点。
-  openMapPicker() {
-    this.showMapPicker(this.data.location);
-  },
-
-  showMapPicker(location) {
-    const campus = this.data.cat && this.data.cat.campus;
-    const campusCenter = this.data.campusCenters[campus];
-    const center = location || campusCenter || config.map_center;
-    const scale = campusCenter ? (campusCenter.scale || 14) : 14;
-    this.setData({
-      picker: { show: true, latitude: center.latitude, longitude: center.longitude, scale },
-    });
-  },
-
-  onPickerConfirm(e) {
-    const { latitude, longitude } = e.detail;
-    this.setData({
-      location: { latitude, longitude },
-      'picker.show': false,
-    });
-    wx.showToast({ title: '已选择位置', icon: 'success' });
-  },
-
-  onPickerCancel() {
-    this.setData({ 'picker.show': false });
-  },
-
-  clearLocation() {
-    this.setData({ location: null });
   },
 
   async chooseImg(e) {
@@ -377,11 +328,6 @@ Page({
       shooting_date: photo.shooting_date,
       photographer: photo.pher
     };
-
-    if (this.data.location) {
-      params.latitude = this.data.location.latitude;
-      params.longitude = this.data.location.longitude;
-    }
 
     if (isDemoMode()) {
       console.log("Demo 模式 - 模拟保存记录:", params);

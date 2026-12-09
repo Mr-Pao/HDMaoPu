@@ -1,6 +1,3 @@
-<!-- 禁用页面滚动（地图选点打开时） -->
-<page-meta page-style="{{picker.show ? 'overflow: hidden;' : ''}}"></page-meta>
-
 <!-- 坐标格式化 WXS -->
 <wxs module="fmt">
 function fixed6(val) {
@@ -36,16 +33,6 @@ module.exports = {
           <view class="upload-label">选择照片</view>
         </view>
       </view>
-      <view class="form-section">
-        <view class="section-heading">
-          <view class="section-title">拍摄位置</view>
-          <button class="location-clear" wx:if="{{location}}" bindtap="clearLocation">清除</button>
-        </view>
-        <view class="form-actions">
-          <button class="form-button compact location-button" bindtap="openMapPicker"><text class="iconfont icon-map-pin location-action-icon"></text><text>{{location ? '修改拍摄位置' : '选择拍摄位置'}}</text></button>
-        </view>
-        <view class="field-hint" wx:if="{{location}}">已选位置：{{fmt.fixed6(location.latitude)}}, {{fmt.fixed6(location.longitude)}}</view>
-      </view>
       <view class="form-section" hidden="{{!photos || photos.length < 2}}">
         <view class="section-title">统一设置</view>
         <view class="field-label">拍摄日期</view>
@@ -71,25 +58,13 @@ module.exports = {
           <button class="form-button primary" bindtap="uploadSingleClick" data-index="{{index}}" disabled="{{!item.shooting_date || !item.file.path || uploading}}">确定上传</button>
         </view>
       </view>
-      <view class="save-bar" wx:if="{{photos.length && !picker.show}}">
+      <view class="save-bar" wx:if="{{photos.length}}">
         <button class="form-button photo-add-button" bindtap="chooseImg" disabled="{{uploading}}" aria-label="添加照片"><text class="iconfont icon-photo-plus"></text></button>
         <button class="form-button primary save-button" bindtap="uploadAllClick" disabled="{{uploading}}" loading="{{uploading}}">全部上传</button>
       </view>
     </block>
   </block>
 </view>
-
-<!-- 地图选点浮层 -->
-<map-picker
-  show="{{picker.show}}"
-  latitude="{{picker.latitude}}"
-  longitude="{{picker.longitude}}"
-  scale="{{picker.scale}}"
-  title="选择拍摄位置"
-  hint="拖动地图，将准星对准拍摄位置"
-  bind:confirm="onPickerConfirm"
-  bind:cancel="onPickerCancel"
-/>
 
 <!-- 个人信息修改组件 -->
 <modifyUserInfo show="{{showEdit}}" bind:close="closeEdit"></modifyUserInfo>

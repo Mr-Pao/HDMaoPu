@@ -19,10 +19,6 @@
       <text class="iconfont icon-report-medical"></text>
       <text class="tab-text">医疗</text>
     </view>
-    <view class="tab {{activeTab === 'haunt' ? 'active' : ''}}" bindtap="switchTab" data-tab="haunt">
-      <text class="iconfont icon-current-location"></text>
-      <text class="tab-text">地点</text>
-    </view>
   </view>
 
   <!-- 选中的猫咪信息 -->
@@ -40,31 +36,6 @@
     <relation-tab wx:if="{{activeTab === 'relation'}}" selected-cat="{{selectedCat}}" id="relationTab"></relation-tab>
 
     <medical-records wx:if="{{activeTab === 'medical' && selectedCat}}" cat-id="{{selectedCat._id}}" id="medicalRecords" bind:recordsChanged="onMedicalRecordsChanged"></medical-records>
-
-    <!-- 常出没地点管理 -->
-    <view class="haunt-panel" wx:if="{{activeTab === 'haunt' && selectedCat}}">
-      <view class="section-title">常出没地点</view>
-      <view class="haunt-empty" wx:if="{{!selectedCat.haunts || selectedCat.haunts.length === 0}}">暂无常出没地点</view>
-      <view class="haunt-item" wx:for="{{selectedCat.haunts}}" wx:key="index">
-        <view class="haunt-info">
-          <view class="haunt-name">{{item.name}}</view>
-          <view class="haunt-coord">{{item.latitude}}, {{item.longitude}}</view>
-        </view>
-        <view class="haunt-del" catchtap="removeHaunt" data-index="{{index}}">删除</view>
-      </view>
-    </view>
-
-    <!-- 常出没地点选点浮层（内嵌 map 组件，不依赖定位接口） -->
-    <map-picker
-      show="{{hauntPicker.show}}"
-      latitude="{{hauntPicker.latitude}}"
-      longitude="{{hauntPicker.longitude}}"
-      scale="{{hauntPicker.scale}}"
-      title="选择常出没位置"
-      hint="拖动地图，将准星对准常出没地点"
-      bind:confirm="onHauntPickerConfirm"
-      bind:cancel="onHauntPickerCancel"
-    />
 
     <!-- 猫咪信息编辑组件 -->
     <cat-info-tab wx:if="{{activeTab === 'info'}}"

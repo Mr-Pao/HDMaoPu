@@ -5,7 +5,6 @@
     "pages/news/news",
     "pages/leaderboard/leaderboard",
     "pages/followFeed/followFeed",
-    "pages/map/map",
     "pages/gallery/gallery"
   ],
   "subPackages": [
@@ -36,8 +35,7 @@
         "badgeCode/badgeCode",
         "badgeCode/addBadgeCode/addBadgeCode",
         "catManage/catManage",
-        "checkAdoption/checkAdoption",
-        "photoLocation/photoLocation"
+        "checkAdoption/checkAdoption"
       ]
     },
     {
@@ -85,12 +83,6 @@
       "root": "pages/genealogy/feedbackDetail",
       "pages": [
         "feedbackDetail"
-      ]
-    },
-    {
-      "root": "pages/genealogy/applyMapAccess",
-      "pages": [
-        "applyMapAccess"
       ]
     },
     {
@@ -203,12 +195,6 @@
       },
       {
         "pagePath": "pages/info/info"
-      },
-      {
-        "pagePath": "pages/map/map",
-        "text": "喵地图",
-        "iconPath": "images/map.png",
-        "selectedIconPath": "images/map-active.png"
       },
       {
         "pagePath": "pages/gallery/gallery",

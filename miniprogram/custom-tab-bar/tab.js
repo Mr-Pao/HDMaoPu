@@ -29,12 +29,6 @@ module.exports = {
     "selectedIconPath": "/pages/public/images/tabs/active/info.png",
     "text": "关于"
   },
-  map: {
-    "pagePath": "pages/map/map",
-    "iconPath": "/pages/public/images/tabs/default/map.png",
-    "selectedIconPath": "/pages/public/images/tabs/active/map.png",
-    "text": "喵地图"
-  },
   gallery: {
     "pagePath": "pages/gallery/gallery",
     "iconPath": "/pages/public/images/tabs/default/gallery.png",

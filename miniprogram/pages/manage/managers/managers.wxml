@@ -1,16 +1,10 @@
 <view class="managers-page" wx:if="{{auth}}">
-  <view class="admin-segments">
-    <view class="admin-segment {{currentTab === 'users' ? 'active' : ''}}" data-tab="users" bindtap="switchTab">用户管理</view>
-    <view class="admin-segment {{currentTab === 'apps' ? 'active' : ''}}" data-tab="apps" bindtap="switchTab">地图待审<text class="pending-count" wx:if="{{appCount > 0}}">{{appCount}}</text></view>
-  </view>
-
-  <view class="management-panel" wx:if="{{currentTab === 'users'}}">
+  <view class="management-panel">
     <view class="form-section filter-section">
       <search-bar variant="fill" placeholder="搜索用户" value="{{userSearch}}" bind:input="fSearchInput" bind:confirm="fSearch" bind:clear="fSearch"></search-bar>
       <checkbox-group class="user-filters" bindchange="filterChange">
         <label class="filter-choice"><checkbox value="manager-only" checked="{{managerOnly}}" color="var(--color-primary)" />只看管理员</label>
         <label class="filter-choice"><checkbox value="role1-only" checked="{{role1Only}}" color="var(--color-primary)" />只看特邀</label>
-        <label class="filter-choice"><checkbox value="mapAccess-only" checked="{{mapAccessOnly}}" color="var(--color-primary)" />只看地图</label>
       </checkbox-group>
     </view>
     <navigator class="old-invite" url="/pages/tools/inviteUser/inviteUser">特邀用户管理</navigator>
@@ -26,34 +20,11 @@
             </view>
             <view class="picker-arrow"></view>
           </view>
-          <view class="user-map-access">
-            <view class="map-access-label">地图</view>
-            <switch checked="{{item.mapAccess && item.mapAccess.status === 'approved'}}" data-index="{{index}}" bindchange="toggleMapAccess" color="var(--color-green)" />
-          </view>
         </view>
       </view>
     </scroll-view>
   </view>
 
-  <view class="management-panel" wx:else>
-    <view class="management-empty" wx:if="{{!applications.length && !appsLoading}}">暂无待审申请</view>
-    <scroll-view class="management-list" scroll-y="true">
-      <view class="list-content">
-        <view class="review-card" wx:for="{{applications}}" wx:key="_id">
-          <view class="review-heading"><view class="review-object">{{item.userInfo.nickName || '未知用户'}}</view><text class="review-state">待审核</text></view>
-          <view class="review-meta">申请时间：{{item.mapAccess.applyDate}}</view>
-          <view class="application-stats">
-            <text>照片 {{item.photoCount}} 张</text><text>便利贴 {{item.commentCount}} 条</text>
-            <text class="attention-tip" wx:if="{{item.photoCount + item.commentCount < minRequired}}">注意甄别</text>
-          </view>
-          <view class="field-hint">申请理由</view>
-          <text class="review-content" selectable="{{true}}">{{item.mapAccess.applyReason}}</text>
-          <view class="card-actions"><button class="form-button compact with-icon danger" data-index="{{index}}" bindtap="rejectApplication"><text class="iconfont icon-close"></text><text>拒绝</text></button><button class="form-button compact with-icon primary" data-index="{{index}}" bindtap="approveApplication"><text class="iconfont icon-check"></text><text>通过</text></button></view>
-        </view>
-        <view class="management-loading" wx:if="{{appsLoading}}">加载中...</view>
-      </view>
-    </scroll-view>
-  </view>
   <popup show="{{showUserEditor}}" position="bottom" bind:close="closeUserEditor">
     <popup-header slot="header" title="人员设置" close-position="left" confirm="{{true}}" disabled="{{!userDraftDirty}}" busy="{{savingUser}}" bind:close="closeUserEditor" bind:confirm="updateUserSettings" />
     <view class="form-context editor-user">

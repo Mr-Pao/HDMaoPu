@@ -212,11 +212,6 @@ Page({
             icon: "icon-photo-search"
           },
           {
-            name: "定位体检",
-            path: "/pages/manage/photoLocation/photoLocation",
-            icon: "icon-map-pin"
-          },
-          {
             name: "领养审核",
             path: "/pages/manage/checkAdoption/checkAdoption",
             num: "numChkAdoptions",
@@ -237,7 +232,6 @@ Page({
           {
             name: "人员管理",
             path: "/pages/manage/managers/managers",
-            num: "numMapAccessApps",
             icon: "icon-user-check"
           },
         ]
@@ -403,7 +397,6 @@ Page({
     const { result: numChkComments } = await app.cloud.db.collection('comment').count({ needVerify: true });
     const { result: numFeedbacks } = await app.cloud.db.collection('feedback').count({ dealed: false });
     const { result: numImProcess } = await app.cloud.db.collection('photo').count(imProcessQf);
-    const { result: numMapAccessApps } = await app.cloud.db.collection('user').count({ 'mapAccess.status': 'pending' });
     // 待审核领养申请（集合可能尚未创建，容错处理）
     let numChkAdoptions = 0;
     try {
@@ -417,7 +410,6 @@ Page({
       "nums.numChkComments": numChkComments,
       "nums.numFeedbacks": numFeedbacks,
       "nums.numImProcess": numImProcess,
-      "nums.numMapAccessApps": numMapAccessApps,
       "nums.numChkAdoptions": numChkAdoptions,
       "showCond.manager": true,
     });

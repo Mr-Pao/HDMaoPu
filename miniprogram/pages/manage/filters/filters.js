@@ -11,9 +11,6 @@ Page({
     campusSaving: false,
     filters: [],
     campusCenters: {},
-    campusCenterStrs: {},
-    // 地图选点浮层（components/mapPicker），campus 是正在设置中心的校区
-    picker: { show: false, campus: '', latitude: 23.1026, longitude: 113.2996, scale: 14, hasCenter: false },
   },
 
   /**
@@ -68,104 +65,13 @@ Page({
     }
     filters.push(colour_item);
     console.log("[reloadFilter] -", filters);
-    // 加载校区中心坐标
+    // 加载校区中心坐标（数据保留，地图界面已移除）
     var centers = filterRes.campusCenters || {};
-    var centerStrs = {};
-    for (var i = 0; i < filterRes.campuses.length; i++) {
-      var c = centers[filterRes.campuses[i]];
-      if (c) {
-        centerStrs[filterRes.campuses[i]] = c.latitude.toFixed(6) + ', ' + c.longitude.toFixed(6) + ' | ' + c.scale + '级';
-      }
-    }
     this.setData({
       filters: filters,
       campusCenters: centers,
-      campusCenterStrs: centerStrs
     })
     wx.hideLoading();
-  },
-
-  // ==================== 校区中心坐标地图选点 ====================
-
-  // 打开地图选点
-  openMapPicker(e) {
-    if (this.data.campusSaving) return;
-    var campus = e.currentTarget.dataset.campus;
-    var centers = this.data.campusCenters;
-    var lat, lng, scale;
-    if (centers && centers[campus]) {
-      var c = centers[campus];
-      lat = c.latitude; lng = c.longitude; scale = c.scale;
-    } else {
-      // 默认广州中山大学东校园中心
-      lat = 23.1026; lng = 113.2996; scale = 14;
-    }
-    this.setData({
-      picker: {
-        show: true,
-        campus: campus,
-        latitude: lat,
-        longitude: lng,
-        scale: scale,
-        hasCenter: !!(centers && centers[campus]),
-      },
-    });
-  },
-
-  // 确认选择坐标：保存这个校区的中心和缩放级别
-  async onPickerConfirm(e) {
-    var campus = this.data.picker.campus;
-    var { latitude, longitude, scale } = e.detail;
-    var campusCenters = this.data.campusCenters || {};
-    campusCenters[campus] = { latitude, longitude, scale };
-    var centerStrs = this.data.campusCenterStrs || {};
-    centerStrs[campus] = latitude.toFixed(6) + ', ' + longitude.toFixed(6) + ' | ' + scale + '级';
-
-    wx.showLoading({ title: '保存中...' });
-    await api.curdOp({
-      operation: "update",
-      collection: "setting",
-      item_id: "filter",
-      data: { campusCenters: campusCenters }
-    });
-    this.setData({
-      campusCenters: campusCenters,
-      campusCenterStrs: centerStrs,
-      'picker.show': false,
-      'picker.hasCenter': true,
-    });
-    wx.hideLoading();
-    wx.showToast({ title: '已保存', icon: 'success' });
-  },
-
-  // 取消选点
-  onPickerCancel() {
-    this.setData({ 'picker.show': false });
-  },
-
-  // 删除当前校区的中心坐标
-  async deleteCampusCenter() {
-    var campus = this.data.picker.campus;
-    var campusCenters = this.data.campusCenters || {};
-    var campusCenterStrs = this.data.campusCenterStrs || {};
-    delete campusCenters[campus];
-    delete campusCenterStrs[campus];
-
-    wx.showLoading({ title: '删除中...' });
-    await api.curdOp({
-      operation: "update",
-      collection: "setting",
-      item_id: "filter",
-      data: { campusCenters: campusCenters }
-    });
-    this.setData({
-      campusCenters: campusCenters,
-      campusCenterStrs: campusCenterStrs,
-      'picker.show': false,
-      'picker.hasCenter': false,
-    });
-    wx.hideLoading();
-    wx.showToast({ title: '已删除坐标', icon: 'success' });
   },
 
   // ==================== 校区管理 ====================
