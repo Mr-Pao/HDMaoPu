@@ -178,9 +178,9 @@ Page({
         label: "个人主页",
         path: "/pages/info/userInfo/userInfo",
       }, {
-        icon: "/pages/public/images/info/btn/badge.svg",
-        label: "徽章口袋",
-        path: "/pages/packageA/pages/info/badge/badge",
+        icon: "/pages/public/images/info/btn/achievement.svg",
+        label: "我的成就",
+        path: "/pages/info/myAchievement/myAchievement",
       }, {
         icon: "/pages/public/images/info/btn/history.svg",
         label: "版本记录",
