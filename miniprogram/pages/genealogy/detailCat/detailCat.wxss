@@ -153,62 +153,15 @@ swiper-item image {
   margin-left: auto;
 }
 
-/* 关注按钮：原「+」弹窗的「关注动态」拆到名字行右侧 */
-.follow-btn {
-  margin-left: 20rpx;
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  padding: 8rpx 20rpx;
-  border-radius: 24rpx;
-  background-color: var(--color-primary-light);
-  color: var(--color-primary-text);
-  font-size: 24rpx;
-  font-weight: 500;
-}
-.follow-btn .follow-icon {
-  width: 26rpx;
-  height: 26rpx;
-  margin-right: 6rpx;
-}
-.follow-btn .follow-icon.gray {
-  filter: grayscale(100%);
-}
-.follow-btn.followed {
-  background-color: var(--color-gray-light);
-  color: var(--color-black-min);
+/* 关注：心形图标，关注后变红 */
+.identity .follow.followed .iconfont {
+  color: #E64340;
 }
 
 .tags {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-}
-
-.tags .mpcode {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  min-width: 64rpx;
-  min-height: 64rpx;
-  font-size: 40rpx;
-  color: var(--color-primary-text);
-}
-
-/* 分享喵ID：原「+」弹窗的「分享喵ID」拆到标签行右侧，二维码左侧 */
-.tags .share-id {
-  margin-left: auto;
-  margin-right: 12rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.tags .share-id .share-id-icon {
-  width: 44rpx;
-  height: 44rpx;
 }
 
 .badge-all {
@@ -372,26 +325,19 @@ swiper-item image {
 }
 
 .sort-button {
-  font-size: 25rpx;
-  height: 55rpx;
-  box-sizing: border-box;
-  border-radius: 15rpx;
-  /* background-color: var(--color-primary); */
-  padding: 30rpx 30rpx;
-
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 12rpx 24rpx;
+  border-radius: 16rpx;
+  font-size: 28rpx;
+  margin-right: 24rpx;
 }
 
-.sort-button .icon {
-  height: 25rpx;
-  width: 25rpx;
-  margin: 0 0 0 10rpx;
-}
 .sort-button .type {
   font-weight: 400;
-  margin-left: 5rpx;
+  white-space: nowrap;
 }
 
 .sort-button .picker {

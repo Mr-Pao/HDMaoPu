@@ -46,13 +46,9 @@
         <view class='iconfont icon-chat'></view>
         <text> {{cat.comment_count || 0}}</text>
       </view>
-      <view class='count comment' bindtap="showPopTip" data-tip="粉丝量">
+      <view class='count comment follow {{followedCat ? "followed" : ""}}' bindtap="followCat">
         <view class='iconfont icon-heart'></view>
         <text> {{cat.follow_count || 0}}</text>
-      </view>
-      <view class="follow-btn {{followedCat ? 'followed' : ''}}" bindtap="followCat">
-        <image class="follow-icon {{followedCat ? 'gray' : ''}}" src='/pages/public/images/button/follow.svg'></image>
-        <text>{{followedCat ? '已关注' : '关注'}}</text>
       </view>
     </view>
 
@@ -63,12 +59,6 @@
           <view wx:for="{{row.items}}" wx:for-item="status" wx:key="key"
                 class="tag cat-status-tag status-{{status.tone}}"><text>{{status.text}}</text></view>
         </view>
-      </view>
-      <view class="share-id" bindtap="showPoster" aria-role="button" aria-label="分享喵ID">
-        <image class="share-id-icon" src='/pages/public/images/button/shareMeowId.svg'></image>
-      </view>
-      <view class="mpcode" bindtap="bingMpTap" aria-role="button" aria-label="查看猫猫二维码">
-        <view class='iconfont icon-qrcode'></view>
       </view>
     </view>
 
