@@ -29,7 +29,7 @@ if (!version) {
   process.exit(1);
 }
 
-// 备注优先级：命令行 > release-notes-<版本>.md 的一级标题 > 「v<版本> 更新」
+// 备注优先级：命令行（显式传空字符串则不填备注） > release-notes-<版本>.md 的一级标题 > 「v<版本> 更新」
 function defaultDesc() {
   const notes = path.join(ROOT, `release-notes-v${version}.md`);
   if (fs.existsSync(notes)) {
@@ -39,7 +39,7 @@ function defaultDesc() {
   return `v${version} 更新`;
 }
 
-const desc = process.argv[3] || defaultDesc();
+const desc = process.argv.length > 3 ? process.argv[3] : defaultDesc();
 
 // 只把小程序本体送上去：云函数、脚本、维护文档、密钥都不进包
 const project = new ci.Project({

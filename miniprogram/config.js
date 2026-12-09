@@ -6,7 +6,7 @@
 
 module.exports = {
   // 版本号
-  app_version: "v5.1.0",
+  app_version: "v5.1.1",
   // 小程序appid
   app_id: "wx5d52c6c8f098ed5e",
 
