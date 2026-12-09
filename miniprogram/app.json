@@ -227,18 +227,6 @@
   },
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",
-  "requiredPrivateInfos": [
-    "getFuzzyLocation",
-    "chooseLocation"
-  ],
-  "permission": {
-    "scope.userLocation": {
-      "desc": "用于记录猫咪照片的拍摄位置，在地图上展示猫咪分布"
-    },
-    "scope.userFuzzyLocation": {
-      "desc": "用于记录猫咪照片的拍摄位置，在地图上展示猫咪分布"
-    }
-  },
   "__usePrivacyCheck__": true,
   "embeddedAppIdList": [
     "wxebadf544ddae62cb",

@@ -43,7 +43,6 @@ module.exports = {
         </view>
         <view class="form-actions">
           <button class="form-button compact location-button" bindtap="openMapPicker"><text class="iconfont icon-map-pin location-action-icon"></text><text>{{location ? '修改拍摄位置' : '选择拍摄位置'}}</text></button>
-          <button class="form-button compact location-button" bindtap="autoLocate"><text class="iconfont icon-current-location location-action-icon"></text><text>自动定位</text></button>
         </view>
         <view class="field-hint" wx:if="{{location}}">已选位置：{{fmt.fixed6(location.latitude)}}, {{fmt.fixed6(location.longitude)}}</view>
       </view>

@@ -128,27 +128,7 @@ Page({
 
   // ==================== 地图选点（内嵌 map 组件） ====================
 
-  // 自动定位只提供选点起点，确认前不修改照片位置。
-  autoLocate() {
-    wx.showLoading({ title: '定位中...' });
-    wx.getFuzzyLocation({
-      type: 'gcj02',
-      success: res => {
-        wx.hideLoading();
-        this.showMapPicker({ latitude: res.latitude, longitude: res.longitude });
-      },
-      fail: err => {
-        wx.hideLoading();
-        console.log('[autoLocate] - 定位失败:', err);
-        wx.showModal({
-          title: '定位失败',
-          content: '暂时无法获取当前位置，请使用「选择拍摄位置」在地图上选点。',
-          showCancel: false,
-        });
-      },
-    });
-  },
-
+  // 已去掉自动定位（小程序未开通定位接口）：位置一律在地图上手动拖动选点。
   openMapPicker() {
     this.showMapPicker(this.data.location);
   },

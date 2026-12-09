@@ -54,6 +54,18 @@
       </view>
     </view>
 
+    <!-- 常出没地点选点浮层（内嵌 map 组件，不依赖定位接口） -->
+    <map-picker
+      show="{{hauntPicker.show}}"
+      latitude="{{hauntPicker.latitude}}"
+      longitude="{{hauntPicker.longitude}}"
+      scale="{{hauntPicker.scale}}"
+      title="选择常出没位置"
+      hint="拖动地图，将准星对准常出没地点"
+      bind:confirm="onHauntPickerConfirm"
+      bind:cancel="onHauntPickerCancel"
+    />
+
     <!-- 猫咪信息编辑组件 -->
     <cat-info-tab wx:if="{{activeTab === 'info'}}"
                  selected-cat="{{selectedCat}}"

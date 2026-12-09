@@ -39,7 +39,6 @@ Page({
     catList: [],       // 猫列表（直接从 cat 集合获取）
     catMap: {},        // cat_id -> cat 信息
     avatarMap: {},     // cat_id -> avatar photo 对象
-    userLocated: false, // 是否已获取用户定位
     loaded: false,      // 首次加载完成标记
     campusCenters: {},  // { campusName: { latitude, longitude, scale } }
     markerIconMap: {},  // cat_id -> 已绘制好的圆形头像临时文件路径（避免重绘闪动），__default__ 为无头像猫咪的默认图标
@@ -68,7 +67,8 @@ Page({
     }
     this.setData({ demoMode: isDemoMode() });
     this.loadCampusCenters();
-    this.locateUser();
+    // 已去掉用户定位（未开通定位接口）：地图固定以校区中心为初始视野
+    this.loadMapData();
   },
 
   // 加载校区中心坐标（从 setting.filter 的 campusCenters 字段）
@@ -98,7 +98,7 @@ Page({
 
   onShow() {
     showTab(this);
-    // 首次加载由 locateUser 触发，之后每次 onShow 刷新数据
+    // 首次加载由 onLoad 触发，之后每次 onShow 刷新数据
     // 轨迹模式下不刷新数据（预览照片等操作会触发 onShow）
     if (this.jsData.loaded && !this.data.showTrajectory) {
       this.loadMapData();
@@ -111,50 +111,6 @@ Page({
       title: `来看看校园里的猫猫都在哪里~ - ${config.text.app_name}`,
       path: '/pages/map/map'
     };
-  },
-
-  // 获取用户定位，成功则设置地图中心
-  async locateUser() {
-    try {
-      // 先请求隐私协议授权
-      await this._requestLocationPrivacy();
-
-      const res = await new Promise((resolve, reject) => {
-        wx.getFuzzyLocation({
-          type: 'gcj02',
-          success: resolve,
-          fail: reject
-        });
-      });
-      this.setData({
-        latitude: res.latitude,
-        longitude: res.longitude
-      });
-      this.jsData.userLocated = true;
-    } catch (e) {
-      console.log('获取用户定位失败，使用默认中心点:', e.message);
-      this.setData({
-        latitude: CAMPUS_CENTER.latitude,
-        longitude: CAMPUS_CENTER.longitude
-      });
-    }
-    this.loadMapData();
-  },
-
-  _requestLocationPrivacy() {
-    return new Promise((resolve) => {
-      if (typeof wx.requirePrivacyAuthorize !== 'function') {
-        resolve();
-        return;
-      }
-      wx.requirePrivacyAuthorize({
-        success: resolve,
-        fail: () => {
-          console.log('用户未同意隐私协议');
-          resolve(); // 即使用户拒绝也继续，让 getFuzzyLocation 自己报错
-        }
-      });
-    });
   },
 
   // 调用云函数 getCatLocations，从 photo 表 aggregate 获取每只猫最新位置

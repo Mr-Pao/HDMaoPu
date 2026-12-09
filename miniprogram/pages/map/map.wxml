@@ -29,7 +29,7 @@ module.exports = {
       bindmarkertap="onMarkerTap"
       bindregionchange="onRegionChange"
       bindtap="onMapTap"
-      show-location="{{true}}"
+      show-location="{{false}}"
     />
 
     <!-- 退出轨迹模式 -->

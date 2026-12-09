@@ -5,6 +5,7 @@
     "medical-records": "/components/medicalRecords/medicalRecords",
     "cat-info-tab": "/components/catInfoTab/catInfoTab",
     "no-auth": "/components/noAuth/noAuth",
-    "search-bar": "/components/searchBar/searchBar"
+    "search-bar": "/components/searchBar/searchBar",
+    "map-picker": "/components/mapPicker/mapPicker"
   }
 }
