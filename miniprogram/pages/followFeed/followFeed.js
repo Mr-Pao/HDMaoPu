@@ -62,6 +62,7 @@ Page({
     followingFromRecommend: false,
   },
   data: {
+    navVars: '',
     feed: [],
     loadnomore: false,
     currentCatId: null,
@@ -74,6 +75,7 @@ Page({
    * 生命周期函数--监听页面加载
    */
   async onLoad(options) {
+    this.initNavMetrics();
     // 标记是否需要重新加载Feed数据
     let needRefreshFeed = true;
     let needIncrementalUpdate = false;
@@ -152,6 +154,19 @@ Page({
    */
   onReady() {
 
+  },
+
+  // 胶囊位置因机型而异，只能在 JS 里读；算好后以 CSS 变量挂到根节点，供自绘导航栏使用
+  initNavMetrics() {
+    const win = wx.getWindowInfo();
+    const capsule = wx.getMenuButtonBoundingClientRect();
+    const statusBar = win.statusBarHeight || 20;
+    const platform = (wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync()).platform;
+    const rowHeight = platform === 'android' ? 48 : 44;
+    const navBottom = Math.max(statusBar + rowHeight, capsule.bottom + (capsule.top - statusBar));
+    this.setData({
+      navVars: `--cap-top: ${capsule.top}px; --cap-h: ${capsule.height}px; --nav-bottom: ${navBottom}px;`,
+    });
   },
 
   /**

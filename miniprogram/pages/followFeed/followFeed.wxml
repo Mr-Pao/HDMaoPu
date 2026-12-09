@@ -15,7 +15,16 @@
   </view>
 </template>
 
-<scroll-view id="comment-list" scroll-y="true" bindscrolltolower='loadMoreFeed' enable-back-to-top="true" enable-flex="1" refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" bindrefresherrefresh="onPullDownRefresh">
+<view class="follow-root" style="{{navVars}}">
+  <!-- 自绘导航栏：英文小标题 + 大标题，和猫谱首页同一套风格 -->
+  <view class="nav-bar">
+    <view class="nav-l">
+      <text class="nav-k">MOMENTS</text>
+      <text class="nav-t">喵友圈</text>
+    </view>
+  </view>
+
+  <scroll-view id="comment-list" scroll-y="true" bindscrolltolower='loadMoreFeed' enable-back-to-top="true" enable-flex="1" refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" bindrefresherrefresh="onPullDownRefresh">
 
   <scroll-view scroll-x="true" enable-flex="true" show-scrollbar="false" enhanced="true" class="story-bar" wx:if="{{followCats && followCats.length > 0}}">
     <view class="story-container">
@@ -176,3 +185,4 @@
 </popup>
 
 <achievement-unlock id="achievement-unlock" />
+</view>
