@@ -275,6 +275,7 @@
     <view class="content-card bento-card large">
       <view class="card-title">花色分布</view>
       <view class="card-content colour-stats">
+        <view class="colour-empty" wx:if="{{!stats.colour || stats.colour.length === 0}}">暂无数据</view>
         <block wx:for="{{stats.colour}}" wx:key="colour">
           <view class="colour-item">
             <view class="colour-name">{{item.colour}}</view>

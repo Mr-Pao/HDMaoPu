@@ -287,6 +287,14 @@
   gap: 15rpx;
 }
 
+.colour-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--color-black-light);
+  padding: 20rpx 0;
+}
+
 .campus-item,
 .colour-item {
   padding: 20rpx;

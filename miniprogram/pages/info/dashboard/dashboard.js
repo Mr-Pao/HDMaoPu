@@ -2,6 +2,9 @@ import { getCatStats } from "../../../utils/cloudApi";
 import { text as text_cfg } from "../../../config";
 import { formatDate } from "../../../utils/utils";
 
+// 统计数据缓存有效期：缩短到 5 分钟，避免与首页「在册」实时数字对不上
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
 // 保存统计数据到本地缓存
 function saveCatStatsCache(stats) {
   const cacheData = {
@@ -11,10 +14,10 @@ function saveCatStatsCache(stats) {
   wx.setStorageSync('catStatsCache', cacheData);
 }
 
-// 获取缓存的统计数据（有效期12小时）
+// 获取缓存的统计数据（超过有效期返回 null）
 function getCachedCatStats() {
   const cache = wx.getStorageSync('catStatsCache');
-  if (cache && (Date.now() - cache.timestamp < 12 * 60 * 60 * 1000)) {
+  if (cache && (Date.now() - cache.timestamp < CACHE_TTL_MS)) {
     return cache.data;
   }
   return null;
@@ -53,6 +56,18 @@ Page({
 
   onLoad: function () {
     this.loadStats();
+    this._firstShow = true;
+  },
+
+  onShow: function () {
+    // 从首页切回来时，缓存若已过期就静默拉一次，保证「总数」和首页「在册」一致
+    if (this._firstShow) {
+      this._firstShow = false;
+      return;
+    }
+    if (!this.data.loading && !getCachedCatStats()) {
+      this.loadStats(true, true);
+    }
   },
 
   onPullDownRefresh: function() {
@@ -68,8 +83,8 @@ Page({
   },
 
   // 加载统计数据
-  async loadStats(forceRefresh = false) {
-    this.setData({ loading: true });
+  async loadStats(forceRefresh = false, silent = false) {
+    if (!silent) this.setData({ loading: true });
     
     // 如果不强制刷新，尝试从缓存加载
     if (!forceRefresh) {
@@ -109,18 +124,22 @@ Page({
         console.log("获取最新统计数据:", stats, "更新时间:", formattedTime);
         this.calculateMaxAreaCount();
       } else {
-        wx.showToast({
-          title: '获取数据失败',
-          icon: 'error'
-        });
+        if (!silent) {
+          wx.showToast({
+            title: '获取数据失败',
+            icon: 'error'
+          });
+        }
         this.setData({ loading: false });
       }
     } catch (error) {
       console.error("获取统计数据错误:", error);
-      wx.showToast({
-        title: '获取数据失败',
-        icon: 'error'
-      });
+      if (!silent) {
+        wx.showToast({
+          title: '获取数据失败',
+          icon: 'error'
+        });
+      }
       this.setData({ loading: false });
     }
   },

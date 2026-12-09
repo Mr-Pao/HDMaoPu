@@ -213,7 +213,7 @@ async function getAreaStats(db, area, monthStart) {
 
 // 获取花色分布
 async function getColourStats(db, colours) {
-  return Promise.all(
+  const list = await Promise.all(
     colours.map(async colour => {
       const totalRes = await db.collection('cat').count({ colour, deleted: { $ne: 1 } });
       return {
@@ -222,6 +222,14 @@ async function getColourStats(db, colours) {
       };
     })
   );
+
+  // 只保留有猫的花色，按数量从多到少排；超过 12 种的尾部合并成「其它」，避免卡片过长
+  const TOP_N = 12;
+  const used = list.filter(item => item.count > 0).sort((a, b) => b.count - a.count);
+  if (used.length <= TOP_N) return used;
+  const head = used.slice(0, TOP_N);
+  const restCount = used.slice(TOP_N).reduce((sum, item) => sum + item.count, 0);
+  return head.concat([{ colour: '其它', count: restCount }]);
 }
 
 // TNR指数算法
