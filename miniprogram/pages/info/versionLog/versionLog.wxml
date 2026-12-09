@@ -2,7 +2,7 @@
   <view class="block">
     <view class="block-tag">本校开发</view>
     <view class="desc">
-      <text>一只袍 </text>
+      <text>一只狍 </text>
       <text class="hl" bindtap="copyWechat">Pao_Leo</text>
       <text>\n</text>
       <text>{{text_cfg.dev_team.team}}</text>
