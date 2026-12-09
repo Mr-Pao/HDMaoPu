@@ -62,10 +62,10 @@ Page({
     sort_pick: 'default',
     newsCatSheet: false, // 公告关联多只猫时的底部列表
     sort_tab: false,
-    sort_name: '推荐',
-    // 「推荐」即原来的默认排序（最近有照片的在前，每页打乱），已涵盖「照片更新」
+    sort_name: '随机推荐',
+    // 「随机推荐」= 全部命中的猫先洗牌再分页，每次进入顺序都不同；其余几档按明确规则排
     sorts: [
-      { key: 'default', name: '推荐', icon: 'icon-star' },
+      { key: 'default', name: '随机推荐', icon: 'icon-star' },
       { key: 'popularity', name: '热力值', icon: 'icon-fire' },
       { key: 'notes', name: '留言数', icon: 'icon-message' },
       { key: 'photos', name: '照片数', icon: 'icon-photo' },
@@ -100,9 +100,10 @@ Page({
     catsStep: 1,
     loadingLock: 0,
     pageLoadingLock: false,
-    // 本地算序缓存（留言数 / 热力值），筛选或排序一变就由 clearOrderCache 作废
+    // 本地算序缓存（留言数 / 热力值 / 默认随机），筛选或排序一变就由 clearOrderCache 作废
     notesOrder: null,
     popOrder: null,
+    randomOrder: null,
     // 新增：待处理的scene参数
     pendingScene: null
   },
@@ -502,6 +503,12 @@ Page({
       // 热力值要与卡片上显示的数字一致（复合分），同样先算序再切片
       const order = await this.getPopOrder(query);
       new_cats = await this.fetchCatsByIds(order.slice(cats.length, cats.length + step));
+    } else if (sortKey === 'default') {
+      // 「推荐」：先取全部命中 id 洗牌，再按页切片。catsStep 为 1 时页内只有 1 只、
+      // 页内打乱不起作用，首屏第一只会永远固定成「最近有照片 + 人气最高」那只；
+      // 全量洗牌才能做到每次打开第一只都不同，同时保证翻页不重复。
+      const order = await this.getRandomOrder(query);
+      new_cats = await this.fetchCatsByIds(order.slice(cats.length, cats.length + step));
     } else {
       let { result } = await app.cloud.db.collection('cat').find(query, {
         sort: SORT_SPECS[sortKey] || DEFAULT_SORT,
@@ -509,8 +516,6 @@ Page({
         limit: step
       });
       new_cats = result || [];
-      // 只有默认排序才打乱；选了排序就得严格按序，否则用户会觉得「排序不准」
-      if (sortKey === 'default') new_cats = shuffle(new_cats);
     }
     
     if (this.jsData.loadingLock !== nowLoadingLock) return false;
@@ -563,6 +568,7 @@ Page({
   clearOrderCache() {
     this.jsData.notesOrder = null;
     this.jsData.popOrder = null;
+    this.jsData.randomOrder = null;
   },
 
   // 取回筛选命中的全部猫（只取排序列），供本地算序用。按实际返回条数推进 skip：
@@ -631,6 +637,16 @@ Page({
 
     this.jsData.popOrder = scored.map(s => s.id);
     return this.jsData.popOrder;
+  },
+
+  // 默认「推荐」排序：取全部命中 id，本地洗牌成随机顺序并缓存，翻页按 id 切片复用。
+  // 不能靠每页打乱——catsStep 为 1 时页内只有 1 只，打乱未生效，第一只永远是固定那只。
+  async getRandomOrder(query) {
+    if (this.jsData.randomOrder) return this.jsData.randomOrder;
+    const cats = await this.fetchAllCatsForOrder(query, { _id: 1 });
+    const ids = shuffle(cats.map(c => c._id));
+    this.jsData.randomOrder = ids;
+    return ids;
   },
 
   async loadCatsPhoto() {
@@ -1181,7 +1197,7 @@ Page({
     const key = this.data.sort_pick || 'default';
     if (key !== this.data.sort_key) {
       const picked = this.data.sorts.find(s => s.key === key);
-      this.setData({ sort_key: key, sort_name: picked ? picked.name : '推荐' });
+      this.setData({ sort_key: key, sort_name: picked ? picked.name : '随机推荐' });
     }
     this.lockBtn();
     this.reloadCats();
