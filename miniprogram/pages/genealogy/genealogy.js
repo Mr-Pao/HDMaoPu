@@ -81,6 +81,7 @@ Page({
     hero_mode: '',
     ad_show: {},
     ad: {},
+    tipsList: [],
     newsList: [],
     newsImage: "",
     text_cfg: config.text,
@@ -188,6 +189,9 @@ Page({
       adStep: settings['adStep'],
       photoPopWeight: settings['photoPopWeight'] || 10
     });
+
+    // tips 提示条：与广告交替穿插，纯本地洗牌，无需等待
+    this.loadTips();
 
     // 载入公告信息
     this.newsModal = this.selectComponent("#newsModal");
@@ -1262,6 +1266,19 @@ Page({
     this.reloadCats();
   },
   
+  // tips 提示条：首页列表与广告交替穿插的猫咪冷知识
+  loadTips() {
+    const tipsList = [
+      "猫咪的鼻纹像人类指纹一样独一无二，是识别身份的自然密码。",
+      "猫的呼噜声频率约 25–150Hz，这种低频振动被认为有助于骨骼与肌肉修复。",
+      "猫咪用尾巴表达情绪：竖起是开心，炸毛是受惊，缓慢摆动代表专注或烦躁。",
+      "猫的听觉可捕捉 45–64kHz 高频声音，远超人类的 20kHz，能听见我们听不到的细微响动。",
+      "猫咪每天平均睡眠 12–16 小时，幼猫和老年猫睡得更多，这是它们保存能量的天性。",
+      "猫的胡须根部布满神经，能感知空间宽度；胡须掉落或断裂往往说明它最近压力较大。",
+    ];
+    this.setData({ tipsList: shuffle(tipsList) });
+  },
+
   // 广告相关
   changeState(ad_id, show) {
     const ad_show = { ...this.data.ad_show, [ad_id]: show };

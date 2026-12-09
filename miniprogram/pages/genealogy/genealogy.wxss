@@ -382,6 +382,26 @@ scroll-view {
   display: none;
 }
 
+/* tips 提示条：首页列表与广告交替穿插的猫咪冷知识 */
+.tips-wrap {
+  width: calc(100% - 48rpx);
+  margin: 0 24rpx 18rpx 24rpx;
+  box-sizing: border-box;
+}
+
+.tips {
+  display: block;
+  padding: 20rpx 26rpx;
+  border-radius: 20rpx;
+  background-color: rgba(12, 95, 3, 0.045);
+  border-left: 6rpx solid var(--dk-accent-2);
+  font-size: 23rpx;
+  line-height: 36rpx;
+  letter-spacing: 0.3rpx;
+  color: var(--dk-text-2);
+  box-sizing: border-box;
+}
+
 /* 自定义导航栏：状态栏 + 胶囊行，名字靠左；层级高于筛选蒙层（60） */
 .nav-bar {
   position: fixed;

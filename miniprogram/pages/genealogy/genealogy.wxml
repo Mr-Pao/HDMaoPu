@@ -182,9 +182,14 @@
         </view>
       </view>
     </view>
-    <view wx:if="{{adStep && (index+1)%adStep===0}}" class="card-ad {{ad_show['ad-'+(index+1)]? '': 'hidden'}}">
+    <!-- 广告：第 1、3、5… 个 adStep 间隔槽 -->
+    <view wx:if="{{adStep && (index+1)%adStep===0 && ((index+1)/adStep)%2===1}}" class="card-ad {{ad_show['ad-'+(index+1)]? '': 'hidden'}}">
       <ad-custom class="card-ad-inner" unit-id="{{ad.banner}}" ad-intervals="120"
       bind:load="adLoad" bind:error="adError" data-ad_id='ad-{{(index+1)}}'></ad-custom>
+    </view>
+    <!-- tips：第 2、4、6… 个 adStep 间隔槽 -->
+    <view wx:if="{{adStep && (index+1)%adStep===0 && ((index+1)/adStep)%2===0 && tipsList[(index+1)/(adStep*2)-1]}}" class="tips-wrap">
+      <text class="tips">{{tipsList[(index+1)/(adStep*2)-1]}}</text>
     </view>
   </block>
 
