@@ -116,6 +116,11 @@ Page({
       other: '其他',
     },
 
+    // 热力值照片数权重，默认 10；异步从 setting 读并覆盖。
+    // 必须有默认值：loadCat 与 settings 并行，cat 先渲染时若 photoPopWeight 为 undefined，
+    // wxml 里 photo_count_total * photoPopWeight 会得到 NaN。
+    photoPopWeight: 10,
+
   },
 
   jsData: {

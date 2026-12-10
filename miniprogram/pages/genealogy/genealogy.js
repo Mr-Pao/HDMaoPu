@@ -92,7 +92,11 @@ Page({
     isManager: false,
     // 功能开关：是否可上传照片 / 是否可使用便利贴墙（由 pageSettings 决定）
     canUpload: true,
-    canComment: true
+    canComment: true,
+    // 热力值里照片数权重，默认 10；onLoad 从 setting 读并覆盖。
+    // 必须有默认值：loadFilters 内部会先 reloadCats 渲染列表，此时 onLoad 的 setData 尚未执行，
+    // 若为 undefined，wxml 里 photo_count_total * photoPopWeight 会得到 NaN。
+    photoPopWeight: 10
   },
 
   jsData: {
@@ -678,20 +682,20 @@ Page({
     const cat2photos = {};
     const cat2commentCount = {};
     
-    // 批量：只对还没有照片的猫，一次性拿头像（getAvatar 支持多猫）+ 评论数（getCatCommentCounts 批量）
+    // 批量：只对还没有照片的猫，一次性拿头像（getAvatar 多猫返回数组，按 needPhotoIds 顺序）+ 评论数（getCatCommentCounts 返回 Map）
     // 从原来的每猫 2 次单猫查询（2N 条 DB 往返）收敛到 2 次批量查询。
     const needPhotoIds = cats.filter(c => c.photo === undefined).map(c => c._id);
-    const [photoMap, commentCountMap] = await Promise.all([
-      needPhotoIds.length ? getAvatar(needPhotoIds, { bestOnly: true }) : new Map(),
+    const [avatars, commentCountMap] = await Promise.all([
+      needPhotoIds.length ? getAvatar(needPhotoIds, { bestOnly: true }) : [],
       needPhotoIds.length ? getCatCommentCounts(needPhotoIds) : new Map(),
     ]);
-    for (const id of needPhotoIds) {
-      const photo = photoMap.get(id);
+    needPhotoIds.forEach((id, idx) => {
+      const photo = avatars[idx];
       if (photo) {
         cat2photos[id] = photo;
         cat2commentCount[id] = commentCountMap.get(id) || 0;
       }
-    }
+    });
     
     if (this.jsData.loadingLock !== nowLoadingLock) return false;
     

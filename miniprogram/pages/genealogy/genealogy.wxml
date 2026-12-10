@@ -143,7 +143,7 @@
         <view class='row-new row-new--empty' wx:elif='{{!item.photo_count_best || item.photo_count_best === 0}}'>{{text_cfg.genealogy.no_photo_tip}}</view>
         <view class='row-hot' wx:if='{{item.popularity != undefined}}'>
           <text class='iconfont icon-fire row-hot-ic'></text>
-          <text class='row-hot-v'>{{item.popularity + (item.photo_count_total ? item.photo_count_total * photoPopWeight : 0)}}</text>
+          <text class='row-hot-v'>{{(item.popularity || 0) + (item.photo_count_total || 0) * photoPopWeight}}</text>
         </view>
       </view>
       <view class='row-main'>

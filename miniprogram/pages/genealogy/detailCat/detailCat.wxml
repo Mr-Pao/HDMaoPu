@@ -40,7 +40,7 @@
       </block>
       <view class='count first' bindtap="showPopTip" wx:if="{{cat.popularity != undefined}}" data-tip="{{text_cfg.detail_cat.popularity_tip}}">
         <view class='iconfont icon-fire'></view>
-        <text> {{cat.popularity + (cat.photo_count_total? cat.photo_count_total * photoPopWeight: 0)}}</text>
+        <text> {{(cat.popularity || 0) + (cat.photo_count_total || 0) * photoPopWeight}}</text>
       </view>
       <view class='count comment' bindtap="toComment">
         <view class='iconfont icon-chat'></view>
