@@ -9,6 +9,9 @@ import api from "../../../utils/cloudApi";
 const app = getApp();
 
 const PHOTO_PAGE_SIZE = 8;
+// 统计「拍过的猫咪」时最多扫 10 批照片，避免历史照片很多时把页面拖死
+const STAT_BATCH_SIZE = 500;
+const STAT_MAX_BATCHES = 10;
 const PAGE_TITLES = { photos: '我拍的照片', cats: '拍过的猫咪', comments: '我的便利贴' };
 
 Page({
@@ -103,8 +106,8 @@ Page({
         mostLiked
           ? { _openid: this.jsData.myOpenid, like_count: { $gt: 0 } }
           : { _openid: this.jsData.myOpenid },
-        // create_date 旧数据可能缺失（老后端迁移），用 mdate 兜底排序
-        { sort: mostLiked ? { like_count: -1, _id: -1 } : { create_date: -1, mdate: -1 }, skip: this.jsData.photoSkip, limit: pageSize }
+        // create_date 旧数据可能缺失（老后端迁移），用 mdate 兜底排序；_id 作次级键防止同分翻页漂移
+        { sort: mostLiked ? { like_count: -1, _id: -1 } : { create_date: -1, mdate: -1, _id: -1 }, skip: this.jsData.photoSkip, limit: pageSize }
       );
       // 猫名
       const catIds = [...new Set((photos || []).map(p => p.cat_id).filter(Boolean))];
@@ -176,16 +179,17 @@ Page({
     this.setData({ catsLoading: true });
     try {
       const photos = [];
-      const batchSize = 500;
       let batch;
-      do {
+      // 限定批次上限，避免照片量很大时无限翻页
+      for (let i = 0; i < STAT_MAX_BATCHES; i++) {
         const response = await app.cloud.db.collection('photo').find(
           { _openid: this.jsData.myOpenid },
-          { sort: { _id: 1 }, skip: photos.length, limit: batchSize }
+          { sort: { _id: 1 }, skip: photos.length, limit: STAT_BATCH_SIZE }
         );
         batch = response.result || [];
         photos.push(...batch);
-      } while (batch.length === batchSize);
+        if (batch.length < STAT_BATCH_SIZE) break;
+      }
       const catIds = [...new Set(photos.map(p => p.cat_id).filter(Boolean))];
 
       // 统计每只猫的照片数

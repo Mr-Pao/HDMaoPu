@@ -1060,22 +1060,14 @@ Page({
     }
   },
 
-  // 展示分享海报
-  async showPoster() {
-    let posterComponent = this.selectComponent('#posterComponent');
-    if (posterComponent) {
-      posterComponent.startDrawing();
-    }
-  },
-
   async followCat() {
     if (this.jsData.updatingFollowCats) {
       return;
     }
 
-    // 如果关注过多，禁止再继续新增关注
+    // 如果关注过多，禁止再继续新增关注（达到上限就不能再加）
     let { followCats } = this.data.user;
-    if (followCats && followCats.length > max_follow_cats) {
+    if (followCats && followCats.length >= max_follow_cats) {
       wx.showModal({
         title: '关注已满',
         content: `最多关注${max_follow_cats}只猫猫，请到关于页-个人中心管理已关注的猫猫。`,
@@ -1084,27 +1076,32 @@ Page({
     }
 
     this.jsData.updatingFollowCats = true;
+    try {
+      let { followedCat } = this.data;
+      let res = await api.updateFollowCats({
+        updateCmd: followedCat ? "del" : "add",
+        catId: this.data.cat._id,
+      })
 
-    let { followedCat } = this.data;
-    let res = await api.updateFollowCats({
-      updateCmd: followedCat ? "del" : "add",
-      catId: this.data.cat._id,
-    })
+      await Promise.all([
+        this.loadUser(),
+        this.loadFollowCount(),
+      ]);
 
-    await Promise.all([
-      await this.loadUser(),
-      await this.loadFollowCount(),
-    ]);
+      wx.showToast({
+        title: `${followedCat ? "取关" : "关注"}${res ? "成功" : "失败"}`,
+        icon: res ? "success" : "error"
+      });
 
-    wx.showToast({
-      title: `${followedCat ? "取关" : "关注"}${res ? "成功" : "失败"}`,
-      icon: res ? "success" : "error"
-    });
-    this.jsData.updatingFollowCats = false;
-
-    // 成就：关注猫猫
-    if (res && !followedCat) {
-      refreshAchievements();
+      // 成就：关注猫猫
+      if (res && !followedCat) {
+        refreshAchievements();
+      }
+    } catch (err) {
+      console.error('关注/取关失败:', err);
+      wx.showToast({ title: '操作失败，稍后再试', icon: 'none' });
+    } finally {
+      this.jsData.updatingFollowCats = false;
     }
   },
 

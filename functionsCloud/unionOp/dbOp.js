@@ -7,13 +7,41 @@
 // 安全约束（重要）：这个入口等于把数据库读权限交给任何能调云函数的人，
 //       必须白名单 + 只读 + 限制条数，绝不能变成任意查询通道。
 //       刻意不提供任何写操作——前端调用全部是读。
+//
+// 权限分档：
+//   匿名（未登录）：只能读公开集合；user 仅允许 count（猫详情页未登录要数关注数）；
+//                   aggregate 仅限公开聚合集合（cat/photo/comment/rating/badge_def/achievement_def）；setting 强制剥离 hubConfig。
+//   登录：公开集合 + 登录集合可读；user 只能 find/findOne/count（禁止 aggregate）；
+//         aggregate 同样仅限上述公开集合；setting 任何身份都禁 aggregate 且剥离 hubConfig。
+//   session / cache 永不进白名单。
 // ============================================================
 
 const { DEFAULT_LIMIT, MAX_LIMIT } = require('./_adapter.js')
 
-// 前端实际用到的集合，多一个都不放行
-const ALLOWED_COLLECTIONS = new Set([
+// 匿名可读的公开集合（比登录态更严格，但不含含用户 openid/uid 的 feedback / inter）
+const ANON_READ_COLLECTIONS = new Set([
   'achievement',
+  'achievement_def',
+  'achievement_material',
+  'adoption',
+  'badge',
+  'badge_def',
+  'badge_rank',
+  'cat',
+  'comment',
+  'news',
+  'photo',
+  'photo_rank',
+  'rating',
+  'reward',
+  'setting',
+])
+
+// 登录后可读取的集合：在原白名单上补齐成就相关集合
+const AUTH_READ_COLLECTIONS = new Set([
+  'achievement',
+  'achievement_def',
+  'achievement_material',
   'adoption',
   'badge',
   'badge_def',
@@ -31,10 +59,33 @@ const ALLOWED_COLLECTIONS = new Set([
   'user',
 ])
 
+// 永不放行的集合（即便误加进白名单也在这里挡住）
+const NEVER_ALLOWED = new Set(['session', 'cache'])
+
 const READ_OPS = new Set(['find', 'findOne', 'count', 'aggregate'])
 
-// 即使在聚合里也不允许出现的阶段，避免被当成写通道或者注入脚本
-const FORBIDDEN_PIPELINE_STAGES = new Set(['$out', '$merge', '$where', '$function', '$accumulator'])
+// 允许 aggregate 的公开集合（匿名亦可；user / setting 另行禁止）
+const AGGREGATE_COLLECTIONS = new Set(['cat', 'photo', 'comment', 'rating', 'badge_def', 'achievement_def'])
+
+// 即使在聚合里也不允许出现的阶段，避免被当成写通道或者注入脚本。
+// $lookup / $graphLookup / $unionWith / $facet 可跨集合关联或拼出大数据集，一律禁止
+// （注意：_adapter.js 把 $lookup 映射成 lookup，必须在这一层就禁掉）。
+const FORBIDDEN_PIPELINE_STAGES = new Set([
+  '$lookup',
+  '$graphLookup',
+  '$unionWith',
+  '$facet',
+  '$merge',
+  '$out',
+  '$where',
+  '$function',
+  '$accumulator',
+])
+
+// setting 中任何身份都不得外泄的配置（等价于投影 { hubConfig: 0 }）。
+// 在结果层剥离而不是依赖数据库 field({hubConfig:0})：支付宝云 field 对「排除投影」
+// 的语义不透明，结果层删除是确定生效的。
+const SETTING_HIDDEN_FIELDS = { hubConfig: 0 }
 
 function assertSafe(value, depth) {
   if (depth > 12 || value === null || typeof value !== 'object') return
@@ -57,15 +108,63 @@ function normalizeLimit(options) {
   return opts
 }
 
+function stripHiddenFields(collection, result) {
+  if (collection !== 'setting' || result === null || result === undefined) return result
+  const hidden = Object.keys(SETTING_HIDDEN_FIELDS)
+  const stripOne = doc => {
+    if (!doc || typeof doc !== 'object') return doc
+    let clone = null
+    for (const field of hidden) {
+      if (Object.prototype.hasOwnProperty.call(doc, field)) {
+        if (!clone) clone = Object.assign({}, doc)
+        delete clone[field]
+      }
+    }
+    return clone || doc
+  }
+  return Array.isArray(result) ? result.map(stripOne) : stripOne(result)
+}
+
 async function runOne(ctx, task) {
   const collection = task && task.collection
   const op = task && task.op
+  // 登录身份只认服务端解析结果：index.js 已写入 ctx.openid / ctx.isLoggedIn，
+  // 客户端自报的 args.openid 在入口处已被覆盖，不可信。
+  const loggedIn = !!(ctx && (ctx.isLoggedIn || ctx.openid))
 
-  if (!ALLOWED_COLLECTIONS.has(collection)) {
+  if (NEVER_ALLOWED.has(collection)) {
+    return { ok: false, errMsg: `collection not allowed: ${collection}` }
+  }
+  const allowed = loggedIn ? AUTH_READ_COLLECTIONS : ANON_READ_COLLECTIONS
+  if (!allowed.has(collection)) {
     return { ok: false, errMsg: `collection not allowed: ${collection}` }
   }
   if (!READ_OPS.has(op)) {
     return { ok: false, errMsg: `operation not allowed: ${op}` }
+  }
+
+  if (collection === 'user') {
+    // 匿名对 user 只允许 count；登录后可 find/findOne/count，但 aggregate 一律禁
+    if (!loggedIn && op !== 'count') {
+      return { ok: false, errMsg: 'user read requires login (only count is public)' }
+    }
+    if (op === 'aggregate') {
+      return { ok: false, errMsg: 'aggregate not allowed on user' }
+    }
+  }
+
+  // setting 任何身份都禁 aggregate
+  if (collection === 'setting' && op === 'aggregate') {
+    return { ok: false, errMsg: 'aggregate not allowed on setting' }
+  }
+
+  // aggregate 仅限指定公开集合（匿名也可用）。
+  // user / setting 的 aggregate 已在上面分别禁止；session / cache 永不放行；
+  // 危险 stage 由 assertSafe 统一拦截，这一层只管集合白名单。
+  if (op === 'aggregate') {
+    if (!AGGREGATE_COLLECTIONS.has(collection)) {
+      return { ok: false, errMsg: `aggregate not allowed on ${collection}` }
+    }
   }
 
   try {
@@ -73,12 +172,14 @@ async function runOne(ctx, task) {
 
     if (op === 'find') {
       assertSafe(task.query, 0)
-      return { ok: true, result: (await col.find(task.query || {}, normalizeLimit(task.options))).result }
+      const result = (await col.find(task.query || {}, normalizeLimit(task.options))).result
+      return { ok: true, result: stripHiddenFields(collection, result) }
     }
 
     if (op === 'findOne') {
       assertSafe(task.query, 0)
-      return { ok: true, result: (await col.findOne(task.query || {}, task.options)).result }
+      const result = (await col.findOne(task.query || {}, task.options)).result
+      return { ok: true, result: stripHiddenFields(collection, result) }
     }
 
     if (op === 'count') {

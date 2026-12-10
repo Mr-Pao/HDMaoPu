@@ -78,11 +78,15 @@ function userInfoEq(a, b) {
 }
 
 
-// 替换字符串中的正则特殊符号
+// 替换字符串中的正则特殊符号（全局替换，逐个字符转义）
 function regReplace(raw) {
-  const sp_char = "*.?+$^[](){}|\/";
+  if (raw === undefined || raw === null) {
+    return raw;
+  }
+  raw = String(raw);
+  const sp_char = "*.?+$^[](){}|\\/";
   for (const ch of sp_char) {
-    raw = raw.replace(ch, '\\'+ch);
+    raw = raw.split(ch).join('\\' + ch);
   }
   return raw;
 }
@@ -210,9 +214,24 @@ String.prototype.gblen = function() {
   return len;  
 }
 
-// 深拷贝
+// 深拷贝：保留 Date / undefined 等 JSON 序列化会丢失的类型
 function deepcopy(obj) {
-  return JSON.parse(JSON.stringify(obj))
+  if (obj === null || typeof obj !== 'object') {
+    return obj;
+  }
+  if (obj instanceof Date) {
+    return new Date(obj.getTime());
+  }
+  if (Array.isArray(obj)) {
+    return obj.map(deepcopy);
+  }
+  const res = {};
+  for (const key in obj) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) {
+      res[key] = deepcopy(obj[key]);
+    }
+  }
+  return res;
 }
 
 // 强制压缩
@@ -231,8 +250,19 @@ function _analysisUrlParam(url) {
   var queryParts = url.slice(url.indexOf("?") + 1).split('&');
   var params = {};
   queryParts.map(function (item) {
+    if (!item) {
+      return;
+    }
     var a = item.split('=')
-    params[a[0]] = a[1]
+    var value = a[1];
+    if (value !== undefined) {
+      try {
+        value = decodeURIComponent(value);
+      } catch (e) {
+        // 非法转义序列直接保留原值
+      }
+    }
+    params[a[0]] = value;
   })
   return params
 }

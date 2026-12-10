@@ -471,7 +471,8 @@ Page({
       navReset: this.data.navReset + 1,
       catsMax: cat_count,
       loadnomore: false,
-      filters_empty: Object.keys(query).length === 0,
+      // filters_empty 由 fGet() 依据用户筛选条件算好并 setData，这里不要用 query 判断
+      // （query 恒含 deleted 软删条件，Object.keys 永不为空，会恒判为非空）
     });
     
     await Promise.all([
@@ -518,7 +519,11 @@ Page({
       new_cats = result || [];
     }
     
-    if (this.jsData.loadingLock !== nowLoadingLock) return false;
+    if (this.jsData.loadingLock !== nowLoadingLock) {
+      // 期间发生了重新筛选/刷新，本次结果作废；必须复位 loading，否则列表会被永久锁死
+      this.setData({ loading: false });
+      return false;
+    }
     
     const today = new Date();
     new_cats.forEach(d => {
@@ -1193,16 +1198,20 @@ Page({
   },
   
   // 筛选面板的各种点选都保证至少有一项（「全部」也算），这里直接应用
-  fConfirm: function() {
+  fConfirm: async function() {
     const key = this.data.sort_pick || 'default';
     if (key !== this.data.sort_key) {
       const picked = this.data.sorts.find(s => s.key === key);
       this.setData({ sort_key: key, sort_name: picked ? picked.name : '随机推荐' });
     }
     this.lockBtn();
-    this.reloadCats();
     this.fHide();
-    this.unlockBtn();
+    try {
+      // 必须等 reloadCats 完成再解锁，否则列表还在加载时按钮就已恢复可点
+      await this.reloadCats();
+    } finally {
+      this.unlockBtn();
+    }
   },
 
   // ---------- 排序页签（在筛选卡片里，跟筛选一起点「完成」生效） ----------

@@ -28,6 +28,30 @@
 
 const crypto = require('crypto')
 
+// hubConfig.privateKey 与账号 token 用同一套 AES-256-GCM 加密落库（见 unionOp/friendLinkOp.js）。
+// 定时任务读到的可能是密文，这里用同样的 MP_SECRET 派生密钥解回明文；
+// 没有 enc 前缀的历史明文直接兼容，解不开就返回原值让后续报错明确。
+const KEY_ENC_PREFIX = 'enc:v1:'
+function hubSecretKey() {
+  const secret = String(process.env.MP_SECRET || '').trim()
+  if (!secret) return null
+  return crypto.createHash('sha256').update('hubAccount|' + secret).digest()
+}
+function decryptStoredKey(stored) {
+  const s = String(stored || '').trim()
+  if (s.indexOf(KEY_ENC_PREFIX) !== 0) return s
+  const key = hubSecretKey()
+  if (!key) return s
+  try {
+    const buf = Buffer.from(s.slice(KEY_ENC_PREFIX.length), 'base64')
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, buf.subarray(0, 12))
+    decipher.setAuthTag(buf.subarray(12, 28))
+    return Buffer.concat([decipher.update(buf.subarray(28)), decipher.final()]).toString('utf8')
+  } catch (e) {
+    return s
+  }
+}
+
 const GATE_ID = 'hubDailyGate'
 const STATE_ID = 'hubState'
 const LINK_ID = 'friendLink'
@@ -46,6 +70,20 @@ const MAX_APPS = 30
 
 function beijingToday() {
   return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
+}
+
+// 运行台账：只要真正尝试过上报，无论成功失败都写 lastRunAt。
+// 间隔守门依赖它，失败却漏写会让下次永远卡在「距上次不足间隔」上。
+async function markRunAt(db) {
+  try {
+    await db.collection('setting').findOneAndUpdate(
+      { _id: GATE_ID },
+      { $set: { lastRunDate: beijingToday(), lastRunAt: new Date() } },
+      { upsert: true }
+    )
+  } catch (e) {
+    // 台账写入失败不能影响上报主流程
+  }
 }
 
 // 上报间隔（分钟）。默认一天一次；改环境变量即可临时调频，不用改代码重部署。
@@ -71,7 +109,7 @@ async function loadConfig(db, ctx) {
 
   const url = String(stored.url || envUrl || DEFAULT_HUB_URL).replace(/\/+$/, '')
   const appid = String(stored.appid || envAppid || (ctx && ctx.appId) || '').trim()
-  const privateKey = String(stored.privateKey || envKey).trim()
+  const privateKey = decryptStoredKey(stored.privateKey || envKey).trim()
 
   const disabled = stored.enabled === false && !envKey
   const reason = disabled
@@ -342,6 +380,7 @@ module.exports = async (ctx, functionVersion) => {
       status: 'needProfile',
       message: '还没填写本小程序的名称，去「友链管理」补上后会自动上报',
     })
+    await markRunAt(db)
     return 'hub skipped: setting.friendLink.profile.name 为空'
   }
 
@@ -367,6 +406,7 @@ module.exports = async (ctx, functionVersion) => {
       appid, status: 'error', message: '上报请求失败: ' + String(e && e.message).slice(0, 120),
       stats, lastReportAt: new Date(),
     })
+    await markRunAt(db)
     return 'hub report failed: ' + String(e && e.message)
   }
 
@@ -405,11 +445,7 @@ module.exports = async (ctx, functionVersion) => {
     autoFilled: syncInfo.added || 0,
   })
 
-  await db.collection('setting').findOneAndUpdate(
-    { _id: GATE_ID },
-    { $set: { lastRunDate: today, lastRunAt: new Date() } },
-    { upsert: true }
-  )
+  await markRunAt(db)
 
   return {
     httpStatus: reportResult.status,

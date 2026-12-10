@@ -266,7 +266,7 @@ module.exports = async (ctx) => {
       // 审核通过：猫咪标记为已领养，同猫其他待审核申请自动拒绝
       if (action === 'approve') {
         await db.collection('cat').updateOne({ _id: adoption.cat_id }, {
-          $set: { adopt: 1 }
+          $set: { adopt: 1, adopt_time: now }
         })
 
         const { result: others } = await db.collection('adoption').find({

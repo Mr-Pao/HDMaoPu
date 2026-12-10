@@ -30,15 +30,27 @@ function createDb(callUnionOp) {
     })
   }
 
+  // 云函数没有响应时必须有兜底，否则 enqueue 返回的 Promise 永久 pending
+  const DB_TIMEOUT = 10000
+
   async function runBatch(batch) {
+    let timer = null
     try {
-      const payload = await callUnionOp({
-        unionAction: 'dbOp',
-        tasks: batch.map(item => item.task),
+      const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('数据库查询超时，请稍后重试')), DB_TIMEOUT)
       })
+      const payload = await Promise.race([
+        callUnionOp({
+          unionAction: 'dbOp',
+          tasks: batch.map(item => item.task),
+        }),
+        timeout,
+      ])
       settle(batch, null, (payload && payload.results) || [])
     } catch (err) {
       settle(batch, err)
+    } finally {
+      if (timer) clearTimeout(timer)
     }
   }
 

@@ -9,16 +9,23 @@ const levelOrderMap = {
 }
 
 async function loadBadgeDefMap() {
-  let { result: badgeDefMap } = await app.cloud.db.collection('badge_def').find({})
+  const PAGE_SIZE = 100;
+  let { result: badgeDefMap } = await app.cloud.db.collection('badge_def').find({}, { limit: PAGE_SIZE });
   if (!badgeDefMap) {
     return;
   }
 
-  // 超过100种徽章定义，需要分批获取
-  if (badgeDefMap.length === 100) {
-    let count = (await app.cloud.db.collection('badge_def').count({})).result;
+  // 超过100种徽章定义，需要分页获取（skip 递增，避免反复取同一批导致死循环）
+  if (badgeDefMap.length === PAGE_SIZE) {
+    let count = (await app.cloud.db.collection('badge_def').count({})).result || 0;
     while (badgeDefMap.length < count) {
-      let tmp = (await app.cloud.db.collection('badge_def').find({})).result;
+      let { result: tmp } = await app.cloud.db.collection('badge_def').find({}, {
+        skip: badgeDefMap.length,
+        limit: PAGE_SIZE,
+      });
+      if (!tmp || !tmp.length) {
+        break;
+      }
       badgeDefMap = badgeDefMap.concat(tmp);
     }
   }
@@ -80,7 +87,10 @@ async function mergeAndSortBadges(badges, badgeDefMap, options) {
 
   // 合并已有
   for (const badge of badges) {
-    userBadgesMap[badge.badgeDef].count++;
+    const item = userBadgesMap[badge.badgeDef];
+    if (item) {
+      item.count++;
+    }
   }
 
   let mergedBadges = Object.values(userBadgesMap);

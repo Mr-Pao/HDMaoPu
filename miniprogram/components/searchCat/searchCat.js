@@ -55,42 +55,49 @@ Component({
       if (!this.data.filters_input || this.data.jsData.loading) {
         return false;
       }
+      this.data.jsData.loading = true;
       wx.showLoading({
         title: '搜索中...',
-      })
-      this.data.jsData.loading = true;
-      var filters = [];
-      const filters_input = regReplace(this.data.filters_input);
-      if (filters_input.length) {
-        var search_str = [];
-        for (const n of filters_input.trim().split(' ')) {
-          search_str.push(`(.*${n}.*)`);
-        }
-        filters.push({
-          $or: [ // 使用 $or
-            { name: { $regex: search_str.join("|") } },
-            { nickname: { $regex: search_str.join("|") } }
-          ]
-        });
-      }
-
-      // 准备搜索
-      var query = filters.length ? {"$and" : (filters)} : {};
-      const { result: cats } = await app.cloud.db.collection('cat').find({ ...query, deleted: { $ne: 1 } });
-      // 批量获取头像
-      const ids = cats.map(cat => cat._id);
-      const avatars = await getAvatar(ids);
-      for (let i = 0; i < cats.length; i++) {
-        cats[i].avatar = avatars[i];
-        // 标记禁选（已添加）与自己
-        cats[i]._disabled = Array.isArray(this.properties.disabledIds) && this.properties.disabledIds.includes(cats[i]._id);
-        cats[i]._isSelf = !!this.properties.selfId && (cats[i]._id === this.properties.selfId);
-      }
-      this.setData({
-        searchCats: cats,
       });
-      wx.hideLoading();
-      this.data.jsData.loading = false;
+      try {
+        var filters = [];
+        const filters_input = regReplace(this.data.filters_input);
+        if (filters_input.length) {
+          var search_str = [];
+          for (const n of filters_input.trim().split(' ')) {
+            search_str.push(`(.*${n}.*)`);
+          }
+          filters.push({
+            $or: [ // 使用 $or
+              { name: { $regex: search_str.join("|") } },
+              { nickname: { $regex: search_str.join("|") } }
+            ]
+          });
+        }
+
+        // 准备搜索
+        var query = filters.length ? {"$and" : (filters)} : {};
+        const { result: cats } = await app.cloud.db.collection('cat').find({ ...query, deleted: { $ne: 1 } });
+        // 批量获取头像
+        const ids = cats.map(cat => cat._id);
+        const avatars = await getAvatar(ids);
+        for (let i = 0; i < cats.length; i++) {
+          cats[i].avatar = avatars[i];
+          // 标记禁选（已添加）与自己
+          cats[i]._disabled = Array.isArray(this.properties.disabledIds) && this.properties.disabledIds.includes(cats[i]._id);
+          cats[i]._isSelf = !!this.properties.selfId && (cats[i]._id === this.properties.selfId);
+        }
+        this.setData({
+          searchCats: cats,
+        });
+      } catch (err) {
+        console.error('搜索猫猫失败:', err);
+        wx.showToast({ title: '搜索失败，请重试', icon: 'none' });
+      } finally {
+        // 失败也要关 loading、解锁，否则下一次搜索永远进不来
+        wx.hideLoading();
+        this.data.jsData.loading = false;
+      }
     },
     // 选择猫猫
     async searchSelectCat(e) {

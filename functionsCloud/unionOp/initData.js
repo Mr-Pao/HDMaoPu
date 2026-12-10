@@ -46,6 +46,15 @@ async function insertWithId(col, doc) {
 }
 
 module.exports = async (ctx) => {
+    // 灌数据只允许部署时由命令行调用：必须配置 MP_SECRET，且调用方带的 secret 要一致
+    const envSecret = process.env.MP_SECRET
+    if (!envSecret) {
+        return { ok: false, errMsg: 'MP_SECRET not configured' }
+    }
+    if (ctx.args && ctx.args.secret && String(ctx.args.secret) !== String(envSecret)) {
+        return { ok: false, errMsg: 'bad secret' }
+    }
+
     let seed
     try {
         seed = require('./seedData.js')

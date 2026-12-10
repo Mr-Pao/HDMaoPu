@@ -24,8 +24,6 @@ const getAccessTokenHandler = require('./getAccessToken.js')
 const deleteFilesHandler = require('./deleteFiles.js')
 const deleteCosFilesHandler = require('./deleteCosFiles.js')
 const isManagerHandler = require('./isManager.js')
-const getCatLocationsHandler = require('./getCatLocations.js')
-const getCatTrajectoryHandler = require('./getCatTrajectory.js')
 const adoptionOpHandler = require('./adoptionOp.js')
 const medicalOpHandler = require('./medicalOp.js')
 const getAchievementRankHandler = require('./getAchievementRank.js')
@@ -86,8 +84,6 @@ const actionMap = {
     deleteFiles: deleteFilesHandler,
     deleteCosFiles: deleteCosFilesHandler,
     isManager: isManagerHandler,
-    getCatLocations: getCatLocationsHandler,
-    getCatTrajectory: getCatTrajectoryHandler,
     adoptionOp: adoptionOpHandler,
     medicalOp: medicalOpHandler,
     getAchievementRank: getAchievementRankHandler,
@@ -104,16 +100,22 @@ const actionMap = {
 // 这些只被其它云函数通过 require() 内部调用，客户端从不直接调用 → 在路由层封死。
 const SERVER_ONLY_ACTIONS = { getAccessToken: true, deleteFiles: true, deleteCosFiles: true }
 
-// 允许未登录调用的纯读动作（公开页面用，不涉及任何用户数据写入）
-// getTempCOS / getURL 是例外：timeTrigger 定时器会不带登录态调它们（取 COS 凭证），
-// 而它们本来也是前端匿名可调的，所以必须放行。
+// 允许未登录调用的纯读动作（公开页面用，不涉及任何用户数据写入）。
+// getTempCOS 是例外：timeTrigger 定时器会不带登录态调它（取 COS 凭证），所以放行。
+// getURL 会签发上传凭证，已移出 PUBLIC_ACTIONS：只允许登录用户调用，
+// 定时任务内部通过 createInternalCtx 透传身份调用，不受此限制。
 const PUBLIC_ACTIONS = {
     getAllSci: true,
-    getCatLocations: true,
-    getCatTrajectory: true,
     getAchievementRank: true,
     getTempCOS: true,
-    getURL: true,
+}
+
+// 日志/审计里打印 openid 一律脱敏（前 4 后 4），避免明文落到日志系统
+function maskOpenid(value) {
+    const s = String(value || '')
+    if (!s) return ''
+    if (s.length <= 8) return s.slice(0, 2) + '***'
+    return s.slice(0, 4) + '***' + s.slice(-4)
 }
 
 // 云函数入口：把 event 组装成 handler 统一使用的 ctx
@@ -163,8 +165,8 @@ exports.main = async (event, context) => {
     ctx.openid = await authHandler.resolveOpenid(ctx, args.__token)
 
     if (claimedOpenid && ctx.openid && String(claimedOpenid) !== String(ctx.openid)) {
-        // 正常客户端不会出现这种情况；一旦出现即代表有人在冒充，留痕便于排查
-        console.log('[SECURITY] identity mismatch: claimed=' + claimedOpenid + ' real=' + ctx.openid +
+        // 正常客户端不会出现这种情况；一旦出现即代表有人在冒充，留痕便于排查（openid 脱敏）
+        console.log('[SECURITY] identity mismatch: claimed=' + maskOpenid(claimedOpenid) + ' real=' + maskOpenid(ctx.openid) +
             ' action=' + String(args.unionAction))
     }
 
@@ -172,10 +174,24 @@ exports.main = async (event, context) => {
     ctx.args.openid = ctx.openid
 
     const callerOpenid = await getCallerOpenid(ctx)
+    // 把服务端解析出的登录标志透传给 handler（dbOp 据此做匿名/登录集合分档）。
+    // 唯一可信来源是 ctx.openid；客户端自报的 args.openid 上面已覆盖。
+    ctx.isLoggedIn = !!callerOpenid
 
     const action = args.unionAction
     if (!action) {
         return { errMsg: 'no action specified', ok: false }
+    }
+
+    // 服务端内部通道：仅 getURL 放行，供定时器 timeTrigger/photoProcess 取预签名凭证。
+    // __serverKey 来自云函数环境变量 OSS_SECRET_KEY，客户端拿不到；绝不打印其值。
+    // 严格限定 action === 'getURL'，绝不对所有动作放开。
+    if (action === 'getURL') {
+        const serverKey = process.env.OSS_SECRET_KEY
+        if (serverKey && String(args.__serverKey || '') === String(serverKey)) {
+            ctx.openid = ctx.openid || 'system-internal'
+            ctx.isLoggedIn = true
+        }
     }
 
     if (SERVER_ONLY_ACTIONS[action]) {
@@ -192,7 +208,9 @@ exports.main = async (event, context) => {
     // dbOp 只读且走白名单，公开页面首屏可能先于登录完成，故放行。
     // friendLinkOp 的 logos 同理：关于页对未登录用户也展示友链，它只取图片链接、不写库。
     const isPublicLogos = action === 'friendLinkOp' && String(args.op || '') === 'logos'
-    if (!callerOpenid && action !== 'dbOp' && !PUBLIC_ACTIONS[action] && !isPublicLogos) {
+    // 用 ctx.isLoggedIn 而非 callerOpenid：服务端内部通道（当前仅 getURL）会把它置真，
+    // 其余情况 ctx.isLoggedIn === !!callerOpenid，行为不变。
+    if (!ctx.isLoggedIn && action !== 'dbOp' && !PUBLIC_ACTIONS[action] && !isPublicLogos) {
         return { errMsg: 'unauthenticated', ok: false, needLogin: true }
     }
 

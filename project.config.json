@@ -1,6 +1,6 @@
 {
   "miniprogramRoot": "miniprogram/",
-  "cloudfunctionRoot": "cloudfunctions/",
+  "cloudfunctionRoot": "functionsCloud/",
   "setting": {
     "localPlugins": false,
     "urlCheck": true,
@@ -74,37 +74,8 @@
           "scene": null
         },
         {
-          "name": "添加猫",
-          "pathName": "pages/manage/addCat/addCat",
-          "query": "cat_id=XE6ZFHkPDdDCJ4MO",
-          "scene": null
-        },
-        {
-          "name": "测试滑动",
-          "pathName": "pages/testSw/testSw",
-          "query": ""
-        },
-        {
-          "name": "科普页",
-          "pathName": "pages/science/science",
-          "query": "",
-          "scene": null
-        },
-        {
           "name": "关于页",
           "pathName": "pages/info/info",
-          "query": "",
-          "scene": null
-        },
-        {
-          "name": "照片排行榜",
-          "pathName": "pages/info/photoRank/photoRank",
-          "query": "",
-          "scene": null
-        },
-        {
-          "name": "打赏",
-          "pathName": "pages/info/reward/reward",
           "query": "",
           "scene": null
         },
@@ -112,18 +83,6 @@
           "name": "反馈",
           "pathName": "pages/info/feedback/feedback",
           "query": "",
-          "scene": null
-        },
-        {
-          "name": "开发团队",
-          "pathName": "pages/info/devTeam/devTeam",
-          "query": "",
-          "scene": null
-        },
-        {
-          "name": "科普分类",
-          "pathName": "pages/science/sciDetail/sciDetail",
-          "query": "cate=1",
           "scene": null
         },
         {

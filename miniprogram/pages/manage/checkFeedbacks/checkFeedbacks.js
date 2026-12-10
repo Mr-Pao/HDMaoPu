@@ -32,6 +32,10 @@ Page({
       app.globalData.eventBus.$on('feedbackUpdated', this.handleFeedbackUpdate);
     }
   },
+  onUnload: function () {
+    // 页面销毁时解绑，否则重复进入会累积多个监听器，一次更新被处理多次
+    app.globalData.eventBus.$off('feedbackUpdated', this.handleFeedbackUpdate);
+  },
   handleFeedbackUpdate: function(payload) {
     console.log('收到反馈更新事件:', payload);
     

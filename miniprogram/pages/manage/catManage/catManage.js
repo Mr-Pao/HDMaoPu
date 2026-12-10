@@ -1,5 +1,6 @@
 import { checkAuth } from "../../../utils/user";
 import { getAvatar, getCatItem } from "../../../utils/cat";
+import { regReplace } from "../../../utils/utils";
 import config from "../../../config";
 import api from "../../../utils/cloudApi";
 const app = getApp();
@@ -64,13 +65,14 @@ Page({
     });
 
     if (tab === 'info' && this.data.selectedCat) {
-      setTimeout(() => {
+      // setData 完成后组件即已就绪，用 nextTick 代替固定 300ms 等待
+      wx.nextTick(() => {
         const catInfoTab = this.selectComponent('#catInfoTab');
         if (catInfoTab) {
           console.log('刷新猫咪信息组件');
           catInfoTab.loadCatData(this.data.selectedCat);
         }
-      }, 300);
+      });
     }
 
     // 如果切换到信息但没有选中猫，引导用户创建新猫
@@ -124,10 +126,12 @@ Page({
    * 搜索猫咪
    */
   async searchCat() {
-    const keyword = this.data.searchKeyword.trim();
-    if (!keyword) {
+    const raw = this.data.searchKeyword.trim();
+    if (!raw) {
       return;
     }
+    // 用户输入直接当正则会报「无效的正则表达式」；转义元字符并限长，避免长串拖慢查询
+    const keyword = regReplace(raw.slice(0, 30));
 
     try {
       wx.showLoading({ title: '搜索中...' });
@@ -140,12 +144,11 @@ Page({
         deleted: { $ne: 1 }
       }, { limit: 10 });
 
-      // 加载头像
-      const cats = [];
-      for (const cat of result) {
-        cat.avatar = await getAvatar(cat._id);
-        cats.push(cat);
-      }
+      // 头像并行获取，避免逐张 await 串行等待
+      const cats = await Promise.all((result || []).map(async cat => ({
+        ...cat,
+        avatar: await getAvatar(cat._id)
+      })));
 
       this.setData({
         searchResults: cats,
@@ -210,8 +213,8 @@ Page({
 
       console.log('selectedCat已更新:', this.data.selectedCat);
 
-      // 确保catInfoTab加载最新的猫咪信息
-      setTimeout(() => {
+      // 确保catInfoTab加载最新的猫咪信息（渲染完成后再取组件，不靠固定延时）
+      wx.nextTick(() => {
         const catInfoTab = this.selectComponent('#catInfoTab');
         if (catInfoTab && this.data.activeTab === 'info') {
           console.log('调用catInfoTab.loadCat，catId:', catId);
@@ -226,7 +229,7 @@ Page({
             console.error('调用catInfoTab.loadCat出错:', error);
           }
         }
-      }, 300);
+      });
       wx.hideLoading();
     } catch (error) {
       console.error("加载猫咪信息失败:", error);

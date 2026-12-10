@@ -10,7 +10,6 @@ Page({
   data: {
     campusSaving: false,
     filters: [],
-    campusCenters: {},
   },
 
   /**
@@ -65,11 +64,8 @@ Page({
     }
     filters.push(colour_item);
     console.log("[reloadFilter] -", filters);
-    // 加载校区中心坐标（数据保留，地图界面已移除）
-    var centers = filterRes.campusCenters || {};
     this.setData({
       filters: filters,
-      campusCenters: centers,
     })
     wx.hideLoading();
   },
@@ -331,25 +327,22 @@ console.log("删除", cateindex);
     wx.showLoading({
       title: '更新中...',
     });
-
-    // 清理 campusCenters：只保留仍然存在的校区
-    var campusCenters = this.data.campusCenters || {};
-    var cleanCenters = {};
-    for (var k = 0; k < data.length; k++) {
-      if (campusCenters[data[k]]) {
-        cleanCenters[data[k]] = campusCenters[data[k]];
-      }
+    try {
+      await api.curdOp({
+        operation: "update",
+        collection: "setting",
+        item_id: "filter",
+        data: {
+          campuses: data,
+        }
+      });
+      await this.reloadFilter();
+    } catch (err) {
+      console.error('[doUploadCampus] 保存校区失败:', err);
+      wx.showToast({ title: '保存失败，请重试', icon: 'none' });
+    } finally {
+      // 失败也要关掉「更新中」，否则页面被 loading 永久遮住
+      wx.hideLoading();
     }
-
-    await api.curdOp({
-      operation: "update",
-      collection: "setting",
-      item_id: "filter",
-      data: {
-        campuses: data,
-        campusCenters: cleanCenters,
-      }
-    });
-    await this.reloadFilter();
   }
 })

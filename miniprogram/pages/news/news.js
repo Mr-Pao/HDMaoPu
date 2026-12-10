@@ -177,11 +177,7 @@ Page({
     return list;
   },
 
-  clickScience() {
-    wx.navigateTo({
-      url: '/pages/science/science'
-    });
-  },
+  // 旧科普入口指向已下线的 /pages/science/science；轮播图已走 gotoSciDetail，故删除该入口
 
   clickCreateBtn(e) {
     wx.navigateTo({

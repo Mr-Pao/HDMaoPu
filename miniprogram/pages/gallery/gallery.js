@@ -154,22 +154,32 @@ Page({
       // 计数失败不影响出图
     }
 
-    // COS 公开读，signCosUrl 直接透传
+    // COS 公开读，signCosUrl 直接透传。
+    // 60 张逐张 await 太慢，整批并发又容易打满网关，按 6 张一批并行签名
+    const SIGN_CONCURRENCY = 6;
+    const signed = [];
+    for (let i = 0; i < photos.length; i += SIGN_CONCURRENCY) {
+      const batch = photos.slice(i, i + SIGN_CONCURRENCY);
+      signed.push(...await Promise.all(batch.map(async p => {
+        const thumb = await signCosUrl(p.photo_compressed || p.photo_id);
+        return {
+          thumb,
+          full: (await signCosUrl(p.photo_id)) || thumb,
+          cat_id: p.cat_id || '',
+        };
+      })));
+    }
     const pool = [];
     const briefMap = {};
-    for (const p of photos) {
-      const thumb = await signCosUrl(p.photo_compressed || p.photo_id);
-      if (!thumb) continue;
+    signed.forEach((item, i) => {
+      if (!item.thumb) return;
+      const p = photos[i];
       const cat = catMap[p.cat_id] || null;
       if (cat && !briefMap[p.cat_id]) {
         briefMap[p.cat_id] = buildBrief(cat, p.cat_id);
       }
-      pool.push({
-        thumb,
-        full: (await signCosUrl(p.photo_id)) || thumb,
-        cat_id: p.cat_id || '',
-      });
-    }
+      pool.push(item);
+    });
 
     this.jsData.pool = pool;
     this.jsData.briefMap = briefMap;

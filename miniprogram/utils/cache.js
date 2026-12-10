@@ -8,7 +8,8 @@ function getCacheItem(key, options) {
   }
 
   var data = wx.getStorageSync(key);
-  if (!data) {
+  // 取不到（未写入 / 被清除）时返回 undefined；wx 在无此 key 时返回 ''
+  if (data === undefined || data === null || data === '') {
     return undefined;
   }
 
@@ -59,9 +60,9 @@ function removeCacheItem(key) {
 const cacheTime = {
   catAvatar: 0.1,  // 首页封面图
   catItem: 0.1,  // 猫猫信息
-  commentCount: 0,  // 便利贴数量
+  commentCount: 5 / 60,  // 便利贴数量（5 分钟）
   likeItem: 72,  // 点赞行为
-  pageSetting: 24*7,  // 页面设置
+  pageSetting: 0.5,  // 页面设置（30 分钟，避免后台改动太久不生效）
   genealogyFCampus: 24*7*31,  // 首页校区过滤选项
   checkPhotoCampus: 24*7*31,  // 最后一次审核照片的校区
   genealogyNews: 0, // 首页的news弹窗

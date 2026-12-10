@@ -7,7 +7,8 @@ async function getAllPhotos() {
     const { result } = await app.cloud.db.collection('photo')
       .find({}, {
         fields: ['_id', 'cat_id', 'user_id', 'best', 'create_date', 'photo_compressed', 'photo_watermark', 'verified', 'shooting_date'],
-        sort: { create_date: -1 }
+        sort: { create_date: -1 },
+        limit: 1000
       });
     
     return result || [];

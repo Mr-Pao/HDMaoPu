@@ -1,8 +1,18 @@
 const { createInternalCtx } = require('./_helper.js')
 const getAccessTokenHandler = require('./getAccessToken.js')
 const getURLHandler = require('./getURL.js')
+const isManagerHandler = require('./isManager.js')
 
 module.exports = async (ctx) => {
+  // 生成小程序码会消耗 access_token 并写猫的记录，只有 manager>=2 能调用
+  const isManager = await isManagerHandler(createInternalCtx(ctx, {
+    openid: ctx.args.openid,
+    req: 2
+  }))
+  if (!isManager) {
+    return { ok: false, errMsg: 'not a manager' }
+  }
+
   const axios = require('axios');
   const FormData = require('form-data');
   const {
@@ -27,7 +37,7 @@ module.exports = async (ctx) => {
     method: 'POST',
     data: requestData,
     contentType: 'json',
-    responseType: 'arraybuffer'
+    dataType: 'arraybuffer'
   });
 
   // 检查响应状态

@@ -109,7 +109,7 @@ exports.main = async (event, context) => {
     if (force || !(await rankAlreadyRanToday(ctx, today))) {
         // 今天还没算过（或被强制触发）：算榜 → 成功后才盖章，失败则下次触发自动重试
         tasks.push((async () => {
-            const res = await Promise.all([
+            const res = await Promise.allSettled([
                 getBadgeRankHandler(ctx),
                 getPhotoRankHandler(ctx),
             ])
@@ -120,5 +120,5 @@ exports.main = async (event, context) => {
         tasks.push(Promise.resolve('rank skipped: already updated today'))
     }
 
-    return await Promise.all(tasks)
+    return await Promise.allSettled(tasks)
 }

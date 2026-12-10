@@ -59,6 +59,11 @@ Page({
     this._firstShow = true;
   },
 
+  onUnload: function () {
+    // 排序动画的延时回调要据此跳过已卸载页面的 setData
+    this._unloaded = true;
+  },
+
   onShow: function () {
     // 从首页切回来时，缓存若已过期就静默拉一次，保证「总数」和首页「在册」一致
     if (this._firstShow) {
@@ -229,8 +234,9 @@ Page({
         break;
       case 'sterilization':
         areas.sort((a, b) => {
-          const rateA = parseFloat(a.tnrDetail.sterilization_rate);
-          const rateB = parseFloat(b.tnrDetail.sterilization_rate);
+          // 老数据可能没有 tnrDetail，缺字段按 0 处理，避免取值抛错
+          const rateA = parseFloat(a.tnrDetail && a.tnrDetail.sterilization_rate) || 0;
+          const rateB = parseFloat(b.tnrDetail && b.tnrDetail.sterilization_rate) || 0;
           return rateB - rateA;
         });
         break;
@@ -269,6 +275,8 @@ Page({
 
       // 300ms后移除动画标记和样式
       setTimeout(() => {
+        // 页面已卸载就别再 setData 了
+        if (this._unloaded) return;
         areas.forEach(item => {
           item.animation = false;
           item.style = '';

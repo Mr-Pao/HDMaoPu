@@ -37,6 +37,10 @@ const project = new ci.Project({
     'cpt.exe',
     'private.*',
     '*.key',
+    // 云环境密钥与依赖锁文件/源码 map 不进小程序包
+    'miniprogram/appSecret.js',
+    'miniprogram/miniprogram_npm/**/*.map',
+    'miniprogram/package-lock.json',
   ],
 });
 

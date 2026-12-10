@@ -12,74 +12,83 @@ function getTabBarList() {
   return list;
 }
 
-function isTabPath(path) {
-  for (var key in tab) {
-    if (tab[key]["pagePath"] === path) {
-      return true;
-    }
-  }
-  return false;
-}
-
 Component({
   data: {
     list: getTabBarList(),
     activePath: null
   },
   async created() {
-    const currentPath = getCurrentPath();
-    if (!currentPath) {
-      await sleep(100);
+    try {
+      const currentPath = getCurrentPath();
+      if (!currentPath) {
+        await sleep(100);
+      }
+      const settings = await this.getSettings();
+      if (!settings) {
+        console.log("no settings (demo/offline mode), using default tabs");
+        this.useDefaultTabBar();
+        return;
+      }
+
+      // 设置项缺失/为空时用全量 tab 兜底，避免 split 报错导致整站 tab 栏消失
+      const allKeys = Object.keys(tab);
+      const fullTabRaw = settings.fullTab || allKeys.join(',');
+      const ctrlTabRaw = settings.ctrlTab || '';
+      const fullTab = String(fullTabRaw).split(',').map(i => i.trim()).filter(Boolean);
+      const ctrlTab = new Map(
+        String(ctrlTabRaw).split(',').map(i => i.trim()).filter(Boolean).map(i => [i, true])
+      );
+      var minTab = fullTab.filter(x => ctrlTab.get(x) === undefined);
+      // console.log("tabBar", ctrlTab, minTab, fullTab);
+      // 根据用户类型来确定底Tab
+      var order = minTab;
+      if (await checkCanFullTabBar() || !order.length) {
+        order = fullTab;
+      }
+
+      if (!order.length) {
+        console.log("no order, using default tabs");
+        this.useDefaultTabBar();
+        return;
+      }
+
+      // 存起来其他地方可以查看
+      wx.setStorageSync('tabBarOrder', order)
+
+      // 重新排序list
+      var newList = [];
+      for (const key of order) {
+        const item = tab[key];
+        if (!item) {
+          continue;
+        }
+        newList.push(item);
+      }
+      if (!newList.length) {
+        this.useDefaultTabBar();
+        return;
+      }
+      this.setData({
+        list: newList,
+        showTabBar: true,
+      });
+    } catch (err) {
+      // 任何异常都不能让 tab 栏消失，退化到全量 tab
+      console.error("[custom-tab-bar] 初始化失败，使用默认 tab", err);
+      this.useDefaultTabBar();
     }
-    const settings = await this.getSettings();
-    if (!settings) {
-      console.log("no settings (demo/offline mode), using default tabs");
+  },
+  methods: {
+    // 全量 tab 兜底，并保证 tab 栏可见
+    useDefaultTabBar() {
       const defaultList = getTabBarList();
       this.setData({
         list: defaultList,
         showTabBar: true,
       });
       wx.setStorageSync('tabBarOrder', Object.keys(tab));
-      return;
-    }
-    const fullTab = settings.fullTab.split(',');
-    const ctrlTab = new Map(settings.ctrlTab.split(',').map(i => [i, true]));
-    var minTab = fullTab.filter(x => ctrlTab.get(x) === undefined);
-    // console.log("tabBar", ctrlTab, minTab, fullTab);
-    // 根据用户类型来确定底Tab
-    var order = minTab;
-    if (await checkCanFullTabBar() || !order) {
-      order = fullTab;
-    }
+    },
 
-    if (!order && isTabPath(currentPath)) {
-      console.log("no order");
-      wx.showModal({
-        title: 'TabBar错误002',
-        content: `请重进小程序。当前页面：${currentPath}`,
-        showCancel: false
-      });
-      return;
-    }
-
-    // 存起来其他地方可以查看
-    wx.setStorageSync('tabBarOrder', order)
-    
-    // 重新排序list
-    var newList = [];
-    for (const key of order) {
-      const item = tab[key.trim()];
-      if (!item) {
-        continue;
-      }
-      newList.push(item);
-    }
-    this.setData({
-      list: newList,
-      showTabBar: true,
-    });
-  },
-  methods: {
     async switchTab(e) {
       const {path} = e.currentTarget.dataset;
       if (path == this.data.activePath) {

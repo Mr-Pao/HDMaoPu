@@ -34,6 +34,17 @@ function friendTime(value) {
   return isNaN(t) ? 0 : t;
 }
 
+// 单个集合计数失败（如 adoption 集合尚未创建）不应拖垮整页，按 0 处理
+async function safeCount(collection, query) {
+  try {
+    const { result } = await app.cloud.db.collection(collection).count(query);
+    return result || 0;
+  } catch (err) {
+    console.warn('[info] count failed:', collection, err);
+    return 0;
+  }
+}
+
 // 「最近上报」说人话：今天 / N 天前 / 具体日期
 function fmtDay(value) {
   const t = friendTime(value);
@@ -181,6 +192,11 @@ Page({
         icon: "/pages/public/images/info/btn/achievement.svg",
         label: "我的成就",
         path: "/pages/info/myAchievement/myAchievement",
+      }, {
+        // 猫片相册已从 tabBar 移出，这里保留入口
+        icon: "/pages/public/images/tabs/default/gallery.png",
+        label: "猫片",
+        path: "/pages/gallery/gallery",
       }, {
         icon: "/pages/public/images/info/btn/history.svg",
         label: "版本记录",
@@ -368,16 +384,18 @@ Page({
       deleted: { $ne: 1 }
     };
 
-    const { result: numAllCats } = await app.cloud.db.collection('cat').count(allCatQf);
-    const { result: numAllPhotos } = await app.cloud.db.collection('photo').count(allPhotoQf);
-    const { result: numAllComments } = await app.cloud.db.collection('comment').count(allCommentQf);
-    const { result: numSterilized } = await app.cloud.db.collection('cat').count(sterilizedQf);
-    const { result: numAdoptQf } = await app.cloud.db.collection('cat').count(adoptQf);
-    const { result: numCurrentCats } = await app.cloud.db.collection('cat').count(currentCatsQf);
+    const [numAllCats, numAllPhotos, numAllComments, numSterilized, numAdoptQf, numCurrentCats] = await Promise.all([
+      safeCount('cat', allCatQf),
+      safeCount('photo', allPhotoQf),
+      safeCount('comment', allCommentQf),
+      safeCount('cat', sterilizedQf),
+      safeCount('cat', adoptQf),
+      safeCount('cat', currentCatsQf),
+    ]);
 
-    // 计算绝育率
-    const adoptRate = (numAdoptQf / numAllCats * 100).toFixed(1);
-    const sterilizationRate = (numSterilized / numAllCats * 100).toFixed(1);
+    // 计算绝育率：猫猫数为 0 时不能除，否则会显示 NaN%
+    const adoptRate = numAllCats ? (numAdoptQf / numAllCats * 100).toFixed(1) : '0.0';
+    const sterilizationRate = numAllCats ? (numSterilized / numAllCats * 100).toFixed(1) : '0.0';
 
     this.setData({
       numAllCats: numAllCats,
@@ -391,20 +409,15 @@ Page({
     if (!await isManagerAsync()) {
       return;
     }
-    // 待处理照片
+    // 待处理照片（集合可能尚未创建，safeCount 已逐条容错）
     const imProcessQf = { photo_compressed: { $in: [undefined, ''] }, verified: true };
-    const { result: numChkPhotos } = await app.cloud.db.collection('photo').count({ verified: false });
-    const { result: numChkComments } = await app.cloud.db.collection('comment').count({ needVerify: true });
-    const { result: numFeedbacks } = await app.cloud.db.collection('feedback').count({ dealed: false });
-    const { result: numImProcess } = await app.cloud.db.collection('photo').count(imProcessQf);
-    // 待审核领养申请（集合可能尚未创建，容错处理）
-    let numChkAdoptions = 0;
-    try {
-      const { result } = await app.cloud.db.collection('adoption').count({ status: 'pending' });
-      numChkAdoptions = result;
-    } catch (err) {
-      console.log('[onShow] - adoption集合尚未创建');
-    }
+    const [numChkPhotos, numChkComments, numFeedbacks, numImProcess, numChkAdoptions] = await Promise.all([
+      safeCount('photo', { verified: false }),
+      safeCount('comment', { needVerify: true }),
+      safeCount('feedback', { dealed: false }),
+      safeCount('photo', imProcessQf),
+      safeCount('adoption', { status: 'pending' }),
+    ]);
     this.setData({
       "nums.numChkPhotos": numChkPhotos,
       "nums.numChkComments": numChkComments,

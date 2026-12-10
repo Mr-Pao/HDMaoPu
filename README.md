@@ -1,4 +1,4 @@
-# :pencil:中大猫谱（笃行猫谱）
+# :pencil:火大猫谱（笃行猫谱）
 
 *——拍照记录校园内猫猫的成长轨迹* :cat::smiley_cat::heart_eyes_cat:
 
@@ -74,12 +74,10 @@
 |---|---|
 | `miniprogram/` | 小程序前端，在微信开发者工具里打开的就是它 |
 | `functionsCloud/` | 云函数源码，业务接口与定时任务 |
-| `maintenance/` | 架构说明、建库初始数据、云端构建脚本 |
-| `maintenance/mp-deploy-skill/` | 部署 skill 的本地克隆，独立仓库，不随主仓库提交 |
-| `badgeAssets/` | 徽章素材源文件 |
+| `functionsEMAS/` | 阿里云 EMAS 端的云函数源码（定时任务、unionOp） |
+| `maintenance/` | 架构说明、部署文档、建库初始数据、迁移与运维脚本 |
 | `readme/` | README 里用到的图片 |
-| `wb_code/` | 开发与迁移用的本地脚本，不入库 |
-| `data-migration/` | 数据迁移的临时目录，不入库 |
+| `docs/` | 代码检查报告等本地文档 |
 
 `node_modules/` 是依赖目录，按部署 skill 里的步骤执行 `npm install` 生成，不入库。
 

@@ -18,7 +18,33 @@ async function _getMsgConfig() {
 }
 
 let msgConfig = null;
-_getMsgConfig().then(x => { msgConfig = x });
+let msgConfigLoading = null;
+
+// 懒加载 + 失败重试：失败时 msgConfig 保持 null，下次调用会重新拉取
+function loadMsgConfig() {
+  if (msgConfig) {
+    return msgConfig;
+  }
+  if (msgConfigLoading) {
+    return msgConfigLoading;
+  }
+  msgConfigLoading = _getMsgConfig()
+    .then(x => {
+      msgConfig = x || null;
+      return msgConfig;
+    })
+    .catch(err => {
+      console.warn('[msg] 订阅消息配置加载失败，下次调用时重试', err);
+      msgConfig = null;
+      return null;
+    })
+    .then(res => {
+      msgConfigLoading = null;
+      return res;
+    });
+  return msgConfigLoading;
+}
+loadMsgConfig();
 
 // 订阅请求进行中标记：微信不允许上一次弹窗未关闭时再次调用 requestSubscribeMessage，
 // 快速连点会触发第二次调用报错，用锁拦下重复调用
@@ -29,12 +55,14 @@ function getMsgTplId(template) {
   if (!cfg || !cfg.ID || cfg.ID === 'your_template_id') {
     return '';
   }
-  console.log(template, msgConfig)
   return cfg.ID;
 }
 
 // 订阅请求
 async function requestNotice(template) {
+  if (!msgConfig) {
+    await loadMsgConfig();
+  }
   const cfg = msgConfig && msgConfig[template];
   console.log(template, cfg);
 
@@ -57,8 +85,14 @@ async function requestNotice(template) {
     });
     console.log("requestSubMsgRes:", res);
 
+    // 用户点了「取消/不允许」，属于正常操作，静默返回
+    const errMsg = (res && res.errMsg) || '';
+    if (errMsg && errMsg.indexOf('cancel') !== -1) {
+      return false;
+    }
+
     if (!res || res.errMsg != 'requestSubscribeMessage:ok') {
-      console.log('调用消息订阅请求接口失败' + res.errCode);
+      console.log('调用消息订阅请求接口失败', errMsg, res && res.errCode);
       await wx.showToast({
         title: '消息订阅好像出了点问题',
         icon: 'none',
@@ -98,7 +132,11 @@ async function requestNotice(template) {
 
 // 发送审核消息
 function sendVerifyNotice(notice_list) {
-  const cfg = msgConfig.verify;
+  const cfg = msgConfig && msgConfig.verify;
+  if (!cfg) {
+    console.warn('[sendVerifyNotice] 订阅消息模板未配置，跳过');
+    return false;
+  }
   const openids = Object.keys(notice_list);
   if (!openids.length) {
     return false;
@@ -131,8 +169,15 @@ function sendVerifyNotice(notice_list) {
 
 // 发送回复消息
 async function sendReplyNotice(openid, fb_id) {
-  const cfg = msgConfig.feedback;
+  const cfg = msgConfig && msgConfig.feedback;
+  if (!cfg) {
+    console.warn('[sendReplyNotice] 订阅消息模板未配置，跳过');
+    return false;
+  }
   const { result: feedback } = await app.cloud.db.collection('feedback').findOne({ _id: fb_id });
+  if (!feedback) {
+    return false;
+  }
   const content = feedback.feedbackInfo.length > 20 ? (feedback.feedbackInfo.substr(0, 18) + '..') : feedback.feedbackInfo;
 
   const data = {
@@ -162,21 +207,28 @@ async function sendNotifyVertifyNotice(numUnchkPhotos) {
 
   const { result: subMsgSettings } = await app.cloud.db.collection('setting').findOne({ _id: 'subscribeMsg' });
 
-  const maxReceiverNum = subMsgSettings.verifyPhoto.receiverNum; // 最多推送给几位管理员
+  const maxReceiverNum = (subMsgSettings && subMsgSettings.verifyPhoto && subMsgSettings.verifyPhoto.receiverNum) || 3; // 最多推送给几位管理员
   var receiverCounter = 0;
   const verifyPhotoLevel = 2; // 所需最小管理员等级
 
   const { result: managerList } = await app.cloud.db.collection('user').find({
     manager: { $gte: verifyPhotoLevel }
   });
-  var resortedML = await arrayResort(managerList);
+  var resortedML = await arrayResort(managerList || []);
   // console.log('resortML:', resortedML);
 
   //最早一条未审核照片的提交时间
   const { result: uploadTimeList } = await app.cloud.db.collection('photo').find({ verified: false }, { sort: { mdate: 1 } });
   // console.log("earliestUnverifyTime:", uploadTimeList);
+  if (!uploadTimeList || !uploadTimeList.length) {
+    return false;
+  }
   var earliestTime = formatDate(uploadTimeList[0].mdate, 'MM月dd日 hh:mm:ss');
-  const cfg = msgConfig.notifyVerify;
+  const cfg = msgConfig && msgConfig.notifyVerify;
+  if (!cfg) {
+    console.warn('[sendNotifyVertifyNotice] 订阅消息模板未配置，跳过');
+    return false;
+  }
   for (var manager of resortedML) {
     var data = {
       [cfg.title]: {
@@ -197,7 +249,7 @@ async function sendNotifyVertifyNotice(numUnchkPhotos) {
       page: 'pages/manage/checkPhotos/checkPhotos',
     });
 
-    if (res.errCode === 0) {
+    if (res && res.errCode === 0) {
       receiverCounter += 1;
       if (receiverCounter >= maxReceiverNum) {
         break;
@@ -210,12 +262,12 @@ async function sendNotifyVertifyNotice(numUnchkPhotos) {
 async function sendNotifyChkFeeedback() {
   const dealFeedbackLevel = 1;
   const { result: subMsgSettings } = await app.cloud.db.collection('setting').findOne({ _id: 'subscribeMsg' });
-  const maxReceiverNum = subMsgSettings.chkFeedback.receiverNum; // 最多推送给几位管理员
+  const maxReceiverNum = (subMsgSettings && subMsgSettings.chkFeedback && subMsgSettings.chkFeedback.receiverNum) || 3; // 最多推送给几位管理员
   var receiverCounter = 0;
   const { result: managerList } = await app.cloud.db.collection('user').find({
     manager: { $gte: dealFeedbackLevel }
   });
-  var resortedML = await arrayResort(managerList);
+  var resortedML = await arrayResort(managerList || []);
 
   // 最早一条未回复反馈的提交时间
   const { result: uploadTimeList } = await app.cloud.db.collection('feedback').find({
@@ -224,12 +276,16 @@ async function sendNotifyChkFeeedback() {
   }, { sort: { openDate: 1 } });
   console.log("unreplyFeedback:", uploadTimeList);
 
-  if (uploadTimeList.length === 0) {
+  if (!uploadTimeList || uploadTimeList.length === 0) {
     return false;
   }
 
   var earliestTime = formatDate(uploadTimeList[0].openDate, 'MM月dd日 hh:mm')
-  const cfg = msgConfig.notifyChkFeedback;
+  const cfg = msgConfig && msgConfig.notifyChkFeedback;
+  if (!cfg) {
+    console.warn('[sendNotifyChkFeeedback] 订阅消息模板未配置，跳过');
+    return false;
+  }
 
   for (var manager of resortedML) {
     var data = {
@@ -251,7 +307,7 @@ async function sendNotifyChkFeeedback() {
       page: 'pages/manage/checkFeedbacks/checkFeedbacks',
     });
 
-    if (res.errCode === 0) {
+    if (res && res.errCode === 0) {
       receiverCounter += 1;
       if (receiverCounter >= maxReceiverNum) {
         break;
@@ -263,7 +319,11 @@ async function sendNotifyChkFeeedback() {
 
 // 发送审核便利贴留言消息
 function sendVerifyCommentNotice(notice_list) {
-  const cfg = msgConfig.verify;  // 和照片审核通用
+  const cfg = msgConfig && msgConfig.verify;  // 和照片审核通用
+  if (!cfg) {
+    console.warn('[sendVerifyCommentNotice] 订阅消息模板未配置，跳过');
+    return false;
+  }
   const openids = Object.keys(notice_list);
   if (!openids.length) {
     return false;
@@ -298,25 +358,33 @@ function sendVerifyCommentNotice(notice_list) {
 
 // 发送提醒审核便利贴留言消息
 async function sendNotifyVertifyCommentNotice(numUnchkComment) {
-  const { result: subMsgSettings } = await app.cloud.db.collection('setting').find({ _id:'subscribeMsg' });
+  // findOne 直接返回对象；之前用 find 拿到的是数组，读 .data.verifyPhoto 必然 undefined
+  const { result: subMsgSettings } = await app.cloud.db.collection('setting').findOne({ _id: 'subscribeMsg' });
 
   // 借用一下照片的设置
-  const maxReceiverNum = subMsgSettings.data.verifyPhoto.receiverNum; // 最多推送给几位管理员
+  const maxReceiverNum = (subMsgSettings && subMsgSettings.verifyPhoto && subMsgSettings.verifyPhoto.receiverNum) || 3; // 最多推送给几位管理员
   var receiverCounter = 0;
   const verifyPhotoLevel = 2; // 所需最小管理员等级
 
   const { result: managerList } = await app.cloud.db.collection('user').find({
     manager: { $gte: verifyPhotoLevel }
   });
-  var resortedML = await arrayResort(managerList);
+  var resortedML = await arrayResort(managerList || []);
   // console.log('resortML:', resortedML);
 
  
   //最早一条未审核照片的提交时间
   const { result: uploadTimeList } = await app.cloud.db.collection('comment').find({ verified: false }, { sort: { create_date: 1 } });
   // console.log("earliestUnverifyTime:", uploadTimeList);
-  var earliestTime = formatDate(uploadTimeList.data[0].create_date, 'MM月dd日 hh:mm:ss');
-  const cfg = msgConfig.notifyVerify;
+  if (!uploadTimeList || !uploadTimeList.length) {
+    return false;
+  }
+  var earliestTime = formatDate(uploadTimeList[0].create_date, 'MM月dd日 hh:mm:ss');
+  const cfg = msgConfig && msgConfig.notifyVerify;
+  if (!cfg) {
+    console.warn('[sendNotifyVertifyCommentNotice] 订阅消息模板未配置，跳过');
+    return false;
+  }
   for (var manager of resortedML) {
     var data = {
       [cfg.title]: {
@@ -337,7 +405,7 @@ async function sendNotifyVertifyCommentNotice(numUnchkComment) {
       page: 'pages/manage/checkPhotos/checkPhotos',
     });
 
-    if (res.errCode === 0) {
+    if (res && res.errCode === 0) {
       receiverCounter += 1;
       if (receiverCounter >= maxReceiverNum) {
         break;

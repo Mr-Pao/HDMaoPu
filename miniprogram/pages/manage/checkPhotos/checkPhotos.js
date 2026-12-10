@@ -530,78 +530,86 @@ Page({
     }
     var all_queries = [], new_photos = [];
     var transferFailCount = 0;
-    for (const photo of photos) {
-      if (!photo.mark || photo.mark == "") {
-        new_photos.push(photo);
-        continue;
-      }
-
-      // 转移：审核通过并移到目标猫名下
-      if (photo.mark == "transfer") {
-        if (!transfer_cat_id) {
-          console.error('[doCheckMulti] - 缺少转移目标猫');
+    try {
+      for (const photo of photos) {
+        if (!photo.mark || photo.mark == "") {
           new_photos.push(photo);
           continue;
         }
-        // 先通过审核，再转移归属；读库校验转移结果（旧版云函数会静默失败）
-        all_queries.push((async () => {
-          await api.managePhoto({
-            type: "check",
-            photo: photo,
-            best: false,
-          });
-          await api.managePhoto({
-            type: "transfer",
-            photo: photo,
-            target_cat_id: transfer_cat_id,
-          });
-          const { result: latest } = await app.cloud.db.collection('photo').findOne({
-            _id: photo._id
-          });
-          if (!latest || latest.cat_id !== transfer_cat_id) {
-            throw new Error('transfer not applied: ' + photo._id);
+
+        // 转移：审核通过并移到目标猫名下
+        if (photo.mark == "transfer") {
+          if (!transfer_cat_id) {
+            console.error('[doCheckMulti] - 缺少转移目标猫');
+            new_photos.push(photo);
+            continue;
           }
-        })().then(() => {
-          this.addNotice(photo, true);
-        }).catch(err => {
-          console.error('[doCheckMulti] - 转移失败:', err);
-          new_photos.push(photo); // 转移失败的留在待审列表，不丢失
-          transferFailCount++;
-        }));
-        continue;
+          // 先通过审核，再转移归属；读库校验转移结果（旧版云函数会静默失败）
+          all_queries.push((async () => {
+            await api.managePhoto({
+              type: "check",
+              photo: photo,
+              best: false,
+            });
+            await api.managePhoto({
+              type: "transfer",
+              photo: photo,
+              target_cat_id: transfer_cat_id,
+            });
+            const { result: latest } = await app.cloud.db.collection('photo').findOne({
+              _id: photo._id
+            });
+            if (!latest || latest.cat_id !== transfer_cat_id) {
+              throw new Error('transfer not applied: ' + photo._id);
+            }
+          })().then(() => {
+            this.addNotice(photo, true);
+          }).catch(err => {
+            console.error('[doCheckMulti] - 转移失败:', err);
+            new_photos.push(photo); // 转移失败的留在待审列表，不丢失
+            transferFailCount++;
+          }));
+          continue;
+        }
+
+        // 准备数据
+        var data = {
+          type: mask2type[photo.mark],
+          photo: photo,
+          best: photo.mark == "best",
+        }
+
+        all_queries.push(api.managePhoto(data))
+        this.addNotice(photo, (photo.mark != "delete"));
       }
+      // 阻塞一下
+      await Promise.all(all_queries);
 
-      // 准备数据
-      var data = {
-        type: mask2type[photo.mark],
-        photo: photo,
-        best: photo.mark == "best",
+      // 更新校区照片列表和计数
+      var newCount = new_photos.length;
+      this.setData({
+        [`campus_list.${active_campus}`]: new_photos,
+        [`campus_counts.${active_campus}`]: newCount,
+        pendingCount: Math.max(0, this.data.pendingCount - (this.data.campus_counts[active_campus] - newCount)),
+      });
+
+      if (transferFailCount > 0) {
+        wx.showModal({
+          title: '部分转移失败',
+          content: transferFailCount + ' 张照片转移未生效（云函数可能未更新，请重新部署后重试），已保留在待审列表中',
+          showCancel: false,
+        });
+      } else {
+        wx.showToast({
+          title: '审核通过',
+        });
       }
-
-      all_queries.push(api.managePhoto(data))
-      this.addNotice(photo, (photo.mark != "delete"));
-    }
-    // 阻塞一下
-    await Promise.all(all_queries);
-
-    // 更新校区照片列表和计数
-    var newCount = new_photos.length;
-    this.setData({
-      [`campus_list.${active_campus}`]: new_photos,
-      [`campus_counts.${active_campus}`]: newCount,
-      pendingCount: Math.max(0, this.data.pendingCount - (this.data.campus_counts[active_campus] - newCount)),
-    });
-
-    if (transferFailCount > 0) {
-      wx.showModal({
-        title: '部分转移失败',
-        content: transferFailCount + ' 张照片转移未生效（云函数可能未更新，请重新部署后重试），已保留在待审列表中',
-        showCancel: false,
-      });
-    } else {
-      wx.showToast({
-        title: '审核通过',
-      });
+    } catch (err) {
+      console.error('[doCheckMulti] - 批量审核失败:', err);
+      wx.showToast({ title: '审核失败，请重试', icon: 'none' });
+    } finally {
+      // 请求抛错也要关掉「处理中」，否则页面会被 loading 永久遮住
+      wx.hideLoading();
     }
   },
 })

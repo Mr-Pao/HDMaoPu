@@ -316,7 +316,8 @@ module.exports = async (ctx) => {
       } = await ctx.cloud.db.collection('vaccine').find(query, {
         sort: {
           vaccine_date: -1
-        }
+        },
+        limit: 1000
       });
 
       // 拿到所有猫咪ID并去重
@@ -345,7 +346,8 @@ module.exports = async (ctx) => {
           area: 1,
           avatar: 1,
           photo_count_best: 1
-        }
+        },
+        limit: 1000
       });
 
       // 为每只猫添加最近的疫苗接种信息

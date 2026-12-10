@@ -6,6 +6,33 @@ const { createInternalCtx, reviveDates } = require('./_helper.js')
 const isManagerHandler = require('./isManager.js')
 const deleteFilesHandler = require('./deleteFiles.js')
 const deleteCosFilesHandler = require('./deleteCosFiles.js')
+
+// 写操作的 item_id 必须是非空字符串，且不能以 $ 开头。
+// _adapter.js 的 update/remove 是多文档语义，字符串 id + 存在性回查是防批量改写的关键。
+function validItemId(id) {
+    return typeof id === 'string' && id.length > 0 && id[0] !== '$'
+}
+
+// setting 里绝不允许经通用 curdOp 写入的配置项：hubConfig 含私钥，
+// 键名带 privateKey / password / url 的字段也只能由专用云函数维护。
+function sanitizeSettingData(input) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) return {}
+    const out = {}
+    for (const key of Object.keys(input)) {
+        const lower = key.toLowerCase()
+        if (lower === 'hubconfig' || lower.includes('privatekey') || lower.includes('password') || lower.includes('url')) continue
+        out[key] = input[key]
+    }
+    return out
+}
+
+// photo 的审核/统计字段只有 manager>=2 才能改（普通用户最多 manager=1）
+const PHOTO_MANAGER_FIELDS = ['verified', 'best', 'popularity', 'mdate', 'create_date']
+function hasPhotoManagerField(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return false
+    return Object.keys(data).some(k => PHOTO_MANAGER_FIELDS.includes(k) || k.startsWith('photo_count'))
+}
+
 // 操作对应collection需要的等级
 const permissionNeed = {
     "add": {
@@ -76,7 +103,7 @@ const permissionNeed = {
         "rating": 99,
         "reward": 1,
         "science": 1,
-        "setting": 1,
+        "setting": 99,
         "user": 99,
         "vaccine": 2,
     },
@@ -123,19 +150,48 @@ const permissionAuthor = {
 module.exports = async (ctx) => {
     const openid = ctx.args?.openid
     if (!openid) {
-        return;
+        return { errMsg: 'not logged in', ok: false };
     }
     const collection = ctx.args?.collection
     if (!collection) {
-        return "no collection name.";
+        return { errMsg: 'no collection name', ok: false };
     }
     const operation = ctx.args?.operation;  // DB 操作 ["add", "update", "remove", "set", "inc", "read"]
+    if (!permissionNeed[operation]) {
+        return { errMsg: 'unk req.', ok: false };
+    }
     const permissionLevel = permissionNeed[operation][collection];  // 操作要求的最低权限
     if (permissionLevel === undefined) {
-        return { errMsg: 'unk req.', ok: false };;
+        return { errMsg: 'unk req.', ok: false };
     }
     const item_id = ctx.args?.item_id;
     var data = reviveDates(ctx.args?.data);
+
+    // 写操作：item_id 必须是具体文档 id，且文档必须存在。
+    // 没有这两道校验，对象/数组形式的 item_id 会被 _adapter 当成查询条件，
+    // 配合多文档 update/remove 语义就能批量改写整张表。
+    if (operation === 'update' || operation === 'remove' || operation === 'set' || operation === 'inc') {
+        if (!validItemId(item_id)) {
+            return { errMsg: 'invalid item_id', ok: false };
+        }
+        const { result: existing } = await ctx.cloud.db.collection(collection).findOne({ _id: item_id });
+        if (!existing) {
+            return { errMsg: 'item not found', ok: false };
+        }
+    }
+
+    // setting 写入字段白名单：挡住 hubConfig 与含私钥/密码/url 的配置键
+    if (collection === 'setting' && ['add', 'update', 'set', 'inc'].includes(operation)) {
+        data = sanitizeSettingData(data);
+    }
+
+    // photo 的审核/统计字段只有 manager>=2 能改
+    if (collection === 'photo' && operation === 'update' && hasPhotoManagerField(data)) {
+        const isManager = await isManagerHandler(createInternalCtx(ctx, { openid, req: 2 }));
+        if (!isManager) {
+            return { errMsg: 'not a manager', ok: false };
+        }
+    }
 
     if (collection === 'user' && operation === 'update') {
         return updateUser(ctx, data || {}, item_id);
@@ -210,7 +266,7 @@ module.exports = async (ctx) => {
     else if (operation == "set") {  // 创建记录
         return await ctx.cloud.db.collection(collection).findOneAndUpdate({ _id: item_id }, { $set: data })
     }
-    else if (operation == "inc") {  // +1 操作
+    else if (operation == "inc") {  // +1 操作：无论哪个集合，只允许自增 popularity
         const type = ctx.args.type;
         if (type == "pop") {
             return await ctx.cloud.db.collection(collection).updateOne({ _id: item_id }, { $inc: { popularity: 1 } })
@@ -252,16 +308,19 @@ module.exports = async (ctx) => {
     // 删除图片
     async function delete_photo_for_news(item_id) {
         let { result: item } = await ctx.cloud.db.collection('news').findOne({ _id: item_id });
+        if (!item) return;
         if (item.coverPathId) {
             var photoIDs = [item.coverPathId];
-            if (item.photosPathId.length > 0) {
-                photoIDs.concat(item.photosPathId);
+            // concat 返回新数组，必须重新赋值，否则关联图片根本没进删除列表；
+            // 老公告可能没有 photosPathId 字段，判空后再取 length
+            if (Array.isArray(item.photosPathId) && item.photosPathId.length > 0) {
+                photoIDs = photoIDs.concat(item.photosPathId);
             }
             await deleteFilesHandler(createInternalCtx(ctx, { photoIDs: photoIDs }));
         } else {
-            var photoUrls = [item.coverPath];
-            if (item.photosPath.length > 0) {
-                photoUrls.concat(item.photosPath);
+            var photoUrls = [item.coverPath].filter(Boolean);
+            if (Array.isArray(item.photosPath) && item.photosPath.length > 0) {
+                photoUrls = photoUrls.concat(item.photosPath);
             }
             await deleteCosFilesHandler(createInternalCtx(ctx, { photoUrls: photoUrls }));
         }

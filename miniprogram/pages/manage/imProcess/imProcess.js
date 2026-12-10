@@ -8,6 +8,9 @@ import drawUtils from "../../../utils/draw";
 
 const canvasMax = 1200; // 正方形画布的尺寸px
 const compressLength = 500; // 压缩图的最长边大小
+// 待处理照片分批拉取，避免一次性无 limit 查询；上限是防御性封顶
+const PENDING_PAGE_SIZE = 100;
+const PENDING_MAX = 500;
 const app = getApp();
 
 Page({
@@ -75,26 +78,30 @@ Page({
         title: '加载中...',
       });
       
-      const { result: total } = await app.cloud.db.collection('photo').count({
+      const where = {
         photo_compressed: { $in: [undefined, ''] },
         verified: true
-      });
-      
-      // 获取所有需要处理的照片
-      const { result: photos } = await app.cloud.db.collection('photo').find({
-        photo_compressed: { $in: [undefined, ''] },
-        verified: true
-      });
-      
+      };
+      // 分批拉取待处理照片；按返回条数推进 skip，避免服务端单批上限导致跳着漏数据
+      const photos = [];
+      for (let skip = 0; skip < PENDING_MAX; skip += PENDING_PAGE_SIZE) {
+        const { result: batch } = await app.cloud.db.collection('photo').find(where, {
+          skip,
+          limit: PENDING_PAGE_SIZE,
+          sort: { mdate: -1, _id: 1 }
+        });
+        const list = batch || [];
+        photos.push(...list);
+        if (list.length < PENDING_PAGE_SIZE) break;
+      }
+
       // 填充用户信息
       await fillUserInfo(photos, "_openid", "userInfo");
-      
-      // 为每张照片添加选中状态，并生成签名URL和格式化日期
-      const photoList = [];
-      for (let photo of photos) {
-        // 生成签名URL用于显示缩略图
+
+      // 签名并行：逐张 await 在有几十张待处理照片时会明显拖慢首屏
+      const photoList = await Promise.all(photos.map(async photo => {
         const signedPhotoId = await signCosUrl(photo.photo_id);
-        
+
         // 格式化日期
         let formattedDate = '未知时间';
         try {
@@ -105,18 +112,19 @@ Page({
         } catch (error) {
           console.error('日期格式化错误:', error);
         }
-        
-        photoList.push({
+
+        return {
           ...photo,
           checked: false,
-          signedPhotoId: signedPhotoId, // 签名后的URL用于显示缩略图
-          formattedDate: formattedDate // 格式化后的日期
-        });
-      }
-      
-      console.log("imProcess loadProcess:", total, photoList);
+          signedPhotoId, // 签名后的URL用于显示缩略图
+          formattedDate  // 格式化后的日期
+        };
+      }));
+
+      console.log("imProcess loadProcess:", photos.length, photoList);
       this.setData({
-        total: total,
+        // 进度分母用实际加载数，和列表保持一致
+        total: photoList.length,
         now: 0,
         processing: false,
         photoList: photoList,

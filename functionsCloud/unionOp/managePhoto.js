@@ -103,10 +103,21 @@ module.exports = async (ctx) => {
     });
   }
 
+  // 只信服务端按 _id 回查到的照片：客户端传来的 cat_id / best / 文件字段
+  // 可能是伪造的，直接拿来更新关联猫或删文件会误伤其他数据
+  async function loadPhoto(photo) {
+    const id = photo && photo._id
+    if (typeof id !== 'string' || !id) return null
+    const { result } = await ctx.cloud.db.collection('photo').findOne({ _id: id })
+    return result || null
+  }
+
   if (opType == "check") {
+    const real = await loadPhoto(photo)
+    if (!real) return 'photo not found'
     const best = ctx.args.best;
     await ctx.cloud.db.collection('photo').updateOne({
-      _id: photo._id
+      _id: real._id
     }, {
       $set: {
         verified: true,
@@ -117,65 +128,63 @@ module.exports = async (ctx) => {
     });
 
     // 更新猫的最新照片时间
-    await updateMphoto(photo.cat_id);
+    await updateMphoto(real.cat_id);
 
     // 重新计算精选照片数量
-    await recountBestPhotos(photo.cat_id);
+    await recountBestPhotos(real.cat_id);
 
     // 上传者的照片类成就随之检查（按照片上传时间判断时间窗口）
-    const { result: checked } = await ctx.cloud.db.collection('photo').findOne({ _id: photo._id });
-    await awardMetric(ctx.cloud.db, checked?._openid, 'photo');
+    await awardMetric(ctx.cloud.db, real._openid, 'photo');
   } else if (opType == "delete") {
-    // 记录照片是否是精选
-    const wasBest = photo.best;
-    
-    if (photo.photo_file_id) {
-      var photoIDs = [photo.photo_file_id];
-      if (photo.photo_compressed_id) {
-        photoIDs.push(photo.photo_compressed_id);
-        photoIDs.push(photo.photo_watermark_id);
+    const real = await loadPhoto(photo)
+    if (!real) return 'photo not found'
+    // 记录照片是否是精选（以库中真实值为准）
+    const wasBest = real.best;
+
+    if (real.photo_file_id) {
+      var photoIDs = [real.photo_file_id];
+      if (real.photo_compressed_id) {
+        photoIDs.push(real.photo_compressed_id);
+        photoIDs.push(real.photo_watermark_id);
       }
       await deleteFilesHandler(createInternalCtx(ctx, {
         photoIDs: photoIDs
       }));
     } else {
-      var photoUrls = [photo.photo_id];
-      if (photo.photo_compressed) {
-        photoUrls.push(photo.photo_compressed);
-        photoUrls.push(photo.photo_watermark);
+      var photoUrls = [real.photo_id].filter(Boolean);
+      if (real.photo_compressed) {
+        photoUrls.push(real.photo_compressed);
+        photoUrls.push(real.photo_watermark);
       }
       await deleteCosFilesHandler(createInternalCtx(ctx, {
         photoUrls: photoUrls
       }));
     }
     await ctx.cloud.db.collection('photo').deleteOne({
-      _id: photo._id
+      _id: real._id
     });
 
-    // 如果删除的是精选照片，重新计算精选照片数量
+    // 删除的是精选照片：按真实 cat_id 触发重算，避免猫的精选数残留
     if (wasBest) {
-      await recountBestPhotos(photo.cat_id);
+      await recountBestPhotos(real.cat_id);
     }
   } else if (opType == "setBest") {
+    const real = await loadPhoto(photo)
+    if (!real) return 'photo not found'
     const best = ctx.args.best;
-    
-    // 获取照片当前状态
-    const { result: currentPhoto } = await ctx.cloud.db.collection('photo').findOne({
-      _id: photo._id
-    });
-    
+
     // 只有状态发生变化时才更新
-    if (currentPhoto.best !== best) {
+    if (real.best !== best) {
       await ctx.cloud.db.collection('photo').updateOne({
-        _id: photo._id
+        _id: real._id
       }, {
         $set: {
           best: best
         }
       });
-      
-      // 重新计算精选照片数量
-      await recountBestPhotos(photo.cat_id);
+
+      // 重新计算精选照片数量（用库中真实 cat_id）
+      await recountBestPhotos(real.cat_id);
     }
   } else if (opType == 'setPher') {
     const photographer = ctx.args.photographer;

@@ -35,7 +35,8 @@ const LEVEL_VIEW = 1
 const LEVEL_ADMIN = 99
 
 const CONFIG_ID = 'hubConfig'
-const DEFAULT_HUB_URL = 'https://api.sysucats.com/api'
+// 中心地址不再硬编码到 fork 者的默认配置里：新部署必须显式配 HUB_URL 或在管理页填地址
+const DEFAULT_HUB_URL = ''
 const MAX_APPS = 30
 const APPID_RE = /^[A-Za-z0-9_-]{8,64}$/
 const SORT_BY = ["manual", "cats", "lastReportAt", "name"]
@@ -149,7 +150,7 @@ async function loadHubConfig(ctx) {
         enabled: c.enabled !== false,
         // 用户主动点过「停用」：自动启用流程要认这个标记，否则下次刷新又被开回来
         disabledBy: c.disabledBy || '',
-        hasKey: !!c.privateKey,
+        hasKey: !!decryptPrivateKey(c.privateKey),
         fingerprint: c.fingerprint || '',
         keySource: c.keySource || '',
         publicKey: c.publicKey || '',
@@ -185,7 +186,7 @@ async function ensureHubConfig(ctx, appid) {
                 { upsert: false }
             )
         }
-        return { appid, hubUrl: url, created: false, hasKey: !!exist.privateKey }
+        return { appid, hubUrl: url, created: false, hasKey: !!decryptPrivateKey(exist.privateKey) }
     }
 
     await collection.findOneAndUpdate(
@@ -315,7 +316,8 @@ async function saveKeyFromInput(ctx) {
     }
 
     const patch = {
-        privateKey: raw,
+        // 私钥与账号 token 用同一套 AES-256-GCM 加密落库，库被读走也拿不到明文
+        privateKey: encryptPrivateKey(raw),
         publicKey,
         fingerprint,
         keySource: 'manual',
@@ -427,6 +429,25 @@ function decryptToken(stored) {
     } catch (e) {
         // 换了 MP_SECRET 或数据损坏：按未登录处理，让用户重新登录
         return ''
+    }
+}
+
+/**
+ * hubConfig.privateKey 与账号 token 用同一套对称加密落库。
+ * 读时先解密；没有 enc 前缀的历史明文直接兼容；解密失败（换了 MP_SECRET 或损坏）
+ * 也退回原值，由后续 parsePrivateKey 给出明确报错，而不是把私钥丢掉。
+ */
+function encryptPrivateKey(raw) {
+    return encryptToken(raw)
+}
+
+function decryptPrivateKey(stored) {
+    const s = String(stored || '')
+    if (s.indexOf(TOKEN_ENC_PREFIX) !== 0) return s
+    try {
+        return decryptToken(s) || s
+    } catch (e) {
+        return s
     }
 }
 
@@ -822,7 +843,7 @@ async function enableHub(ctx) {
 
     const collection = ctx.cloud.db.collection('setting')
     const { result: exist } = await collection.findOne({ _id: CONFIG_ID })
-    if (!exist || !exist.privateKey) {
+    if (!exist || !decryptPrivateKey(exist.privateKey)) {
         return { ok: false, errMsg: '还没配置上传密钥，先在「上传密钥」里生成并配置' }
     }
 

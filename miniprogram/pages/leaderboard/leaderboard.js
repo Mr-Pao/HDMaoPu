@@ -209,6 +209,7 @@ Page({
       loadnomore: false
     });
 
+    try {
     const curCount = this.data.columns[0].length + this.data.columns[1].length;
     const timeRange = this.getTimeRange();
     const oneMonth = getDateWithDiffHours(-timeRange);
@@ -251,6 +252,12 @@ Page({
     this.setData({
       tempPics: photos
     });
+    } catch (err) {
+      console.error('排行榜加载失败:', err);
+    } finally {
+      // 无论成功、异常还是提前 return，都要复位加载锁，否则触底不再加载
+      this.jsData.isLoading = false;
+    }
   },
   removeDupPhoto: function (photos) {
     var m = {};
@@ -280,33 +287,35 @@ Page({
       return false;
     }
     this.jsData.like_mutex = true;
+    try {
+      const {
+        col,
+        i
+      } = e.currentTarget.dataset;
+      var photo = this.data.columns[col][i];
+      var liked = !photo.liked;
+      // 不能取消赞
+      if (!liked && !this.jsData.canReverse) {
+        return;
+      }
 
-    const {
-      col,
-      i
-    } = e.currentTarget.dataset;
-    var photo = this.data.columns[col][i];
-    var liked = !photo.liked;
-    // 不能取消赞
-    if (!liked && !this.jsData.canReverse) {
+      var like_count = photo.like_count || 0;
+      like_count = liked ? like_count + 1 : like_count - 1;
+      this.setData({
+        [`columns[${col}][${i}].liked`]: liked,
+        [`columns[${col}][${i}].like_count`]: like_count,
+      });
+
+      // 执行数据库写入
+      if (liked) {
+        await likeAdd(photo._id, "photo");
+      } else {
+        // todo
+      }
+    } finally {
+      // 写入抛错也要解锁，否则点赞会被永久锁死
       this.jsData.like_mutex = false;
-      return;
     }
-
-    var like_count = photo.like_count || 0;
-    like_count = liked ? like_count + 1 : like_count - 1;
-    this.setData({
-      [`columns[${col}][${i}].liked`]: liked,
-      [`columns[${col}][${i}].like_count`]: like_count,
-    });
-
-    // 执行数据库写入
-    if (liked) {
-      await likeAdd(photo._id, "photo");
-    } else {
-      // todo
-    }
-    this.jsData.like_mutex = false;
   },
 
 

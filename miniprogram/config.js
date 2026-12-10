@@ -116,7 +116,7 @@ module.exports = {
       unfinished_tip_title: "提示",
       unfinished_tip_content: "填写信息后再上传哦！",
     },
-    // 赞赏页，pages/info/reward/reward
+    // 赞赏文案（原赞赏页已移除，保留文案备用）
     reward: {
       share_tip: "投喂罐头",
       ad_success_tip: "多谢喵(ฅ'ω'ฅ)!",
@@ -175,7 +175,7 @@ module.exports = {
       rate_limit_tip: "识别太频繁啦，歇一会儿再试",
       network_tip: "网络不太好，稍后再试试",
     },
-    // 科普页，pages/science/science
+    // 科普文案（科普页实际在 pages/news/sciDetail）
     science: {
       share_tip: "科普",
     },

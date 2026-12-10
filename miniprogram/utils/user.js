@@ -118,7 +118,7 @@ async function _checkFuncEnable(funcName) {
   let { ctrlUser, ctrlVersion, disabledFunc, limitedFunc } = accessCtrl;
 
   // 完全禁用，不需要判断人群/版本
-  if (disabledFunc.split(",").includes(funcName)) {
+  if ((disabledFunc || "").split(",").includes(funcName)) {
     return false;
   }
 
@@ -130,12 +130,12 @@ async function _checkFuncEnable(funcName) {
   const user = await getUser();
   const isManager = await isManagerAsync();
   const isInvited = user.role == 1;
-  ctrlUser = ctrlUser.split(",");
+  ctrlUser = (ctrlUser || "").split(",");
   if ((isManager && ctrlUser.includes(UserTypes.manager))      // 管理员
     || (isInvited && ctrlUser.includes(UserTypes.invited))     // 特邀用户
     || (!isManager && !isInvited && ctrlUser.includes(UserTypes.guest))) {   // 游客
     // 满足人群限制，返回功能是否受限
-    return !limitedFunc.split(',').includes(funcName);
+    return !(limitedFunc || "").split(',').includes(funcName);
   }
   return true;
 }
@@ -178,7 +178,7 @@ async function checkCanShowNews() {
 async function getPageUserInfo(page) {
   // 检查用户信息有没有拿到，如果有就更新this.data
   const userRes = await getUser();
-  if (!userRes.userInfo || !userRes.userInfo == {}) {
+  if (!userRes || !userRes.userInfo) {
     console.log('无用户信息');
     return false;
   }

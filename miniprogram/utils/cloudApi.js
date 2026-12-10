@@ -2,8 +2,7 @@
 import config from "../config";
 
 function getDate(date) {
-  date = date ? new Date(date) : new Date();
-  return new Date()
+  return date ? new Date(date) : new Date();
 }
 
 
@@ -118,10 +117,28 @@ async function contentSafeCheck(content, nickname) {
   var res = (await app.cloud.function.invoke('unionOp', { openid: openid, content: content, nickname: nickname, unionAction: "commentCheck" })).result;
   // 检测接口的返回
   console.log("contentSafeCheck", res);
-  if (res.errCode != 0 && res.errcode != 0) {
+  if (!res) {
     return {
       title: "内容检测未通过",
-      content: `接口访问错误，错误码${res.errcode}`,
+      content: "内容检测接口无响应，请稍后重试",
+      showCancel: false,
+    };
+  }
+
+  // 微信 msg_sec_check 返回 errcode（旧接口为 errCode），统一取 errcode
+  const errcode = res.errcode !== undefined ? res.errcode : res.errCode;
+  if (errcode !== undefined && Number(errcode) !== 0) {
+    return {
+      title: "内容检测未通过",
+      content: `接口访问错误，错误码${errcode}`,
+      showCancel: false,
+    };
+  }
+
+  if (!res.result) {
+    return {
+      title: "内容检测未通过",
+      content: "内容检测返回异常，请稍后重试",
       showCancel: false,
     };
   }

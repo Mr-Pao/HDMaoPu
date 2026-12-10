@@ -1,4 +1,16 @@
+const { createInternalCtx } = require('./_helper.js')
+const isManagerHandler = require('./isManager.js')
+
 module.exports = async (ctx) => {
+  // 兑换码可换徽章，属于高权限操作：只有 manager>=2 能生成
+  const isManager = await isManagerHandler(createInternalCtx(ctx, {
+    openid: ctx.args.openid,
+    req: 2
+  }))
+  if (!isManager) {
+    return { ok: false, msg: 'not a manager' };
+  }
+
   const {
     badgeLevel,
     badgeCount,
@@ -12,7 +24,8 @@ module.exports = async (ctx) => {
       msg: "无效的徽章等级" + badgeLevel
     };
   }
-  if (!isNumGE0(badgeCount)) {
+  // 单次最多生成 20 个兑换码，每个码最多 100 枚徽章；避免被批量刷码
+  if (!Number.isInteger(badgeCount) || badgeCount < 1 || badgeCount > 100) {
     return {
       ok: false,
       msg: "无效的徽章个数" + badgeCount
@@ -24,7 +37,7 @@ module.exports = async (ctx) => {
       msg: "无效的有效天数" + validDays
     };
   }
-  if (!isNumGE0(genCount)) {
+  if (!Number.isInteger(genCount) || genCount < 1 || genCount > 20) {
     return {
       ok: false,
       msg: "无效的生成个数" + genCount

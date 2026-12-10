@@ -1,5 +1,6 @@
 {
   "name": "zhongdamaopu",
+  "version": "5.1.1",
   "description": "笃行猫谱微信小程序工程（miniprogram 前端 + functionsCloud 云函数）",
   "private": true,
   "scripts": {

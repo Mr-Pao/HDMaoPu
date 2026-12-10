@@ -6,7 +6,7 @@ module.exports = async function (ctx) {
   // 获取setting
   let campuses = [], colours = [], areas = [];
   try {
-    const setting = await db.collection('setting').find({ _id: 'filter' });
+    const setting = await db.collection('setting').find({ _id: 'filter' }, { limit: 1000 });
     if (setting?.result && setting.result.length > 0) {
       const filterSetting = setting.result[0];
       campuses = filterSetting.campuses || [];
@@ -108,7 +108,7 @@ async function getGenderStats(db) {
     db.collection('cat').find({ $or: [
       { gender: { $exists: false } },
       { gender: '未知' }
-    ], deleted: { $ne: 1 } }, { field: { name: 1 } })
+    ], deleted: { $ne: 1 } }, { projection: { name: 1 }, limit: 1000 })
   ]);
   
   const numMale = numMaleRes.result || 0;
@@ -172,7 +172,7 @@ async function getAreaStats(db, area, monthStart) {
   
   // 获取区域内所有猫的详细信息
   const allCatsRes = await db.collection('cat').find({ campus, area: areaName, deleted: { $ne: 1 } }, {
-    field: {
+    projection: {
       sterilized: true,
       adopt: true,
       missing: true,
@@ -182,7 +182,8 @@ async function getAreaStats(db, area, monthStart) {
       deceased_time: true,
       gender: true,
       create_time: true
-    }
+    },
+    limit: 1000
   });
   
   const cats = allCatsRes.result || [];
@@ -356,8 +357,9 @@ async function getMonthData(db, monthStart) {
       
       // 获取事件详情
       const detailsRes = await db.collection('cat').find(query.condition, {
-        field: { name: 1, _id: 1, [query.time_field]: 1 },
-        sort: { [query.time_field]: -1 }
+        projection: { name: 1, _id: 1, [query.time_field]: 1 },
+        sort: { [query.time_field]: -1 },
+        limit: 1000
       });
       
       const details = detailsRes.result || [];

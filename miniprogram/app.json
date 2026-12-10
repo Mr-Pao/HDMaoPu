@@ -47,7 +47,6 @@
     {
       "root": "pages/tools",
       "pages": [
-        "updateUserRole/updateUserRole",
         "inviteUser/inviteUser"
       ]
     },
@@ -83,12 +82,6 @@
       "root": "pages/genealogy/feedbackDetail",
       "pages": [
         "feedbackDetail"
-      ]
-    },
-    {
-      "root": "pages/info/reward",
-      "pages": [
-        "reward"
       ]
     },
     {
@@ -172,7 +165,9 @@
     },
     {
       "root": "components/badge3d",
-      "pages": []
+      "pages": [
+        "pages/placeholder"
+      ]
     }
   ],
   "tabBar": {
@@ -182,25 +177,24 @@
     "borderStyle": "white",
     "list": [
       {
-        "pagePath": "pages/genealogy/genealogy"
+        "pagePath": "pages/genealogy/genealogy",
+        "text": "猫谱"
       },
       {
-        "pagePath": "pages/followFeed/followFeed"
+        "pagePath": "pages/followFeed/followFeed",
+        "text": "喵友圈"
       },
       {
-        "pagePath": "pages/news/news"
+        "pagePath": "pages/news/news",
+        "text": "猫抓板"
       },
       {
-        "pagePath": "pages/leaderboard/leaderboard"
+        "pagePath": "pages/leaderboard/leaderboard",
+        "text": "榜单"
       },
       {
-        "pagePath": "pages/info/info"
-      },
-      {
-        "pagePath": "pages/gallery/gallery",
-        "text": "猫片",
-        "iconPath": "images/gallery.png",
-        "selectedIconPath": "images/gallery-active.png"
+        "pagePath": "pages/info/info",
+        "text": "关于"
       }
     ]
   },
@@ -213,7 +207,6 @@
   },
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents",
-  "__usePrivacyCheck__": true,
   "embeddedAppIdList": [
     "wxebadf544ddae62cb",
     "wxd45c635d754dbf59"

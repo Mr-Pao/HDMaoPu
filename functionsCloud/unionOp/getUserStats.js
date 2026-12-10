@@ -24,7 +24,7 @@ module.exports = async (ctx) => {
     const findResult = await ctx.cloud.db.collection('photo').find({
       _openid: openid,
       verified: true
-    });
+    }, { limit: 1000 });
     
     // 返回结构是 { result: [...] }
     let userPhotos = [];

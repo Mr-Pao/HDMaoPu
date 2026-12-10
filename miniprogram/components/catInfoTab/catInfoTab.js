@@ -467,6 +467,8 @@ Component({
       if (!this.jsData) {
         this.jsData = { cat_id: null, phers: {} };
       }
+      // 提交锁：防止连点重复提交
+      if (this.saving) return false;
       // 原upload方法的内容
       // 检查必要字段
       if (!this.data.cat.name) {
@@ -484,30 +486,42 @@ Component({
         return false;
       }
 
+      this.saving = true;
       wx.showLoading({
         title: '更新中...',
       });
-      const { sterilized, sterilized_time, ...editableCat } = this.data.cat;
-      var res = await api.updateCat({
-        cat: editableCat,
-        cat_id: this.jsData.cat_id
-      });
-      console.log("updateCat res:", res);
-      if (res.insertedId) {
-        this.jsData.cat_id = res.insertedId;
-      }
-      wx.showToast({
-        title: '操作成功',
-      });
-      // 刷新缓存
-      await getCatItemMulti([this.jsData.cat_id], { nocache: true });
+      try {
+        const { sterilized, sterilized_time, ...editableCat } = this.data.cat;
+        var res = await api.updateCat({
+          cat: editableCat,
+          cat_id: this.jsData.cat_id
+        });
+        if (!res) throw new Error('updateCat 返回空');
+        console.log("updateCat res:", res);
+        if (res.insertedId) {
+          this.jsData.cat_id = res.insertedId;
+        }
+        wx.showToast({
+          title: '操作成功',
+        });
+        // 刷新缓存
+        await getCatItemMulti([this.jsData.cat_id], { nocache: true });
 
-      // 触发事件，根据是新建还是更新触发不同事件
-      if (this.data.isNewMode) {
-        this.triggerEvent('catCreated', { catId: this.jsData.cat_id, cat: this.data.cat });
-        this.setData({ isNewMode: false });
-      } else {
-        this.triggerEvent('catUpdated', { catId: this.jsData.cat_id, cat: this.data.cat });
+        // 触发事件，根据是新建还是更新触发不同事件
+        if (this.data.isNewMode) {
+          this.triggerEvent('catCreated', { catId: this.jsData.cat_id, cat: this.data.cat });
+          this.setData({ isNewMode: false });
+        } else {
+          this.triggerEvent('catUpdated', { catId: this.jsData.cat_id, cat: this.data.cat });
+        }
+        return true;
+      } catch (err) {
+        console.error('保存猫信息失败:', err);
+        wx.showToast({ title: '保存失败，请重试', icon: 'none' });
+        return false;
+      } finally {
+        this.saving = false;
+        wx.hideLoading();
       }
     },
     async deletePhoto(e) {

@@ -200,11 +200,18 @@ Page({
     // 清除缓存数据
     wx.removeStorageSync('followFeedCache');
 
-    // 重置数据
-    this.resetFeedData();
+    // 重置队列与计数，统一交给 onLoad 走一次全新加载；
+    // 不能在这里调 resetFeedData()——它会自己触发一次 loadMoreFeed 并抢占 loadingLock，
+    // 与 onLoad 里的加载相撞，反而可能刷成空白
+    this.jsData.waitingList = { photo: [], comment: [] };
+    this.jsData.loadedCount = { photo: 0, comment: 0 };
+    this.setData({ feed: [], loadnomore: false });
 
-    // 重新加载所有数据
-    await this.onLoad({ forceRecommend: true });
+    try {
+      await this.onLoad({ forceRecommend: true });
+    } finally {
+      wx.stopPullDownRefresh();
+    }
   },
 
   /**
@@ -500,10 +507,12 @@ Page({
     let openidField = coll === 'photo' ? '_openid' : 'user_openid';
     const fillUserPromise = fillUserInfo(res, openidField, "userInfo");
 
-    // 同时预处理每条数据
-    res.forEach(async p => {
+    // 同时预处理每条数据（并发签名图片；取消关注的猫直接丢弃，避免后面读取 cat._id 报错）
+    const processed = await Promise.all(res.map(async p => {
       // 已经在followCatsList中的猫咪数据，直接引用
-      p.cat = this.data.followCatsList.find(cat => cat._id === p.cat_id);
+      const cat = this.data.followCatsList.find(c => c._id === p.cat_id);
+      if (!cat) return null;
+      p.cat = cat;
 
       // 格式化时间
       p.datetime = formatShortDate(p.create_date);
@@ -514,10 +523,15 @@ Page({
         p.pic = await signCosUrl(p.photo_compressed || p.photo_id);
         p.pic_prev = await signCosUrl(p.photo_watermark || p.photo_id);
       }
-    });
+      return p;
+    }));
 
     // 等待用户信息填充完成
     await fillUserPromise;
+
+    // 过滤掉 cat 缺失（已取关）的项
+    res = processed.filter(Boolean);
+    if (!res.length) return [];
 
     // 批量查询点赞状态
     try {
@@ -945,46 +959,54 @@ Page({
     }
 
     this.jsData.updatingFollowCats = true;
+    try {
+      let { unfollowed, catid } = e.currentTarget.dataset;
+      let res = await api.updateFollowCats({
+        updateCmd: unfollowed ? "add" : "del",
+        catId: catid,
+      });
 
-    let { unfollowed, catid } = e.currentTarget.dataset;
-    let res = await api.updateFollowCats({
-      updateCmd: unfollowed ? "add" : "del",
-      catId: catid,
-    });
+      wx.showToast({
+        title: `${unfollowed ? "关注" : "取关"}${res ? "成功" : "失败"}`,
+        icon: res ? "success" : "error"
+      });
 
-    // 更新取消关注/继续关注按钮的颜色，
-    let newUnfollowedStatus = !this.data.selectedCat.unfollowed;
-    this.setData({
-      'selectedCat.unfollowed': newUnfollowedStatus
-    });
+      // 请求失败时不要翻转按钮状态，等用户重试
+      if (!res) return;
 
-    // 同步更新 followCatsList 中对应的猫的属性
-    let updatedCatsList = this.data.followCatsList.map(catItem => {
-      if (catItem._id === catid) {
-        return { ...catItem, unfollowed: newUnfollowedStatus };
+      // 更新取消关注/继续关注按钮的颜色，
+      let newUnfollowedStatus = !this.data.selectedCat.unfollowed;
+      this.setData({
+        'selectedCat.unfollowed': newUnfollowedStatus
+      });
+
+      // 同步更新 followCatsList 中对应的猫的属性
+      let updatedCatsList = this.data.followCatsList.map(catItem => {
+        if (catItem._id === catid) {
+          return { ...catItem, unfollowed: newUnfollowedStatus };
+        }
+        return catItem;
+      });
+      this.setData({
+        followCatsList: updatedCatsList,
+        // currentCatId: newUnfollowedStatus ? null : catid,
+      });
+
+      // 成就：关注猫猫（unfollowed=true 表示本次是重新关注）
+      if (unfollowed) {
+        refreshAchievements();
       }
-      return catItem;
-    });
-    this.setData({
-      followCatsList: updatedCatsList,
-      // currentCatId: newUnfollowedStatus ? null : catid,
-    });
 
-    wx.showToast({
-      title: `${unfollowed ? "关注" : "取关"}${res ? "成功" : "失败"}`,
-      icon: res ? "success" : "error"
-    });
-
-    // 成就：关注猫猫（unfollowed=true 表示本次是重新关注）
-    if (res && unfollowed) {
-      refreshAchievements();
+      // 如果当前是该猫动态，取关后关闭
+      if (this.data.currentCatId === catid && !unfollowed) {
+        this.closeThisCatFeed();
+      }
+    } catch (err) {
+      console.error('关注/取关失败:', err);
+      wx.showToast({ title: '操作失败，稍后再试', icon: 'none' });
+    } finally {
+      this.jsData.updatingFollowCats = false;
     }
-
-    // 如果当前是该猫动态，取关后关闭
-    if (this.data.currentCatId === catid && !unfollowed) {
-      this.closeThisCatFeed();
-    }
-    this.jsData.updatingFollowCats = false;
   },
 
   /**
@@ -1091,13 +1113,17 @@ Page({
         } catch (e) {
           console.log('查询点赞状态失败', e);
         }
-        newPhotos.forEach(async p => {
-          p.cat = this.data.followCatsList.find(cat => cat._id === p.cat_id);
+        const processedPhotos = await Promise.all(newPhotos.map(async p => {
+          const cat = this.data.followCatsList.find(c => c._id === p.cat_id);
+          if (!cat) return null;
+          p.cat = cat;
           p.datetime = formatShortDate(p.create_date);
           p.pic = await signCosUrl(p.photo_compressed || p.photo_id);
           p.pic_prev = await signCosUrl(p.photo_watermark || p.photo_id);
           p.dtype = 'photo';
-        });
+          return p;
+        }));
+        newPhotos = processedPhotos.filter(Boolean);
       }
 
       if (newComments.length > 0) {
@@ -1108,10 +1134,13 @@ Page({
         } catch (e) {
           console.log('查询点赞状态失败', e);
         }
-        newComments.forEach(p => {
-          p.cat = this.data.followCatsList.find(cat => cat._id === p.cat_id);
+        newComments = newComments.filter(p => {
+          const cat = this.data.followCatsList.find(c => c._id === p.cat_id);
+          if (!cat) return false;
+          p.cat = cat;
           p.create_date = serializeCommentPaper(p).create_date;
           p.dtype = 'comment';
+          return true;
         });
       }
 

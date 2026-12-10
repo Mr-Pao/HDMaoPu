@@ -26,7 +26,22 @@ module.exports = async (ctx) => {
         'openid': openid
       };
       if (count === 0) {
-        newUser['manager'] = 99;
+        // 老库已经有人就不再自动封 99。新库用固定 _id 的哨兵文档原子争抢
+        // 「首位管理员」名额：_id 唯一约束保证并发首次注册时只有一个人抢到，
+        // 避免原来 count 检查与写入之间的竞态让多个人同时拿到 99。
+        let claim = null
+        try {
+          claim = await ctx.cloud.db.collection('setting').updateOne(
+            { _id: 'sys_first_user_claim' },
+            { $setOnInsert: { createdAt: new Date() } },
+            { upsert: true }
+          )
+        } catch (e) {
+          claim = null
+        }
+        if (claim && claim.matchedCount === 0 && claim.upsertedId) {
+          newUser['manager'] = 99;
+        }
       }
       // 同一微信身份使用固定主键，依赖已有 _id 唯一约束原子创建。
       // 旧用户沿用上方已查到的原记录，不改变历史主键。

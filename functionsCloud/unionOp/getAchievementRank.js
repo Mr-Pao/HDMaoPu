@@ -1,3 +1,5 @@
+const crypto = require('crypto')
+
 // 成就数量排行榜：按解锁成就数排出前 200 名
 // 注：$limit 直接截断，末尾同分的人会按 openid 字典序被砍掉一部分（并列名次不完整），当前用户量下不处理
 // RANK_LIMIT 与前端 components/achievementRank/achievementRank.wxml 的「200名外」文案保持一致
@@ -36,7 +38,8 @@ module.exports = async (ctx) => {
       rank = i + 1;
     }
     return {
-      openid: g._id,
+      // 排行榜对外不暴露原始 openid：用不可逆短哈希作为稳定的展示标识
+      openid: crypto.createHash('sha256').update(String(g._id)).digest('hex').slice(0, 12),
       count: g.count,
       rank,
       nickName: userMap[g._id]?.nickName || '神秘猫友',

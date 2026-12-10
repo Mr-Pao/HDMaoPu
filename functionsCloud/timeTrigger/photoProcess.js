@@ -332,7 +332,8 @@ async function uploadBuffer(ctx, buffer, cloudPath) {
   loadHeavyDeps(); // ensure axios/form-data loaded
   const presign = await ctx.cloud.function.invoke('unionOp', {
     fileName: cloudPath,
-    unionAction: 'getURL'
+    unionAction: 'getURL',
+    __serverKey: process.env.OSS_SECRET_KEY
   });
   const data = presign && (presign.result || presign);
   if (!data || !data.postURL || !data.formData) {

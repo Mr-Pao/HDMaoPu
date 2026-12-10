@@ -89,9 +89,9 @@ async function getBestPhoto(ids) {
       }
       photosByCat.get(p.cat_id).push(p);
     }
-    // 为每个 cat_id 随机选择一张照片
+    // 为每个 cat_id 随机选择一张照片（randomInt 取不到上界，这里传 length 才能覆盖最后一张）
     for (const [cat_id, catPhotos] of photosByCat.entries()) {
-      const randomIndex = randomInt(0, catPhotos.length - 1);
+      const randomIndex = randomInt(0, catPhotos.length);
       photoMap.set(cat_id, catPhotos[randomIndex]);
     }
   }

@@ -37,6 +37,14 @@ if (demoMode) {
 
 App({
   async onLaunch() {
+    // 必须最先赋值：页面 onLoad 可能早于 await 之后的代码执行，
+    // globalData 缺失会导致 getApp().globalData.eventBus 读取报错
+    this.globalData = {
+      version: app_version,
+      eventBus: eventBus,
+      demoMode: demoMode,
+    };
+
     if (!demoMode) {
       try {
         this.cos = await ensureCos();
@@ -47,12 +55,6 @@ App({
 
     checkUpdateVersion();
     this.clearCache();
-
-    this.globalData = {
-      version: app_version,
-      eventBus: eventBus,
-      demoMode: demoMode,
-    };
   },
 
   clearCache() {

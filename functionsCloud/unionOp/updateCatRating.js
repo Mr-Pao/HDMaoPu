@@ -1,4 +1,16 @@
+const { createInternalCtx } = require('./_helper.js')
+const isManagerHandler = require('./isManager.js')
+
 module.exports = async (ctx) => {
+  // 重算评分会改写猫的汇总字段，只有 manager>=1 能调用
+  const isManager = await isManagerHandler(createInternalCtx(ctx, {
+    openid: ctx.args.openid,
+    req: 1
+  }))
+  if (!isManager) {
+    return { ok: false, errMsg: 'not a manager' }
+  }
+
   let {
     cat_id
   } = ctx.args
@@ -44,6 +56,11 @@ module.exports = async (ctx) => {
         }
       }
     ]);
+
+  // 没有任何评分时 aggregate 返回空数组，直接取 data[0] 会抛异常导致整函数 500
+  if (!Array.isArray(data) || !data[0]) {
+    return { ok: false, errMsg: 'no rating data' }
+  }
 
   let avgScore = calculateAverage([data[0].r1, data[0].r2, data[0].r3, data[0].r4, data[0].r5]);
 

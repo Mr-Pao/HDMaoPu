@@ -16,7 +16,9 @@ module.exports = async (ctx) => {
   });
 
   const batchTimes = Math.ceil(countResult / MAX_LIMIT);
-  const photosPromises = [];
+  // 并发上限 10：批次多时一次发几百个请求会把云函数拖垮，
+  // 每 10 批为一组串行推进，组内再并发。
+  const MAX_PARALLEL = 10;
 
   // 添加投影设置只返回_openid字段
   const queryOptions = {
@@ -26,21 +28,24 @@ module.exports = async (ctx) => {
     } // 只获取_openid，禁止获取_id
   };
 
-  for (let i = 0; i < batchTimes; i++) {
-    photosPromises.push(
-      ctx.cloud.db.collection('photo').find({
-        mdate: gt(firstDay),
-        verified: true
-      }, {
-        ...queryOptions,
-        skip: i * MAX_LIMIT,
-        limit: MAX_LIMIT
-      }).then(res => res.result)
-    );
+  const all_photos = [];
+  for (let i = 0; i < batchTimes; i += MAX_PARALLEL) {
+    const group = [];
+    for (let j = i; j < Math.min(i + MAX_PARALLEL, batchTimes); j++) {
+      group.push(
+        ctx.cloud.db.collection('photo').find({
+          mdate: gt(firstDay),
+          verified: true
+        }, {
+          ...queryOptions,
+          skip: j * MAX_LIMIT,
+          limit: MAX_LIMIT
+        }).then(res => res.result)
+      );
+    }
+    const rows = await Promise.all(group);
+    for (const batch of rows) all_photos.push(...(batch || []));
   }
-
-  const all_promise = await Promise.all(photosPromises);
-  const all_photos = all_promise.flat();
 
   if (!all_photos.length) {
     // 本月还没有已审核照片：仍然写一条空榜。

@@ -35,19 +35,38 @@ function initCanvas(canvasId) {
 // 包装一个画图接口
 function drawImage(gCtx, gCanvas, imgSrc, dx, dy, weight, height) {
   console.log("drawImage", gCtx, imgSrc);
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const image = gCanvas.createImage()
+    let settled = false
+    const finish = (err) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      if (err) reject(err)
+      else resolve()
+    }
+    // 图片加载失败或卡住时必须有结果，否则调用方 await 会永久 pending
+    const timer = setTimeout(() => {
+      finish(new Error(`drawImage 加载超时: ${imgSrc}`))
+    }, 10000)
     image.onload = () => {
+      try {
         // 清空画布
         gCtx.clearRect(0, 0, gCanvas.width, gCanvas.height)
         gCtx.drawImage(
-            image,
-            dx,
-            dy,
-            weight,
-            height,
+          image,
+          dx,
+          dy,
+          weight,
+          height,
         )
-        resolve();
+        finish()
+      } catch (e) {
+        finish(e)
+      }
+    }
+    image.onerror = (err) => {
+      finish(new Error(`drawImage 加载失败: ${imgSrc}` + (err ? ` ${JSON.stringify(err)}` : '')))
     }
     image.src = imgSrc
   })

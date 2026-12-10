@@ -12,26 +12,39 @@ module.exports = async (ctx) => {
 
   // 如果有使用兑换码，那按照它指定的数量来获取
   if (badgeCode != undefined) {
+    const now = new Date();
+    // 原子抢占：只有 isValid、未使用、未过期的码才能被更新成功。
+    // 原来先 findOne 校验再在末尾 updateOne，并发下多人会同时通过校验、重复使用同一个码。
+    const claimed = await ctx.cloud.db.collection('badge_code').updateOne({
+      code: badgeCode,
+      isValid: true,
+      useTime: null,
+      validTime: { $gt: now }
+    }, {
+      $set: { useTime: now, useOpenid: openid }
+    });
+    if (!claimed || !claimed.n) {
+      return {
+        ok: false,
+        msg: "兑换码无效"
+      };
+    }
     const {
       result: codeItem
     } = await ctx.cloud.db.collection('badge_code').findOne({
       code: badgeCode
     });
-    if (!codeItem) {
-      return {
-        ok: false,
-        msg: "兑换码无效"
-      };
-    }
-    if (!codeItem.isValid || codeItem.useTime != null || (new Date()).getTime() > (new Date(codeItem.validTime)).getTime()) {
-      return {
-        ok: false,
-        msg: "兑换码无效"
-      };
-    }
     count = codeItem.badgeCount;
     badgeLevel = codeItem.badgeLevel.split("");
     reason = `code-${badgeCode}`;
+  }
+
+  // 单次兑换上限 10 枚，兑换码指定的数量同样受限
+  if (!Number.isInteger(count) || count < 1 || count > 10) {
+    return {
+      ok: false,
+      msg: "兑换数量必须在 1 到 10 之间"
+    };
   }
   // 获取徽章配置
   const {
@@ -86,17 +99,7 @@ module.exports = async (ctx) => {
     badges.push(badge);
   }
 
-  // 修改兑换码
-  if (badgeCode != undefined) {
-    await ctx.cloud.db.collection('badge_code').updateOne({
-      code: badgeCode
-    }, {
-      $set: {
-        useTime: new Date(),
-        useOpenid: openid
-      }
-    });
-  }
+  // 兑换码已在开头原子抢占并标记使用，这里不再重复更新
   return {
     ok: true,
     badges

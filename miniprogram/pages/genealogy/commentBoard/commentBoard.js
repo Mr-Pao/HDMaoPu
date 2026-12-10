@@ -213,14 +213,21 @@ Page({
     }
 
     this.jsData.sendLock = true;
-    // 订阅审核通知
-    await requestNotice('verify');
-    wx.showLoading({
-      title: '发送中...',
-    });
-    // 实际发送
-    await this.doSendComment();
-    this.doSendCommentEnd();
+    try {
+      // 订阅审核通知
+      await requestNotice('verify');
+      wx.showLoading({
+        title: '发送中...',
+      });
+      // 实际发送
+      await this.doSendComment();
+    } catch (err) {
+      console.error('发送便利贴失败:', err);
+      wx.showToast({ title: '发送失败，请重试', icon: 'none' });
+    } finally {
+      // 无论成功、失败还是抛错都释放锁并关 loading
+      this.doSendCommentEnd();
+    }
   },
 
   async doSendComment() {
@@ -305,46 +312,53 @@ Page({
   // 加载更多便利贴
   // TODO(zing): 支持排序方式修改
   async loadMoreComment() {
-    // 常用的对象
-    var { comments, loadNoMore } = this.data;
-
-    if (loadNoMore) {
-      return;
-    }
-
-    var qf = {
-      deleted: { $ne: true },
-      cat_id: this.jsData.cat_id
-    };
-    // $exists 语义不可靠，照片评论在客户端过滤；
-    // 分页偏移用原始拉取数（fetchedCount）对齐，避免漏拉
-    var res = (await app.cloud.db.collection('comment').find(qf, { skip: this.jsData.fetchedCount, sort: { create_date: -1 }, limit: 10 })).result;
-    this.jsData.fetchedCount += res.length;
-    console.log(res);
-    if (res.length === 0) {
-      this.setData({
-        loadNoMore: true
-      });
-      return;
-    }
-    res = res.filter(c => !c.photo_id);
-
-    // 填充userInfo
-    await fillUserInfo(res, "user_openid", "userInfo");
-    const approved = res.filter(item => !item.needVerify && item._id);
+    // 分页加载锁：避免触底时并发请求同一页
+    if (this.jsData.pageLoading) return;
+    this.jsData.pageLoading = true;
     try {
-      const liked = approved.length ? await likeCheck(approved.map(item => item._id)) : [];
-      approved.forEach((item, index) => { item.liked = Boolean(liked[index]); });
-    } catch (error) {
-      console.warn('查询便利贴点赞状态失败', error);
-    }
-    for (var item of res) {
-      comments.push(serializeCommentPaper(item));
-    }
+      // 常用的对象
+      var { comments, loadNoMore } = this.data;
 
-    console.log(comments);
-    this.setData({ comments });
+      if (loadNoMore) {
+        return;
+      }
 
+      var qf = {
+        deleted: { $ne: true },
+        cat_id: this.jsData.cat_id
+      };
+      // $exists 语义不可靠，照片评论在客户端过滤；
+      // 分页偏移用原始拉取数（fetchedCount）对齐，避免漏拉。
+      // 排序补 _id 次级键：create_date 相同的记录顺序才稳定，翻页不会重复或漏项
+      var res = (await app.cloud.db.collection('comment').find(qf, { skip: this.jsData.fetchedCount, sort: { create_date: -1, _id: -1 }, limit: 10 })).result;
+      this.jsData.fetchedCount += res.length;
+      console.log(res);
+      if (res.length === 0) {
+        this.setData({
+          loadNoMore: true
+        });
+        return;
+      }
+      res = res.filter(c => !c.photo_id);
+
+      // 填充userInfo
+      await fillUserInfo(res, "user_openid", "userInfo");
+      const approved = res.filter(item => !item.needVerify && item._id);
+      try {
+        const liked = approved.length ? await likeCheck(approved.map(item => item._id)) : [];
+        approved.forEach((item, index) => { item.liked = Boolean(liked[index]); });
+      } catch (error) {
+        console.warn('查询便利贴点赞状态失败', error);
+      }
+      for (var item of res) {
+        comments.push(serializeCommentPaper(item));
+      }
+
+      console.log(comments);
+      this.setData({ comments });
+    } finally {
+      this.jsData.pageLoading = false;
+    }
   },
 
   async likeComment(e) {
