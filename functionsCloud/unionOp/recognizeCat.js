@@ -11,9 +11,6 @@
 //   MEOWID_TOP_K      可选，默认 3
 // ============================================================
 
-const axios = require('axios')
-const FormData = require('form-data')
-
 const DEFAULT_API_BASE = 'https://platform.meowid.net'
 // MeowID 首次推理冷启动可能很慢，和前端一致放宽到 90s（云函数 timeout 需 >= 它）
 const MEOWID_TIMEOUT = 90 * 1000
@@ -35,6 +32,10 @@ module.exports = async function (ctx) {
 
   const imageBuffer = Buffer.from(imageBase64, 'base64')
   if (!imageBuffer.length) return { ok: false, errMsg: 'invalid imageBase64' }
+
+  // 懒加载：axios + form-data 仅识猫请求时加载，避免冷启动解析
+  const axios = require('axios')
+  const FormData = require('form-data')
 
   const form = new FormData()
   // MeowID 的 multipart 字段名固定为 image

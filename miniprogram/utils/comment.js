@@ -8,7 +8,6 @@ function _commentCountKey(cat_id) {
 async function getCatCommentCount(cat_id, options) {
   var cacheKey = _commentCountKey(cat_id);
   var cacheItem = getCacheItem(cacheKey, options);
-  console.log("getCatCommentCount", cacheKey, cacheItem);
   if (cacheItem) {
     return cacheItem;
   }

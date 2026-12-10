@@ -216,5 +216,12 @@ exports.main = async (event, context) => {
         return { errMsg: 'unauthenticated', ok: false, needLogin: true }
     }
 
-    return await handler(ctx)
+    // 兜底：业务 handler 约定「不 throw，错误统一返回 {ok:false,errMsg}」，
+    // 这里再包一层 catch，把漏网的异常也转成一致结构，避免未捕获 rejection 冒到平台。
+    try {
+        return await handler(ctx)
+    } catch (e) {
+        console.error('[unionOp] unhandled error in action ' + action + ':', e && e.message, e && e.stack)
+        return { ok: false, errMsg: (e && e.message) || ('action ' + action + ' failed') }
+    }
 }

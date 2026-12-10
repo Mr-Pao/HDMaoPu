@@ -1,7 +1,5 @@
 <!--miniprogram/pages/genealogy/genealogy.wxml-->
 
-<!-- 猫猫状态标签：文案与色调统一由 catStatus.wxs 产出 -->
-<wxs src="/utils/catStatus.wxs" module="cs" />
 <!-- 滚过阈值后把搜索栏收进胶囊那一行 -->
 <wxs src="./collapseNav.wxs" module="nav" />
 

@@ -1,8 +1,18 @@
-const COS = require('cos-nodejs-sdk-v5');
-const { PNG } = require('pngjs');
 const { createHash } = require('crypto');
 const { createBadgeGeometry } = require('./achievementGeometry');
 const { getOss } = require('./config.js');
+
+// 懒加载重型 SDK：cos-nodejs-sdk-v5（约 10MB）、pngjs 只在真正渲染徽章时才 require，
+// 避免 unionOp 每次冷启动（含首页只读请求）都解析它们。
+let _COS, _PNG;
+function COS() {
+  if (!_COS) _COS = require('cos-nodejs-sdk-v5');
+  return _COS;
+}
+function PNG() {
+  if (!_PNG) _PNG = require('pngjs').PNG;
+  return _PNG;
+}
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_SIDE = 2048;
@@ -24,8 +34,8 @@ function cosCall(cos, method, params) {
 
 function renderBack(frontBytes, materialBytes) {
   if (frontBytes.length > MAX_BYTES || materialBytes.length > MAX_BYTES) throw new Error('素材不得超过 5 MB');
-  const front = PNG.sync.read(frontBytes);
-  const material = PNG.sync.read(materialBytes);
+  const front = PNG().sync.read(frontBytes);
+  const material = PNG().sync.read(materialBytes);
   if (front.width > MAX_SIDE || front.height > MAX_SIDE || material.width > MAX_SIDE || material.height > MAX_SIDE) {
     throw new Error('素材宽高不得超过 2048 像素');
   }
@@ -48,14 +58,14 @@ function renderBack(frontBytes, materialBytes) {
       back.data[target + 3] = Math.round(front.data[mirrored + 3] * material.data[source + 3] / 255);
     }
   }
-  return PNG.sync.write(back, { deflateLevel: 9 });
+  return PNG().sync.write(back, { deflateLevel: 9 });
 }
 
 // 读取 COS 配置并建好客户端；徽章素材、材质图都存在当前 COS 的 achievement 目录
 function openCos() {
   const secret = getOss();
   if (!/^cos\.[^.]+\..+$/.test(secret.endpoint)) throw new Error('COS 地域配置无效');
-  const cos = new COS({ SecretId: secret.secretId, SecretKey: secret.secretKey });
+  const cos = new (COS())({ SecretId: secret.secretId, SecretKey: secret.secretKey });
   return { cos, secret, common: { Bucket: secret.bucket, Region: secret.region } };
 }
 
@@ -109,7 +119,7 @@ async function materialTextColor(ctx, materialUrl) {
   const { cos, secret, common } = openCos();
   const material = await cosCall(cos, 'getObject', { ...common, Key: objectKey(materialUrl, secret) });
   if (material.Body.length > MAX_BYTES) throw new Error('素材不得超过 5 MB');
-  return pickTextColor(PNG.sync.read(material.Body));
+  return pickTextColor(PNG().sync.read(material.Body));
 }
 
 async function generateAssets(ctx, frontUrl, materialUrl, badgeKey, report = async () => {}) {
@@ -126,8 +136,8 @@ async function generateAssets(ctx, frontUrl, materialUrl, badgeKey, report = asy
   const digest = createHash('sha256').update(png).digest('hex').slice(0, 12);
   const backKey = `achievement/generated/${badgeKey}_${digest}_back.png`;
   await report(2, '生成 3D 轮廓');
-  const geometry = createBadgeGeometry(PNG.sync.read(front.Body));
-  const materialPng = PNG.sync.read(material.Body);
+  const geometry = createBadgeGeometry(PNG().sync.read(front.Body));
+  const materialPng = PNG().sync.read(material.Body);
   const center = (Math.floor(materialPng.height / 2) * materialPng.width + Math.floor(materialPng.width / 2)) * 4;
   geometry.edgeColor = Array.from(materialPng.data.subarray(center, center + 3));
   const model = Buffer.from(JSON.stringify(geometry));

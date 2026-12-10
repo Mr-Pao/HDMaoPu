@@ -18,8 +18,8 @@ import {
 } from "../../utils/page";
 
 import api from "../../utils/cloudApi";
-import { signCosUrl } from "../../utils/common.js";
 import { likeCheck, likeAdd } from "../../utils/inter";
+import { hydratePhotoItems } from "../../utils/feed";
 import { refreshAchievements } from "../../utils/achievement";
 import {
   getRecommendedCats,
@@ -507,24 +507,20 @@ Page({
     let openidField = coll === 'photo' ? '_openid' : 'user_openid';
     const fillUserPromise = fillUserInfo(res, openidField, "userInfo");
 
-    // 同时预处理每条数据（并发签名图片；取消关注的猫直接丢弃，避免后面读取 cat._id 报错）
-    const processed = await Promise.all(res.map(async p => {
-      // 已经在followCatsList中的猫咪数据，直接引用
-      const cat = this.data.followCatsList.find(c => c._id === p.cat_id);
-      if (!cat) return null;
-      p.cat = cat;
-
-      // 格式化时间
-      p.datetime = formatShortDate(p.create_date);
-      if (coll === 'comment') p.create_date = serializeCommentPaper(p).create_date;
-
-      if (coll == 'photo') {
-        // 使用压缩版图片
-        p.pic = await signCosUrl(p.photo_compressed || p.photo_id);
-        p.pic_prev = await signCosUrl(p.photo_watermark || p.photo_id);
-      }
-      return p;
-    }));
+    // 照片走统一加工入口（找猫 → 签图 → 点赞状态）；评论保留原逻辑
+    let processed;
+    if (coll === 'photo') {
+      processed = await hydratePhotoItems(res, this.data.followCatsList);
+    } else {
+      processed = await Promise.all(res.map(async p => {
+        const cat = this.data.followCatsList.find(c => c._id === p.cat_id);
+        if (!cat) return null;
+        p.cat = cat;
+        p.datetime = formatShortDate(p.create_date);
+        p.create_date = serializeCommentPaper(p).create_date;
+        return p;
+      }));
+    }
 
     // 等待用户信息填充完成
     await fillUserPromise;
@@ -533,12 +529,14 @@ Page({
     res = processed.filter(Boolean);
     if (!res.length) return [];
 
-    // 批量查询点赞状态
-    try {
-      const likedArr = await likeCheck(res.map(x => x._id));
-      res.forEach((p, i) => { p.liked = likedArr[i]; });
-    } catch (e) {
-      console.log('查询点赞状态失败', e);
+    // 照片已在 hydratePhotoItems 里批量查询点赞；评论这里补上
+    if (coll === 'comment') {
+      try {
+        const likedArr = await likeCheck(res.map(x => x._id));
+        res.forEach((p, i) => { p.liked = likedArr[i]; });
+      } catch (e) {
+        console.log('查询点赞状态失败', e);
+      }
     }
 
     return res;
@@ -1107,23 +1105,7 @@ Page({
       // 处理数据
       if (newPhotos.length > 0) {
         await fillUserInfo(newPhotos, '_openid', "userInfo");
-        try {
-          const likedArr = await likeCheck(newPhotos.map(x => x._id));
-          newPhotos.forEach((p, i) => { p.liked = likedArr[i]; });
-        } catch (e) {
-          console.log('查询点赞状态失败', e);
-        }
-        const processedPhotos = await Promise.all(newPhotos.map(async p => {
-          const cat = this.data.followCatsList.find(c => c._id === p.cat_id);
-          if (!cat) return null;
-          p.cat = cat;
-          p.datetime = formatShortDate(p.create_date);
-          p.pic = await signCosUrl(p.photo_compressed || p.photo_id);
-          p.pic_prev = await signCosUrl(p.photo_watermark || p.photo_id);
-          p.dtype = 'photo';
-          return p;
-        }));
-        newPhotos = processedPhotos.filter(Boolean);
+        newPhotos = await hydratePhotoItems(newPhotos, this.data.followCatsList);
       }
 
       if (newComments.length > 0) {

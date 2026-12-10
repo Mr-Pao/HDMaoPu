@@ -74,7 +74,6 @@
 |---|---|
 | `miniprogram/` | 小程序前端，在微信开发者工具里打开的就是它 |
 | `functionsCloud/` | 云函数源码，业务接口与定时任务 |
-| `functionsEMAS/` | 阿里云 EMAS 端的云函数源码（定时任务、unionOp） |
 | `maintenance/` | 架构说明、部署文档、建库初始数据、迁移与运维脚本 |
 | `readme/` | README 里用到的图片 |
 | `docs/` | 代码检查报告等本地文档 |

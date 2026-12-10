@@ -678,18 +678,20 @@ Page({
     const cat2photos = {};
     const cat2commentCount = {};
     
-    await Promise.all(cats.map(async cat => {
-      if (cat.photo === undefined) {
-        const [photo, commentCount] = await Promise.all([
-          getAvatar(cat._id, { bestOnly: true }),
-          getCatCommentCount(cat._id)
-        ]);
-        if (photo) {
-          cat2photos[cat._id] = photo;
-          cat2commentCount[cat._id] = commentCount;
-        }
+    // 批量：只对还没有照片的猫，一次性拿头像（getAvatar 支持多猫）+ 评论数（getCatCommentCounts 批量）
+    // 从原来的每猫 2 次单猫查询（2N 条 DB 往返）收敛到 2 次批量查询。
+    const needPhotoIds = cats.filter(c => c.photo === undefined).map(c => c._id);
+    const [photoMap, commentCountMap] = await Promise.all([
+      needPhotoIds.length ? getAvatar(needPhotoIds, { bestOnly: true }) : new Map(),
+      needPhotoIds.length ? getCatCommentCounts(needPhotoIds) : new Map(),
+    ]);
+    for (const id of needPhotoIds) {
+      const photo = photoMap.get(id);
+      if (photo) {
+        cat2photos[id] = photo;
+        cat2commentCount[id] = commentCountMap.get(id) || 0;
       }
-    }));
+    }
     
     if (this.jsData.loadingLock !== nowLoadingLock) return false;
     
