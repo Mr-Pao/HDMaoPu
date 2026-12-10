@@ -193,11 +193,6 @@ Page({
         label: "我的成就",
         path: "/pages/info/myAchievement/myAchievement",
       }, {
-        // 猫片相册已从 tabBar 移出，这里保留入口
-        icon: "/pages/public/images/tabs/default/gallery.png",
-        label: "猫片",
-        path: "/pages/gallery/gallery",
-      }, {
         icon: "/pages/public/images/info/btn/history.svg",
         label: "版本记录",
         path: "/pages/info/versionLog/versionLog",

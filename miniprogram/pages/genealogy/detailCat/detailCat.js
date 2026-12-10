@@ -152,19 +152,36 @@ Page({
       this.setData({ is_manager });
     }).catch(e => console.warn('isManagerAsync failed:', e));
 
-    // 先判断一下这个用户在12小时之内有没有点击过这只猫
+    // 本地 2 小时去重，减少无效请求；真正是否加分以服务端限频为准。
+    // 缓存只在服务端确认加分后才写，失败时 2 小时内仍可重试。
     if (!checkMultiClick(this.jsData.cat_id)) {
       console.log("[onLoad] - Add click for cat", this.jsData.cat_id);
-      wx.setStorage({
-        key: this.jsData.cat_id,
-        data: new Date(),
-      });
       // 增加click数：写操作，不阻塞页面加载
       api.curdOp({
         operation: "inc",
         type: "pop",
         collection: "cat",
         item_id: this.jsData.cat_id
+      }).then(res => {
+        if (!res || res.ok === false) {
+          console.warn('inc pop failed:', res && res.errMsg);
+          return;
+        }
+        // 服务端 2 小时内已加过（limited）：刷新本地去重窗口，避免限频期内重复打云函数；不乐观 +1
+        wx.setStorage({
+          key: this.jsData.cat_id,
+          data: new Date(),
+        });
+        if (res.limited) return;
+        // loadCat 读的是加分前的旧值，且和 inc 并行，谁后返回不确定。
+        // 等它落定后再 +1，避免被旧值覆盖，也覆盖 popularity 还没读到的情况。
+        const applyBump = () => {
+          const cat = this.data.cat;
+          if (cat && typeof cat.popularity === 'number') {
+            this.setData({ 'cat.popularity': cat.popularity + 1 });
+          }
+        };
+        Promise.resolve(this.jsData.catLoaded).then(applyBump, applyBump);
       }).catch(e => console.warn('inc pop failed:', e));
     }
 
@@ -185,8 +202,10 @@ Page({
     });
 
     // 加载猫猫、是否开启上传、便利贴留言功能：全部并行，不再串行等待
+    // catLoaded 单独保留，供热度乐观 +1 等 loadCat 落定后再补，避免被旧值覆盖
+    this.jsData.catLoaded = this.loadCat();
     Promise.all([
-      this.loadCat(),
+      this.jsData.catLoaded,
       checkCanUpload(),
       checkCanComment(),
       this.reloadUserBadge(),
@@ -580,6 +599,7 @@ Page({
 
 
     this.jsData.loadingAlbum = true;
+    try {
     const orderItem = photoOrder[this.data.photoOrderSelected];
 
     let res;
@@ -628,6 +648,9 @@ Page({
     }));
     this.jsData.album_raw = appendUnique(this.jsData.album_raw, res);
     this.updateAlbum();
+    } finally {
+      this.jsData.loadingAlbum = false;
+    }
   },
 
   async updateAlbum() {

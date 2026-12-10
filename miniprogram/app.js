@@ -45,6 +45,16 @@ App({
       demoMode: demoMode,
     };
 
+    if (demoMode) {
+      // 云配置缺失降级到演示数据：明确提示用户当前看到的是假数据，避免被当成真实内容
+      console.error('云服务配置缺失，当前运行在演示数据模式，页面展示的是假数据');
+      wx.showToast({
+        title: '当前为演示数据',
+        icon: 'none',
+        duration: 3000,
+      });
+    }
+
     if (!demoMode) {
       try {
         this.cos = await ensureCos();

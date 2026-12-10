@@ -16,7 +16,6 @@ import {
   getCatCommentCount,
   getCatCommentCounts
 } from "../../utils/comment";
-import { getUserInfo } from "../../utils/user";
 import cache from "../../utils/cache";
 import config from "../../config";
 import { loadFilter, getGlobalSettings, showTab } from "../../utils/page";
@@ -99,6 +98,7 @@ Page({
   jsData: {
     catsStep: 1,
     loadingLock: 0,
+    loadingGen: null,
     pageLoadingLock: false,
     // 本地算序缓存（留言数 / 热力值 / 默认随机），筛选或排序一变就由 clearOrderCache 作废
     notesOrder: null,
@@ -253,6 +253,8 @@ Page({
   },
 
   handlePhotoProcessed: function (data) {
+    // 猫数据已变更，统计缓存失效，下次 reloadCats 会重新统计
+    cache.removeCacheItem('home-stats');
     if (data.catId) {
       this.refreshCatData(data.catId);
     } else {
@@ -278,14 +280,11 @@ Page({
   },
 
   loadCatPhoto: async function (cat, index) {
-    const photo = await getAvatar(cat._id, { bestOnly: true });
+    const [photo, commentCount] = await Promise.all([
+      getAvatar(cat._id, { bestOnly: true }),
+      getCatCommentCount(cat._id)
+    ]);
     if (!photo) return;
-    
-    if (!photo.userInfo) {
-      photo.userInfo = (await getUserInfo(photo._openid)).userInfo;
-    }
-    
-    const commentCount = await getCatCommentCount(cat._id);
     
     this.setData({
       [`cats[${index}].photo`]: photo,
@@ -465,6 +464,7 @@ Page({
 
     this.setData({
       cats: [],
+      loading: false,
       expandedCatIndex: -1,
       // 列表清空后自然回到顶部（scroll-top 可能本来就是 0、不会触发滚动事件），通知搜索栏展开
       targetScrollTop: 0,
@@ -489,72 +489,89 @@ Page({
     if (!this.checkNeedLoad() || this.data.loading) return false;
     
     await this.setData({ loading: true });
-    
-    const cats = this.data.cats;
-    const step = this.jsData.catsStep;
-    const query = await this.fGet();
-    const sortKey = this.data.sort_key || 'default';
-    
-    let new_cats;
-    if (sortKey === 'notes') {
-      // 留言数没有持久化字段：先算出完整的有序 id 列表，再按页切片取回文档
-      const order = await this.getNotesOrder(query);
-      new_cats = await this.fetchCatsByIds(order.slice(cats.length, cats.length + step));
-    } else if (sortKey === 'popularity') {
-      // 热力值要与卡片上显示的数字一致（复合分），同样先算序再切片
-      const order = await this.getPopOrder(query);
-      new_cats = await this.fetchCatsByIds(order.slice(cats.length, cats.length + step));
-    } else if (sortKey === 'default') {
-      // 「推荐」：先取全部命中 id 洗牌，再按页切片。catsStep 为 1 时页内只有 1 只、
-      // 页内打乱不起作用，首屏第一只会永远固定成「最近有照片 + 人气最高」那只；
-      // 全量洗牌才能做到每次打开第一只都不同，同时保证翻页不重复。
-      const order = await this.getRandomOrder(query);
-      new_cats = await this.fetchCatsByIds(order.slice(cats.length, cats.length + step));
-    } else {
-      let { result } = await app.cloud.db.collection('cat').find(query, {
-        sort: SORT_SPECS[sortKey] || DEFAULT_SORT,
-        skip: cats.length,
-        limit: step
-      });
-      new_cats = result || [];
-    }
-    
-    if (this.jsData.loadingLock !== nowLoadingLock) {
-      // 期间发生了重新筛选/刷新，本次结果作废；必须复位 loading，否则列表会被永久锁死
-      this.setData({ loading: false });
-      return false;
-    }
-    
-    const today = new Date();
-    new_cats.forEach(d => {
-      d.photo = undefined; // 首图稍后由 loadCatPhoto 按需拉取
-      // 卡片上花色单独成胶囊，特征行只放其余描述
-      d.traits_string = [].concat(d.characteristics || []).filter(Boolean).join('，'); // 可能是数组也可能是字符串
-      d.trait_text = d.traits_string;
+    this.jsData.loadingGen = nowLoadingLock;
+    try {
+      const cats = this.data.cats;
+      const step = this.jsData.catsStep;
+      const query = await this.fGet();
+      const sortKey = this.data.sort_key || 'default';
       
-      if (d.mphoto) {
-        const modified_date = new Date(d.mphoto);
-        const delta_days = (today - modified_date) / (1000 * 3600 * 24);
-        d.mphoto_new = delta_days < 7;
-        d.mphoto_ago = formatShortDate(modified_date, today);
+      let new_cats;
+      if (sortKey === 'notes') {
+        // 留言数没有持久化字段：先算出完整的有序 id 列表，再按页切片取回文档
+        const order = await this.getNotesOrder(query);
+        new_cats = await this.fetchCatsByIds(order.slice(cats.length, cats.length + step));
+      } else if (sortKey === 'popularity') {
+        // 热力值要与卡片上显示的数字一致（复合分），同样先算序再切片
+        const order = await this.getPopOrder(query);
+        new_cats = await this.fetchCatsByIds(order.slice(cats.length, cats.length + step));
+      } else if (sortKey === 'default') {
+        // 「推荐」：先取全部命中 id 洗牌，再按页切片。catsStep 为 1 时页内只有 1 只、
+        // 页内打乱不起作用，首屏第一只会永远固定成「最近有照片 + 人气最高」那只；
+        // 全量洗牌才能做到每次打开第一只都不同，同时保证翻页不重复。
+        const order = await this.getRandomOrder(query);
+        new_cats = await this.fetchCatsByIds(order.slice(cats.length, cats.length + step));
+      } else {
+        let { result } = await app.cloud.db.collection('cat').find(query, {
+          sort: SORT_SPECS[sortKey] || DEFAULT_SORT,
+          skip: cats.length,
+          limit: step
+        });
+        new_cats = result || [];
+      }
+      
+      if (this.jsData.loadingLock !== nowLoadingLock) {
+        // 期间发生了重新筛选/刷新，本次结果作废。只有仍由本请求占着 loading 时才复位，
+        // 并按最新 generation 补一次加载；若更新请求已接管 loading，说明列表正在补载。
+        if (this.jsData.loadingGen === nowLoadingLock) {
+          this.jsData.loadingGen = null;
+          await this.setData({ loading: false });
+          // 列表已清空时才补载，避免在 reloadCats 尚未清空前抢跑
+          if (!this.data.cats.length) {
+            this.loadMoreCats();
+          }
+        }
+        return false;
+      }
+      
+      const today = new Date();
+      new_cats.forEach(d => {
+        d.photo = undefined; // 首图稍后由 loadCatPhoto 按需拉取
+        // 卡片上花色单独成胶囊，特征行只放其余描述
+        d.traits_string = [].concat(d.characteristics || []).filter(Boolean).join('，'); // 可能是数组也可能是字符串
+        d.trait_text = d.traits_string;
         
-        const visit_date = getVisitedDate(d._id);
-        if (visit_date >= modified_date) {
+        if (d.mphoto) {
+          const modified_date = new Date(d.mphoto);
+          const delta_days = (today - modified_date) / (1000 * 3600 * 24);
+          d.mphoto_new = delta_days < 7;
+          d.mphoto_ago = formatShortDate(modified_date, today);
+          
+          const visit_date = getVisitedDate(d._id);
+          if (visit_date >= modified_date) {
+            d.mphoto_new = false;
+          }
+        } else {
           d.mphoto_new = false;
         }
-      } else {
-        d.mphoto_new = false;
-      }
-    });
-    
-    const updatedCats = [...cats, ...new_cats];
-    await this.setData({
-      cats: updatedCats,
-      loading: false,
-      loadnomore: updatedCats.length === this.data.catsMax
-    });
+      });
+      
+      const updatedCats = [...cats, ...new_cats];
+      await this.setData({
+        cats: updatedCats,
+        loading: false,
+        loadnomore: updatedCats.length === this.data.catsMax
+      });
 
-    await this.loadCatsPhoto();
+      await this.loadCatsPhoto();
+    } finally {
+      // 任何 await 抛错都要复位 loading，否则列表永久锁死；成功/竞态路径已复位则跳过。
+      // 仅当仍由本请求占着 loading 时才复位，避免误清更新请求的加载锁
+      if (this.data.loading && this.jsData.loadingGen === nowLoadingLock) {
+        this.jsData.loadingGen = null;
+        await this.setData({ loading: false });
+      }
+    }
   },
 
   // 按给定的 id 顺序取回猫文档：$in 的返回顺序不保证，要按列表重排
@@ -579,7 +596,7 @@ Page({
   // 取回筛选命中的全部猫（只取排序列），供本地算序用。按实际返回条数推进 skip：
   // 不能按「不足 PAGE 就停」，服务端对 limit 的上限可能比 PAGE 更小，那样会跳着漏数据
   async fetchAllCatsForOrder(query, projection) {
-    const PAGE = 200;
+    const PAGE = 1000;
     const cats = [];
     let skip = 0;
     // 上限 2000 是防御：猫量级远小于它，万一将来暴涨也不会把首页拖死
@@ -663,18 +680,13 @@ Page({
     
     await Promise.all(cats.map(async cat => {
       if (cat.photo === undefined) {
-        const photo = await getAvatar(cat._id, { bestOnly: true });
+        const [photo, commentCount] = await Promise.all([
+          getAvatar(cat._id, { bestOnly: true }),
+          getCatCommentCount(cat._id)
+        ]);
         if (photo) {
-          if (!photo.userInfo) {
-            try {
-              const userInfoRes = await getUserInfo(photo._openid);
-              photo.userInfo = userInfoRes.userInfo;
-            } catch (e) {
-              console.error("获取用户信息失败:", e);
-            }
-          }
           cat2photos[cat._id] = photo;
-          cat2commentCount[cat._id] = await getCatCommentCount(cat._id);
+          cat2commentCount[cat._id] = commentCount;
         }
       }
     }));
@@ -1331,6 +1343,11 @@ Page({
   },
 
   async loadStats() {
+    const cached = cache.getCacheItem('home-stats');
+    if (cached) {
+      this.setData(cached);
+      return;
+    }
     const target = config.cat_status_adopt_target;
     const value = config.cat_status_adopt.indexOf(target);
     const [adoptRes, totalRes, newRes] = await Promise.all([
@@ -1338,11 +1355,14 @@ Page({
       app.cloud.db.collection('cat').count({ deleted: { $ne: 1 } }),
       app.cloud.db.collection('cat').count({ create_time: { $gte: this.getMonthStartISO() }, deleted: { $ne: 1 } })
     ]);
-    this.setData({
+    const stats = {
       adopt_count: adoptRes.result || 0,
       total_count: totalRes.result || 0,
       new_count: newRes.result || 0
-    });
+    };
+    // 第 3、4 个参数分别是小时、分钟，这里缓存 5 分钟
+    cache.setCacheItem('home-stats', stats, 0, 5);
+    this.setData(stats);
   },
 
   async heroFilter(e) {

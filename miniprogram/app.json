@@ -195,6 +195,10 @@
       {
         "pagePath": "pages/info/info",
         "text": "关于"
+      },
+      {
+        "pagePath": "pages/gallery/gallery",
+        "text": "猫片"
       }
     ]
   },

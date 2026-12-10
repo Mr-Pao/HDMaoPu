@@ -109,8 +109,13 @@ for (const name of FUNCTIONS) {
   run(args)
 }
 
-// 3. 灌初始数据（幂等：集合非空会跳过）
+// 3. 灌初始数据（幂等：集合非空会跳过；initData 要求 MP_SECRET 口令，从环境变量取）
 console.log('\n初始化数据库')
-run(['cloudbase', 'fn', 'invoke', 'unionOp', '-e', ENV_NAME, '-p', 'unionAction=initData'])
+const initSecret = process.env.MP_SECRET || ''
+if (!initSecret) {
+  console.error('缺少 MP_SECRET 环境变量，跳过 initData（云函数 initData 已要求口令校验）。')
+} else {
+  run(['cloudbase', 'fn', 'invoke', 'unionOp', '-e', ENV_NAME, '-p', `unionAction=initData&secret=${initSecret}`])
+}
 
 console.log('\n完成。再配好定时触发器（控制台，见部署文档第四节），照片异步处理才会生效。')

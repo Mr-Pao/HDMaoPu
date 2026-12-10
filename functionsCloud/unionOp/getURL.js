@@ -41,6 +41,16 @@ module.exports = async (ctx) => {
   if (!validFileName(fileName)) {
     return { errMsg: 'invalid fileName', ok: false }
   }
+  // /user/avatar/{openid}.{ext} 强制归属：openid 段必须等于调用者身份，
+  // 防止登录用户伪造他人路径覆盖别人的头像。内部通道不用该前缀，不受影响。
+  if (fileName.startsWith('/user/avatar/')) {
+    const seg = fileName.slice('/user/avatar/'.length).split('/')[0]
+    const dot = seg.lastIndexOf('.')
+    const claimed = dot >= 0 ? seg.slice(0, dot) : seg
+    if (claimed !== openid) {
+      return { errMsg: 'forbidden: avatar path mismatch', ok: false }
+    }
+  }
   const { endpoint, port, bucket, secretId, secretKey } = getOss()
 
   const Minio = require('minio')

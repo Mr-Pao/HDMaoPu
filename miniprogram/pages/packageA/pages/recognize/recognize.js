@@ -16,12 +16,11 @@ import { signPhotoUrls } from "../../../../utils/cat";
 const share_text = text_cfg.app_name + ' - ' + text_cfg.recognize.share_tip;
 const app = getApp();
 
-// MeowID 开放平台默认地址，配置里没写 apiBase 时用它兜底
-const DEFAULT_API_BASE = 'https://platform.meowid.net';
 // 一次识别最多展示几只候选
 const MAX_DISPLAY = 5;
-// 上传超时：MeowID 首次推理冷启动可能很慢，别设太短
-const UPLOAD_TIMEOUT = 90 * 1000;
+// 云函数中转 MeowID 首次推理冷启动可能很慢，前端等待超时设到 125s
+// （unionOp 云函数 timeout 已放宽到 120s，见 cloudbaserc.json）
+const RECOGNIZE_TIMEOUT = 125 * 1000;
 // 平台偶发连接重置，重试一次能把成功率拉回来不少
 const MAX_UPLOAD_ATTEMPTS = 2;
 
@@ -55,12 +54,6 @@ Page({
   },
 
   jsData: {
-    // MeowID 接口设置，onShow 中从数据库拉取。
-    apiBase: null,
-    projectId: null,
-    apiKey: null,
-    topK: 3,
-    configLoaded: false,
     canvasSideLen: 720,
     // 最后一次接口返回的原始信息（用于区分「没检测到猫」和「没认出来」）
     lastSearch: null,
@@ -70,14 +63,9 @@ Page({
 
   async onLoad() {
     // 页面顶层的 jsData 是复杂对象，新版基础库实例化时可能把它丢掉，
-    // 这里在 onLoad 时兜底补回，避免 loadRecognizeSettings 里写 this.jsData 抛 TypeError。
+    // 这里在 onLoad 时兜底补回，避免后续写 this.jsData 抛 TypeError。
     if (!this.jsData) {
       this.jsData = {
-        apiBase: null,
-        projectId: null,
-        apiKey: null,
-        topK: 3,
-        configLoaded: false,
         canvasSideLen: 720,
         lastSearch: null,
         recognizeResults: []
@@ -102,30 +90,9 @@ Page({
     })
   },
 
-  async onShow() {
-    await this.loadRecognizeSettings();
+  onShow() {
     // 从聊天素材打开时自动识别（scene 1173）
     this.recognizeChatImage();
-  },
-
-  // 读取识猫接口配置（MeowID：apiBase / projectId / apiKey / topK）
-  async loadRecognizeSettings() {
-    let settings = await getGlobalSettings('recognize') || {};
-    let apiBase = (settings.apiBase || DEFAULT_API_BASE).trim();
-    if (apiBase && !/^https?:\/\//i.test(apiBase)) {
-      apiBase = 'https://' + apiBase;
-    }
-    apiBase = apiBase.replace(/\/+$/, '');
-    const topK = parseInt(settings.topK, 10);
-    this.jsData.apiBase = apiBase;
-    this.jsData.projectId = (settings.projectId || '').trim();
-    this.jsData.apiKey = (settings.apiKey || '').trim();
-    this.jsData.topK = isNaN(topK) || topK <= 0 ? 3 : Math.min(topK, 20);
-    this.jsData.configLoaded = true;
-  },
-
-  hasRecognizeConfig() {
-    return !!(this.jsData.projectId && this.jsData.apiKey);
   },
 
   recognizeChatImage() {
@@ -212,15 +179,6 @@ Page({
   },
 
   async recognizePhoto() {
-    // 检查接口设置
-    if (!this.jsData.configLoaded) {
-      await this.loadRecognizeSettings();
-    }
-    if (!this.hasRecognizeConfig()) {
-      this.toastTip(text_cfg.recognize.no_config_tip);
-      return;
-    }
-
     wx.showLoading({
       title: '翻阅猫谱中...',
       mask: true
@@ -235,41 +193,52 @@ Page({
       return;
     }
 
-    // 平台（Cloudflare 后面）经常要几十秒才回，且偶发连接重置，
+    // MeowID 平台（Cloudflare 后面）经常要几十秒才回，且偶发连接重置，
     // 所以这里失败会重试一次；4xx 是确定性错误，不重试。
     let lastErr = null;
     for (let attempt = 1; attempt <= MAX_UPLOAD_ATTEMPTS; attempt++) {
       let resp;
       try {
-        resp = await this.uploadCatPhoto(compressPhotoPath);
+        resp = await this.callRecognizeCat(compressPhotoPath);
       } catch (err) {
         lastErr = err;
         continue;
       }
 
-      let body = null;
-      try {
-        body = JSON.parse(resp.data);
-      } catch (err) {
-        body = null;
+      // 云函数中转层没配置好（缺 MEOWID_API_KEY 等）时直接提示，不重试
+      if (!resp || resp.ok === false) {
+        const errMsg = (resp && resp.errMsg) || '';
+        if (errMsg.indexOf('未配置') !== -1) {
+          wx.hideLoading();
+          this.toastTip(text_cfg.recognize.no_config_tip);
+          return;
+        }
+        if (errMsg.indexOf('too large') !== -1) {
+          wx.hideLoading();
+          this.toastTip(text_cfg.recognize.too_large_tip);
+          return;
+        }
+        lastErr = { errMsg };
+        continue;
       }
 
-      if (resp.statusCode == 200 && body) {
+      const statusCode = resp.statusCode;
+      const body = resp.body;
+      if (statusCode == 200 && body) {
         this.loadRecognizeResult(body);
         return;
       }
-      if (resp.statusCode != 200 && resp.statusCode < 500) {
+      if (statusCode != 200 && statusCode < 500) {
         wx.hideLoading();
-        this.toastTip(this.describeError(resp.statusCode, body), 3500);
+        this.toastTip(this.describeError(statusCode, body), 3500);
         wx.reportMonitor('recognizeCatPhotoError', 1);
         return;
       }
-      lastErr = { errMsg: 'HTTP ' + resp.statusCode };
+      lastErr = { errMsg: 'HTTP ' + statusCode };
     }
 
     wx.hideLoading();
-    // 非正式版把底层 errMsg 一起显示：域名白名单（url not in domain list）、
-    // 证书、超时等问题只有看原文才分得清
+    // 非正式版把底层 errMsg 一起显示：超时、网络等问题只有看原文才分得清
     const errMsg = (lastErr && lastErr.errMsg) || '';
     const isDev = __wxConfig.envVersion !== 'release';
     const tip = isDev && errMsg
@@ -279,24 +248,22 @@ Page({
     wx.reportMonitor('recognizeCatPhotoError', 1);
   },
 
-  // 单次上传，成功/失败都走 resolve/reject，方便外层统一重试
-  uploadCatPhoto(filePath) {
-    const { apiBase, projectId, apiKey, topK } = this.jsData;
-    const url = `${apiBase}/v1/projects/${encodeURIComponent(projectId)}/search?top_k=${topK}`;
-    return new Promise((resolve, reject) => {
-      wx.uploadFile({
-        filePath: filePath,
-        name: 'image', // MeowID 的 multipart 字段名固定为 image
-        url: url,
-        header: {
-          // MeowID 只认 Authorization: Bearer <api key>
-          Authorization: 'Bearer ' + apiKey
-        },
-        timeout: UPLOAD_TIMEOUT,
-        success: resolve,
-        fail: reject
-      });
-    });
+  // 把压缩后的照片转 base64，交给云函数 recognizeCat 中转调 MeowID。
+  // apiKey 只存在于云函数环境变量，前端不再接触。
+  async callRecognizeCat(filePath) {
+    const imageBase64 = wx.getFileSystemManager().readFileSync(filePath, 'base64');
+    const transport = app.cloud.transport;
+    const oldTimeout = transport.timeoutOption;
+    // 识猫是长耗时调用，临时调大 SDK 超时，结束后恢复
+    transport.setTimeout(RECOGNIZE_TIMEOUT);
+    try {
+      return (await app.cloud.function.invoke('unionOp', {
+        unionAction: 'recognizeCat',
+        imageBase64,
+      })).result;
+    } finally {
+      transport.setTimeout(oldTimeout);
+    }
   },
 
   // 把接口错误翻译成人话

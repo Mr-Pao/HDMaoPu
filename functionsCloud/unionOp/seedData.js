@@ -76,7 +76,7 @@ module.exports = {
         "showRecognizeBtn": true,
         "apiBase": "https://platform.meowid.net",
         "projectId": "0627e727-c9c1-4194-a896-545c5106b676",
-        "apiKey": "mk_live_7f530ff5217c0123_LiHDRBN8vZb3IhP7IGEiYQZkJLsrRQyTkQYCh2geOng",
+        "apiKey": "",
         "topK": 3
       },
       "accessCtrl": {
@@ -87,7 +87,7 @@ module.exports = {
       },
       "tabBarCtrl": {
         "ctrlTab": "news",
-        "fullTab": "genealogy,followFeed,news,leaderboard,info,map,gallery"
+        "fullTab": "genealogy,followFeed,news,leaderboard,info,gallery"
       },
       "subscribe": {
         "feedback#ID": "",

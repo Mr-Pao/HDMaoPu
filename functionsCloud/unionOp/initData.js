@@ -51,7 +51,7 @@ module.exports = async (ctx) => {
     if (!envSecret) {
         return { ok: false, errMsg: 'MP_SECRET not configured' }
     }
-    if (ctx.args && ctx.args.secret && String(ctx.args.secret) !== String(envSecret)) {
+    if (!ctx.args || String(ctx.args.secret || '') !== String(envSecret)) {
         return { ok: false, errMsg: 'bad secret' }
     }
 

@@ -254,8 +254,8 @@ Page({
     });
     } catch (err) {
       console.error('排行榜加载失败:', err);
-    } finally {
-      // 无论成功、异常还是提前 return，都要复位加载锁，否则触底不再加载
+      // 异常路径单独复位；成功路径不在此复位：图片 bindload/binderror 晚于 setData 返回，
+      // finLoadPic 靠 isLoading 判断才会触发 renderPage，这里同步复位会让 renderPage 永远不执行
       this.jsData.isLoading = false;
     }
   },

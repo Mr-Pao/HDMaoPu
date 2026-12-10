@@ -71,6 +71,15 @@ exports.main = async (event, context) => {
         return FUNCTION_VERSION
     }
 
+    // __serverKey 鉴权（内部通道）：带了 key 但不对 → 直接拒绝。
+    // 定时触发器不带 __serverKey（控制台触发器参数留空 {}），控制台试运行 / 测试套件
+    // 同样不带 key，因此「缺失 key」必须放行，否则会把定时任务自己拦死。
+    // 这只拦「带了错误 key」的调用，缺失 key 与定时触发无法区分，属已知残留。
+    const serverKey = process.env.OSS_SECRET_KEY
+    if (args.__serverKey !== undefined && String(args.__serverKey) !== String(serverKey)) {
+        return { ok: false, errMsg: 'forbidden: bad __serverKey' }
+    }
+
 
     // 定时触发没有用户身份，openid 恒为 null，子 handler 依赖这一点（见 Readme）
     const ctx = {

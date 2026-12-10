@@ -16,6 +16,7 @@
 //   session / cache 永不进白名单。
 // ============================================================
 
+const crypto = require('crypto')
 const { DEFAULT_LIMIT, MAX_LIMIT } = require('./_adapter.js')
 
 // 匿名可读的公开集合（比登录态更严格，但不含含用户 openid/uid 的 feedback / inter）
@@ -85,7 +86,12 @@ const FORBIDDEN_PIPELINE_STAGES = new Set([
 // setting 中任何身份都不得外泄的配置（等价于投影 { hubConfig: 0 }）。
 // 在结果层剥离而不是依赖数据库 field({hubConfig:0})：支付宝云 field 对「排除投影」
 // 的语义不透明，结果层删除是确定生效的。
-const SETTING_HIDDEN_FIELDS = { hubConfig: 0 }
+// hubConfig 整块剥离；recognize 只剥离其中的 apiKey（apiBase/projectId/topK/showRecognizeBtn
+// 等非敏感配置前端仍在用，不能整体删），以及任何名为 apiKey 的字段一起剥离。
+const SETTING_HIDDEN_FIELDS = new Set(['hubconfig'])
+
+// 匿名读取时需要对 openid 类字段脱敏的字段名
+const OPENID_FIELDS = new Set(['openid', '_openid', 'user_openid'])
 
 function assertSafe(value, depth) {
   if (depth > 12 || value === null || typeof value !== 'object') return
@@ -108,21 +114,60 @@ function normalizeLimit(options) {
   return opts
 }
 
+// setting 的隐藏字段剥离：递归删 hubConfig / recognize 整块与任何 apiKey 字段。
+function stripSetting(doc) {
+  if (doc === null || typeof doc !== 'object') return doc
+  if (doc instanceof Date) return doc
+  if (Array.isArray(doc)) return doc.map(stripSetting)
+  const out = {}
+  for (const key of Object.keys(doc)) {
+    const lower = key.toLowerCase()
+    if (SETTING_HIDDEN_FIELDS.has(lower) || lower.includes('apikey')) continue
+    out[key] = stripSetting(doc[key])
+  }
+  return out
+}
+
 function stripHiddenFields(collection, result) {
   if (collection !== 'setting' || result === null || result === undefined) return result
-  const hidden = Object.keys(SETTING_HIDDEN_FIELDS)
-  const stripOne = doc => {
-    if (!doc || typeof doc !== 'object') return doc
-    let clone = null
-    for (const field of hidden) {
-      if (Object.prototype.hasOwnProperty.call(doc, field)) {
-        if (!clone) clone = Object.assign({}, doc)
-        delete clone[field]
+  return Array.isArray(result) ? result.map(stripSetting) : stripSetting(result)
+}
+
+function maskOpenid(value) {
+  return crypto.createHash('sha256').update(String(value)).digest('hex').slice(0, 16)
+}
+
+// 匿名读取时对 openid 类字段脱敏（哈希成稳定伪名）。登录态保留原值：
+// 前端 followFeed / catInfoTab / photoRank 用这些字段回查 user 集合填充用户信息。
+// photo_rank.stat 以 openid 为键，键也要一并哈希。
+function maskOpenidFields(collection, result) {
+  if (result === null || result === undefined) return result
+  const walk = (node) => {
+    if (node === null || typeof node !== 'object') return node
+    if (node instanceof Date) return node
+    if (Array.isArray(node)) return node.map(walk)
+    const out = {}
+    for (const key of Object.keys(node)) {
+      const value = node[key]
+      if (OPENID_FIELDS.has(key) && typeof value === 'string' && value) {
+        out[key] = maskOpenid(value)
+      } else if (collection === 'photo_rank' && key === 'stat' && value && typeof value === 'object' && !Array.isArray(value)) {
+        const stat = {}
+        for (const k of Object.keys(value)) stat[maskOpenid(k)] = walk(value[k])
+        out[key] = stat
+      } else {
+        out[key] = walk(value)
       }
     }
-    return clone || doc
+    return out
   }
-  return Array.isArray(result) ? result.map(stripOne) : stripOne(result)
+  return walk(result)
+}
+
+// 统一结果层脱敏：setting 隐藏字段所有身份都剥离；openid 字段仅匿名剥离。
+function sanitizeResult(collection, result, loggedIn) {
+  const stripped = stripHiddenFields(collection, result)
+  return loggedIn ? stripped : maskOpenidFields(collection, stripped)
 }
 
 async function runOne(ctx, task) {
@@ -173,13 +218,13 @@ async function runOne(ctx, task) {
     if (op === 'find') {
       assertSafe(task.query, 0)
       const result = (await col.find(task.query || {}, normalizeLimit(task.options))).result
-      return { ok: true, result: stripHiddenFields(collection, result) }
+      return { ok: true, result: sanitizeResult(collection, result, loggedIn) }
     }
 
     if (op === 'findOne') {
       assertSafe(task.query, 0)
       const result = (await col.findOne(task.query || {}, task.options)).result
-      return { ok: true, result: stripHiddenFields(collection, result) }
+      return { ok: true, result: sanitizeResult(collection, result, loggedIn) }
     }
 
     if (op === 'count') {

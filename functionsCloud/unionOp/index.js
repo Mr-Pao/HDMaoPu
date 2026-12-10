@@ -30,6 +30,7 @@ const getAchievementRankHandler = require('./getAchievementRank.js')
 const manageAchievementCatalogHandler = require('./manageAchievementCatalog.js')
 const achievementHandler = require('./achievement.js')
 const friendLinkOpHandler = require('./friendLinkOp.js')
+const recognizeCatHandler = require('./recognizeCat.js')
 
 // ===== 支付宝云迁移新增 =====
 const authHandler = require('./auth.js')
@@ -90,6 +91,7 @@ const actionMap = {
     manageAchievementCatalog: manageAchievementCatalogHandler,
     achievement: achievementHandler,
     friendLinkOp: friendLinkOpHandler,
+    recognizeCat: recognizeCatHandler,
     // 前端 db 直调的只读代理（见 dbOp.js 的安全约束）
     dbOp: dbOpHandler,
 }

@@ -28,5 +28,11 @@ module.exports = {
     "iconPath": "/pages/public/images/tabs/default/info.png",
     "selectedIconPath": "/pages/public/images/tabs/active/info.png",
     "text": "关于"
+  },
+  gallery: {
+    "pagePath": "pages/gallery/gallery",
+    "iconPath": "/pages/public/images/tabs/default/gallery.png",
+    "selectedIconPath": "/pages/public/images/tabs/active/gallery.png",
+    "text": "猫片"
   }
 }

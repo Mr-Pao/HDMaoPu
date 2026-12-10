@@ -82,6 +82,7 @@ async function cleanupExpired(ctx) {
  */
 async function resolveOpenid(ctx, token) {
   if (!token) return null
+  if (typeof token !== 'string') return null
 
   const now = Date.now()
   const hit = memo.get(token)

@@ -1,4 +1,5 @@
 const { createHash } = require('crypto')
+const { lt } = require('./dateQuery.js')
 const { updateUser } = require('./userOp.js')
 const serials = require('./achievementSerial.js')
 const { awardMetric } = require('./achievement.js')
@@ -269,7 +270,7 @@ module.exports = async (ctx) => {
     else if (operation == "inc") {  // +1 操作：无论哪个集合，只允许自增 popularity
         const type = ctx.args.type;
         if (type == "pop") {
-            return await ctx.cloud.db.collection(collection).updateOne({ _id: item_id }, { $inc: { popularity: 1 } })
+            return await incPopularity(ctx, collection, item_id, openid);
         }
         else if (type == "like") {
             return { ok: false, errMsg: 'like count is maintained by add inter' };
@@ -364,6 +365,64 @@ async function addLike(ctx, input) {
     await db.collection(targetType).updateOne({ _id: input.item_id }, { $inc: { like_count: 1 } });
     await awardMetric(db, openid, 'like');
     return { ...inserted, ok: true };
+}
+
+// 同一 openid 对同一只猫 / 同一张照片，2 小时内只能加热度一次。
+// 限频记录放 popLog，_id 由 openid + collection + item_id 哈希得出。
+// 并发安全：既有记录用条件 update 原子抢占窗口（见下），首建记录用 insertOne
+// 保留自定义 _id、重复 _id 抛错时回查判限频（与 addLike 同款模式），避免双加。
+const POP_WINDOW_MS = 2 * 60 * 60 * 1000;
+
+async function incPopularity(ctx, collection, item_id, openid) {
+    if (collection !== 'cat' && collection !== 'photo') {
+        return { ok: false, errMsg: 'pop not allowed' };
+    }
+    const actor = ctx.openid;
+    if (!actor) {
+        return { ok: false, errMsg: 'not logged in' };
+    }
+    const key = createHash('sha256').update(actor + '\0' + collection + '\0' + item_id).digest('hex');
+    const _id = 'pop_' + key.slice(0, 40);
+    const now = new Date();
+    const windowStart = new Date(now.getTime() - POP_WINDOW_MS);
+    const popLog = ctx.cloud.db.collection('popLog');
+    const bump = () => ctx.cloud.db.collection(collection).updateOne({ _id: item_id }, { $inc: { popularity: 1 } });
+
+    // 原子抢占窗口：条件更新只在「记录已存在且 last_at 在窗口外」时命中。
+    // updateOne 的 condition 先 where 再 update，并发下只有一个请求能 matchedCount=1，
+    // 另一个会落到下面的 findOne 分支被判限频，避免双加热度。
+    const { result: claim } = await popLog.updateOne(
+        { _id, last_at: lt(windowStart) },
+        { $set: { openid: actor, collection, item_id, last_at: now }, $inc: { count: 1 } }
+    );
+    if (claim && claim.matchedCount) {
+        await bump();
+        return { ok: true };
+    }
+
+    const { result: existing } = await popLog.findOne({ _id });
+    if (existing) {
+        const lastAt = existing.last_at ? new Date(existing.last_at) : null;
+        if (!lastAt || now.getTime() - lastAt.getTime() >= POP_WINDOW_MS) {
+            // last_at 缺失（历史脏数据）：补写时间并放行一次
+            await popLog.updateOne({ _id }, { $set: { openid: actor, collection, item_id, last_at: now }, $inc: { count: 1 } });
+            await bump();
+            return { ok: true };
+        }
+        return { ok: true, limited: true };
+    }
+
+    // 首次加热：insertOne 保留自定义 _id（popLog 靠 _id 做限频键）。
+    // 并发下重复 _id 会抛错，回查确认是并发抢占后按限频处理。
+    try {
+        await popLog.insertOne({ _id, openid: actor, collection, item_id, last_at: now, count: 1 });
+    } catch (e) {
+        const { result: dup } = await popLog.findOne({ _id });
+        if (dup) return { ok: true, limited: true };
+        throw e;
+    }
+    await bump();
+    return { ok: true };
 }
 
 function wasApproved(comment) {

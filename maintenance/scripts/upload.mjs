@@ -60,11 +60,12 @@ const project = new ci.Project({
     'preview-qrcode.png',
     'cpt.exe',
     'cloudbaserc*.json',
+    '.env',
+    'project.private.config.json',
     'release-notes-*.md',
     'private.*',
     '*.key',
-    // 云环境密钥与依赖锁文件/源码 map 不进小程序包
-    'miniprogram/appSecret.js',
+    // 依赖锁文件/源码 map 不进小程序包
     'miniprogram/miniprogram_npm/**/*.map',
     'miniprogram/package-lock.json',
   ],
