@@ -122,7 +122,7 @@ Page({
     try {
       const { result } = await app.cloud.db.collection('photo').find(
         { verified: true },
-        { sort: { mdate: -1 }, limit: FETCH_LIMIT }
+        { sort: { mdate: -1, _id: 1 }, limit: FETCH_LIMIT }
       );
       photos = result || [];
     } catch (e) {

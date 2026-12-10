@@ -329,7 +329,7 @@ Component({
       this.setData({ loadingPhotos: true });
       try {
         const now = photo.length;
-        var { result: newPhotos } = await app.cloud.db.collection('photo').find(qf, { sort: { mdate: -1 }, skip: now, limit: photoStep })
+        var { result: newPhotos } = await app.cloud.db.collection('photo').find(qf, { sort: { mdate: -1, _id: 1 }, skip: now, limit: photoStep })
         await fillUserInfo(newPhotos, "_openid", "userInfo");
 
         console.log("[loadMorePhotos] -", newPhotos);
@@ -345,7 +345,14 @@ Component({
           }
         }
         if (!this.isPhotoRequestCurrent(generation, qf)) return;
-        photo = photo.concat(newPhotos);
+        // 按 _id 去重：mdate 相同的照片在分页时会漂移，兜底防止重复渲染
+        const seen = {};
+        photo.forEach((p) => { seen[p._id] = true; });
+        photo = photo.concat(newPhotos.filter((p) => {
+          if (seen[p._id]) return false;
+          seen[p._id] = true;
+          return true;
+        }));
         this.setData({
           photo: photo
         });

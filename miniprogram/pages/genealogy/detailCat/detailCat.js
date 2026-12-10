@@ -39,6 +39,19 @@ import { toTime } from "../../../utils/dateQuery";
 
 const max_follow_cats = 30; // 最大的猫猫关注数量
 
+// 追加照片时按 _id 去重：分页在 mdate 相同的照片上仍可能返回同一张，兜底防止重复渲染
+function appendUnique(list, res) {
+  if (!res || !res.length) return list;
+  const seen = {};
+  list.forEach((p) => { seen[p._id] = true; });
+  const add = res.filter((p) => {
+    if (seen[p._id]) return false;
+    seen[p._id] = true;
+    return true;
+  });
+  return add.length ? list.concat(add) : list;
+}
+
 // 获取照片的排序功能
 const photoOrder = [{
   key: 'shooting_date',
@@ -436,7 +449,8 @@ Page({
 
     let { result: res } = await app.cloud.db.collection('photo').find(
       qf,
-      { sort: { mdate: -1 }, skip: now, limit: step } // 按时间倒序，先展示最新的
+      // _id 作次级排序键，避免 mdate 相同时分页顺序漂移导致重复
+      { sort: { mdate: -1, _id: 1 }, skip: now, limit: step } // 按时间倒序，先展示最新的
     )
     console.log("[loadMorePhotos] -", res);
     const offset = cat.photo.length;
@@ -455,7 +469,7 @@ Page({
         p.photo_watermark = await signCosUrl(p.photo_watermark);
       }
     }));
-    cat.photo = cat.photo.concat(res);
+    cat.photo = appendUnique(cat.photo, res);
     this.setData({
       cat: cat
     });
@@ -577,7 +591,7 @@ Page({
         // 提取月份 (YYYY-MM)
         { $addFields: { month: { $substr: ["$shooting_date", 0, 7] } } },
         // 先按月份排序，同月份内按收录时间倒序（最近收录在前）
-        { $sort: { month: sortOrder, mdate: -1 } },
+        { $sort: { month: sortOrder, mdate: -1, _id: 1 } },
         { $skip: now },
         { $limit: step }
       ])).result;
@@ -587,7 +601,9 @@ Page({
       res = (await app.cloud.db.collection('photo').find(
         qf, 
         { 
-          sort: { mdate: sortOrder }, 
+          // _id 作为次级排序键：批量导入的照片 mdate 完全相同，
+          // 只按 mdate 排序时顺序不稳定，分页会取到重复/漏掉照片
+          sort: { mdate: sortOrder, _id: 1 }, 
           skip: now, 
           limit: step 
         }
@@ -610,7 +626,7 @@ Page({
         p.photo_watermark = await signCosUrl(p.photo_watermark);
       }
     }));
-    this.jsData.album_raw = this.jsData.album_raw.concat(res);
+    this.jsData.album_raw = appendUnique(this.jsData.album_raw, res);
     this.updateAlbum();
   },
 
