@@ -1,28 +1,23 @@
 // 照片处理定时任务（v1.3 升级版）
 // 批量处理 photo_compressed 为空的已审核照片：
 //   1) 下载原图（COS 私有桶走 signCosUrlIfNeeded 拿 2h 签名）
-//   2) 纯 JS 管线出压缩图 + 水印图（imageOps.js + wmRender.js）
-//   3) unionOp.getURL 走 minio presignedPost 上传到 /compressed + /watermark/<uuid>.jpg
-//   4) 直接写库回填 photo_compressed / photo_watermark + cat_id
+//   2) 纯 JS 管线出压缩图（imageOps.js）
+//   3) unionOp.getURL 走 minio presignedPost 上传到 /compressed/<uuid>.jpg
+//   4) 直接写库回填 photo_compressed + cat_id
 // 60s 超时限制：剩余 < 10s 时不再启动新相片，等下一次定时触发继续。
 //
-// ⚠️ 两个踩过的坑，别改回去：
-//   1. jimp 在支付宝云（Node 18.18.2）里 Jimp.read() 会同步卡死——连 1x1 PNG 都解不出来，
-//      事件循环被阻塞（8s 定时器都触发不了），60s 后被平台砍。1.6/1.7 都这样。
-//      实测 jpeg-js 解 810x1440 只要 128ms、编码 137ms，所以管线改成 jpeg-js + pngjs 纯 JS。
-//   2. 水印文字用 opentype.js 自己展平轮廓（wmRender.js），不用 svg2png-wasm：
-//      实测 wasm 初始化后同进程的图像解码会卡死，纯 JS 展平反而更快也更可控。
+// ⚠️ 踩过的坑，别改回去：
+//   jimp 在支付宝云（Node 18.18.2）里 Jimp.read() 会同步卡死——连 1x1 PNG 都解不出来，
+//   事件循环被阻塞（8s 定时器都触发不了），60s 后被平台砍。1.6/1.7 都这样。
+//   实测 jpeg-js 解 810x1440 只要 128ms、编码 137ms，所以管线改成 jpeg-js + pngjs 纯 JS。
 //
 
 const crypto = require('crypto');
 // 重型依赖（cos / axios / jpeg-js）延后到"有照片要处理时"再 require
 // 节省空闲时的常驻内存（timeTrigger 每 5 分钟触发一次，90% 时间是空闲）
 
-const CANVAS_MAX = 1200;            // 画布最长边（与前端一致）
 const COMPRESS_LENGTH = 500;        // 压缩图最长边（与前端一致）
 const JPEG_QUALITY = 80;            // 对应前端 compressImage(80)
-const WATERMARK_FONT_RATIO = 0.03;  // 水印字号 = 缩放后画布高 * 0.03
-const WATERMARK_MARGIN = 30;        // 水印左下偏移
 const BATCH_SIZE = 6;             // 单次最多处理的照片数，避免超时
 const MAX_PROCESS_RETRY = 3;        // 单张照片最多处理 3 次；超过即跳过，避免坏图长期占满 BATCH_SIZE
 const HTTP_TIMEOUT_MS = 30000;      // 下载/上传超时
@@ -50,12 +45,6 @@ function loadHeavyDeps() {
   console.log('[photoProcess] heavy deps loaded');
 }
 
-// 渲染水印文字成 RGBA 位图（同进程，不再走 watermark 云函数）
-function renderWatermark(text, fontSize) {
-  if (!text) return { width: 0, height: 0, data: Buffer.alloc(0) };
-  return require('./wmRender.js').renderTextBitmap(text, fontSize);
-}
-
 module.exports = async (ctx) => {
   const baseTime = Date.now();
   const phaseLog = (msg, extra) => {
@@ -67,21 +56,14 @@ module.exports = async (ctx) => {
   };
   const remaining = () => TOTAL_BUDGET_MS - (Date.now() - baseTime);
 
-  // 1) app_name（与前端 config.text.app_name 等价）
-  const appName = await loadAppName(ctx);
-  phaseLog('appName =', appName);
-
-  // 2) 查找待处理照片：photo_compressed 为空 + verified=true + 未超过重试上限
+  // 1) 查找待处理照片：photo_compressed 为空 + verified=true + 未超过重试上限
   //    按 _id 升序（先来的先处理）。失败的照片会累加 photo_process_retry，
   //    超过 MAX_PROCESS_RETRY 后不再入选，否则坏图会永久占满 BATCH_SIZE，
-  //    让新上传的照片一直轮不到（表现为「压缩图/水印图永远不出现」且无告警）。
+  //    让新上传的照片一直轮不到（表现为「压缩图永远不出现」且无告警）。
   const { result: photos } = await ctx.cloud.db.collection('photo').find(pendingQuery(), {
     projection: {
       _id: 1,
-      _openid: 1,
       photo_id: 1,
-      photographer: 1,
-      userInfo: 1,
       cat_id: 1,
       photo_process_retry: 1,
     },
@@ -95,8 +77,6 @@ module.exports = async (ctx) => {
     return { processed: 0 };
   }
 
-  // 3) 补全水印所需 userInfo（cos/axios 在 processOne 里懒加载）
-  await fillUserInfo(ctx, photos);
   phaseLog(`pending photos: ${photos.length}, remaining=${remaining()}ms`);
 
   const results = [];
@@ -114,7 +94,7 @@ module.exports = async (ctx) => {
     const photo = photos[i];
     const photoStart = Date.now();
     try {
-      const res = await processOne(ctx, photo, appName);
+      const res = await processOne(ctx, photo);
       const elapsed = Date.now() - photoStart;
       perPhotoTimings.push({ _id: photo._id, elapsed_ms: elapsed });
       results.push({ _id: photo._id, ok: true, elapsed_ms: elapsed, ...res });
@@ -160,47 +140,8 @@ module.exports = async (ctx) => {
   return summary;
 };
 
-// 读取 setting/pages 里的 app_name
-async function loadAppName(ctx) {
-  try {
-    const { result } = await ctx.cloud.db.collection('setting').findOne({
-      _id: 'pages'
-    });
-    return (result && result.app_name) || '笃行猫谱';
-  } catch (e) {
-    console.warn('[photoProcess] loadAppName failed, fallback', e && e.message);
-    return '笃行猫谱';
-  }
-}
-
-// 与前端 fillUserInfo 行为等价：openid → userInfo
-async function fillUserInfo(ctx, photos) {
-  const openids = [];
-  for (const p of photos) {
-    if (!p.userInfo && p._openid) {
-      openids.push(p._openid);
-    }
-  }
-  if (openids.length === 0) return;
-
-  const { result: users } = await ctx.cloud.db.collection('user').find({
-    openid: { $in: openids }
-  }, {
-    projection: { openid: 1, userInfo: 1 }
-  });
-  const map = {};
-  for (const u of (users || [])) {
-    map[u.openid] = u.userInfo;
-  }
-  for (const p of photos) {
-    if (!p.userInfo && p._openid) {
-      p.userInfo = map[p._openid] || { nickName: '猫友' };
-    }
-  }
-}
-
-// 处理单张照片（含 COS 私有桶签名 + 本地水印渲染）
-async function processOne(ctx, photo, appName) {
+// 处理单张照片（含 COS 私有桶签名 + 本地压缩渲染）
+async function processOne(ctx, photo) {
   if (!photo.photo_id) {
     throw new Error('photo_id 缺失');
   }
@@ -220,50 +161,23 @@ async function processOne(ctx, photo, appName) {
     : original;
   const compressedBuffer = _imageOps.encodeJpeg(compressedImg, JPEG_QUALITY);
 
-  // 3) 水印图：最长边不超过 CANVAS_MAX，左下角白字
-  const wScale = Math.max(width, height) / CANVAS_MAX;
-  const drawWidth = Math.max(1, Math.floor(width / Math.max(wScale, 1)));
-  const drawHeight = Math.max(1, Math.floor(height / Math.max(wScale, 1)));
-  const watermarked = wScale > 1
-    ? _imageOps.resize(original, drawWidth, drawHeight)
-    : original;
-
-  const photographer = (photo.photographer && photo.photographer.trim())
-    || (photo.userInfo && photo.userInfo.nickName)
-    || '猫友';
-  const watermarkText = `${appName}@${photographer}`;
-  const fontSize = Math.max(12, Math.floor(watermarked.height * WATERMARK_FONT_RATIO));
-  try {
-    const textImg = renderWatermark(watermarkText, fontSize);
-    const wmY = Math.max(0, watermarked.height - textImg.height - WATERMARK_MARGIN / 2);
-    _imageOps.drawWhiteText(watermarked.data, watermarked.width, watermarked.height, textImg, WATERMARK_MARGIN, wmY);
-  } catch (e) {
-    console.warn('[photoProcess] watermark render failed, skip', e && e.message);
-  }
-  const watermarkBuffer = _imageOps.encodeJpeg(watermarked, JPEG_QUALITY);
-
-  // 4) 上传
+  // 3) 上传
   const uuid = generateUUID();
   const compressedName = `/compressed/${uuid}.jpg`;
-  const watermarkName = `/watermark/${uuid}.jpg`;
   const compressedUpload = await uploadBuffer(ctx, compressedBuffer, compressedName);
-  const watermarkUpload = await uploadBuffer(ctx, watermarkBuffer, watermarkName);
 
-  // 5) 回写数据库
+  // 4) 回写数据库
   await ctx.cloud.db.collection('photo').updateOne({
     _id: photo._id
   }, {
     $set: {
       photo_compressed: compressedUpload.fileUrl,
       photo_compressed_id: compressedUpload.fileId,
-      photo_watermark: watermarkUpload.fileUrl,
-      photo_watermark_id: watermarkUpload.fileId,
     }
   });
 
   return {
     compressed: compressedUpload.fileUrl,
-    watermark: watermarkUpload.fileUrl,
     cat_id: photo.cat_id || ''
   };
 }

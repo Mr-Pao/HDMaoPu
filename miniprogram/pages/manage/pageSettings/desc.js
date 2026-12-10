@@ -95,7 +95,7 @@ module.exports = {
     },
     galleryCompressed: {
       type: "number",
-      tip: "1表示展开相册时展示的是压缩图；0表示展示水印图"
+      tip: "1表示展开相册时展示的是压缩图；0表示展示原图"
     },
     galleryPreload: {
       type: "number",

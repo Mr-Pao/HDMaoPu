@@ -28,6 +28,7 @@
 //   v1.21 上报后按 display.autoFill 自动补充中心里活跃的友链到列表末尾（按 appid 去重，
 //         display.autoFillSkip 里的不补），只补不删
 //   v1.22 自动补充改默认开：display.displayV<2 的老记录按开处理，站长明确关过的才不补
+//   v1.23 移除照片水印：photoProcess 只出压缩图，wmRender.js/字体/opentype 依赖一并删除
 
 const countPhotoHandler = require('./countPhoto.js')
 const getBadgeRankHandler = require('./getBadgeRank.js')

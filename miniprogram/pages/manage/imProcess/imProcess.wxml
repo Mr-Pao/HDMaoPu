@@ -12,11 +12,6 @@
       <image mode='aspectFit' wx:if='{{images_path.compressed}}' src='{{images_path.compressed}}' bindtap='preview' data-src='{{images_path.compressed}}'></image>
       <view wx:else class="no-image"></view>
     </view>
-    <view class="image-block">
-      <view class='title'>水印图</view>
-      <image mode='aspectFit' wx:if='{{images_path.watermark}}' src='{{images_path.watermark}}' bindtap='preview' data-src='{{images_path.watermark}}'></image>
-      <view wx:else class="no-image"></view>
-    </view>
   </view>
   
   <!-- 处理状态信息 -->

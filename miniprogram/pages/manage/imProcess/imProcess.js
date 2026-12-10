@@ -1,6 +1,5 @@
 // miniprogram/pages/imProcess/imProcess.js
 import { generateUUID } from "../../../utils/utils";
-import { text as text_cfg } from "../../../config";
 import { checkAuth, fillUserInfo } from "../../../utils/user";
 import api from "../../../utils/cloudApi";
 import { uploadFile, signCosUrl } from "../../../utils/common"
@@ -24,9 +23,7 @@ Page({
       '未开始',
       '获取原图',
       '生成压缩图',
-      '生成水印图',
       '上传压缩图',
-      '上传水印图',
       '写入数据库'
     ],
     images_path: {},
@@ -285,36 +282,25 @@ Page({
     const compressPath = await this.compress(photoObj);
     console.log("compressPath", compressPath);
     
-    // 水印图
-    this.setPhase(3);
-    const watermarkPath = await this.watermark(photoObj, photoInfo);
-    console.log("watermarkPath", watermarkPath);
-    
     // 是否只是测试运行
     if (isTesting) {
       await wx.showModal({
         title: '试运行完成',
-        content: '请点击缩略图和水印图，查看是否正常',
+        content: '请点击缩略图，查看是否正常',
         showCancel: false,
       })
       return;
     }
     
     // 上传压缩图
-    this.setPhase(4);
+    this.setPhase(3);
     const compressCloudPath = `/compressed/${generateUUID()}.jpg`;
     const compressCloudID = await this.uploadImage(compressPath, compressCloudPath);
     console.log("compressCloudID", compressCloudID);
     
-    // 上传水印图
-    this.setPhase(5);
-    const watermarkCloudPath = `/watermark/${generateUUID()}.jpg`;
-    const watermarkCloud = await this.uploadImage(watermarkPath, watermarkCloudPath);
-    console.log("watermarkCloud", watermarkCloud);
-    
     // 更新数据库
-    this.setPhase(6);
-    await this.updataDatabase(photoInfo, compressCloudID, watermarkCloud);
+    this.setPhase(4);
+    await this.updataDatabase(photoInfo, compressCloudID);
     
     // 结束
     this.setPhase(0);
@@ -362,41 +348,6 @@ Page({
     return path;
   },
 
-  // 打水印
-  watermark: async function (oriPhotoObj, photoInfo) {
-    const origin = oriPhotoObj;
-
-    const draw_rate = Math.max(origin.width, origin.height) / canvasMax;
-    const draw_width = Math.round(origin.width / draw_rate);
-    const draw_height = Math.round(origin.height / draw_rate);
-
-    // 写上水印
-    const { gCtx, gCanvas } = this.jsData;
-    const text = `${text_cfg.app_name}@${photoInfo.photographer || photoInfo.userInfo.nickName}`
-    await drawUtils.writeWatermake(gCtx, gCanvas, {
-      fontSize: draw_height * 0.03,
-      fillStyle: "white",
-      text: text,
-      x: 30,
-      y: draw_height - (draw_height * 0.03)
-    });
-
-    // 变成图片显示
-    var path = await drawUtils.getTempPath(gCtx, gCanvas, {
-      width: draw_width,
-      height: draw_height,
-      destWidth: origin.width,
-      destHeight: origin.height,
-      fileType: "jpg",
-    });
-
-    this.setData({
-      "images_path.watermark": path
-    });
-
-    return path;
-  },
-
   // 上传图片
   uploadImage: async function (filePath, cloudPath) {
     const res = await uploadFile({
@@ -407,14 +358,12 @@ Page({
   },
 
   // 更新数据库
-  updataDatabase: async function (oriPhoto, compressFile, watermarkCloud) {
+  updataDatabase: async function (oriPhoto, compressFile) {
     await api.managePhoto({
       photo: oriPhoto,
       type: 'setProcess',
       compressed: compressFile.fileUrl,
       compressedId: compressFile.fileId,
-      watermark: watermarkCloud.fileUrl,
-      watermarkId: watermarkCloud.fileId,
     })
   },
 

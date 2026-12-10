@@ -340,9 +340,6 @@ Component({
           if (photos.photo_compressed) {
             photos.photo_compressed = await signCosUrl(photos.photo_compressed);
           }
-          if (photos.photo_watermark) {
-            photos.photo_watermark = await signCosUrl(photos.photo_watermark);
-          }
         }
         if (!this.isPhotoRequestCurrent(generation, qf)) return;
         // 按 _id 去重：mdate 相同的照片在分页时会漂移，兜底防止重复渲染

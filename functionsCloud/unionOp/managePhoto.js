@@ -145,7 +145,6 @@ module.exports = async (ctx) => {
       var photoIDs = [real.photo_file_id];
       if (real.photo_compressed_id) {
         photoIDs.push(real.photo_compressed_id);
-        photoIDs.push(real.photo_watermark_id);
       }
       await deleteFilesHandler(createInternalCtx(ctx, {
         photoIDs: photoIDs
@@ -154,7 +153,6 @@ module.exports = async (ctx) => {
       var photoUrls = [real.photo_id].filter(Boolean);
       if (real.photo_compressed) {
         photoUrls.push(real.photo_compressed);
-        photoUrls.push(real.photo_watermark);
       }
       await deleteCosFilesHandler(createInternalCtx(ctx, {
         photoUrls: photoUrls
@@ -192,11 +190,10 @@ module.exports = async (ctx) => {
       return "same";
     }
     if (photo.photo_compressed && photo.photo_id != 'deleted') {
-      // 如果原图没有删掉，那么就删除压缩图和水印图
-      var photoIDs = [photo.photo_compressed, photo.photo_watermark];
+      // 如果原图没有删掉，那么就删除压缩图
+      var photoIDs = [photo.photo_compressed];
       if (photo.photo_compressed_id) {
         photoIDs.push(photo.photo_compressed_id);
-        photoIDs.push(photo.photo_watermark_id);
         await deleteFilesHandler(createInternalCtx(ctx, {
           photoIDs: photoIDs
         }));
@@ -206,14 +203,13 @@ module.exports = async (ctx) => {
         }));
       }
     }
-    // 把水印和压缩图的链接去掉
+    // 把压缩图的链接去掉
     await ctx.cloud.db.collection('photo').updateOne({
       _id: photo._id
     }, {
       $set: {
         photographer: photographer,
-        photo_compressed: '',
-        photo_watermark: ''
+        photo_compressed: ''
       }
     });
   } else if (opType == 'transfer') {
@@ -251,19 +247,15 @@ module.exports = async (ctx) => {
     // 更新目标猫的最新照片时间
     await updateMphoto(target_cat_id);
   } else if (opType == 'setProcess') {
-    // 修改数据库中记录的压缩图、水印图的URL
+    // 修改数据库中记录的压缩图 URL
     const compressed = ctx.args.compressed;
     const compressedId = ctx.args.compressedId;
-    const watermark = ctx.args.watermark;
-    const watermarkId = ctx.args.watermarkId;
     const res = await ctx.cloud.db.collection('photo').updateOne({
       _id: photo._id
     }, {
       $set: {
         photo_compressed: compressed,
         photo_compressed_id: compressedId,
-        photo_watermark: watermark,
-        photo_watermark_id: watermarkId
       }
     });
   } else {

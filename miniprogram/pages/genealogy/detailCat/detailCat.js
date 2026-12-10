@@ -484,9 +484,6 @@ Page({
       if (p.photo_compressed) {
         p.photo_compressed = await signCosUrl(p.photo_compressed);
       }
-      if (p.photo_watermark) {
-        p.photo_watermark = await signCosUrl(p.photo_watermark);
-      }
     }));
     cat.photo = appendUnique(cat.photo, res);
     this.setData({
@@ -641,9 +638,6 @@ Page({
       }
       if (p.photo_compressed) {
         p.photo_compressed = await signCosUrl(p.photo_compressed);
-      }
-      if (p.photo_watermark) {
-        p.photo_watermark = await signCosUrl(p.photo_watermark);
       }
     }));
     this.jsData.album_raw = appendUnique(this.jsData.album_raw, res);

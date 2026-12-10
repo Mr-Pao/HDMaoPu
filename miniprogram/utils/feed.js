@@ -4,7 +4,7 @@ import { likeCheck } from "./inter";
 
 // 喵友圈「照片」动态条目加工的统一入口。
 // followFeed 首载（loadFeedData coll==='photo'）与轮询增量（refreshFeed 的 newPhotos）两处
-// 各自复制了同一段「找已关注猫 → 丢取消关注 → 签缩略图/水印图 → 格式化时间 → dtype」，
+// 各自复制了同一段「找已关注猫 → 丢取消关注 → 签缩略图/原图 → 格式化时间 → dtype」，
 // 改一处忘另一处就出 bug，这里收敛成单点。
 //
 // 输入：photos —— 照片文档数组；followCatsList —— 已关注猫列表（直接引用 cat，避免再查库）
@@ -18,7 +18,7 @@ export async function hydratePhotoItems(photos, followCatsList) {
     p.cat = cat;
     p.datetime = formatShortDate(p.create_date);
     p.pic = await signCosUrl(p.photo_compressed || p.photo_id);
-    p.pic_prev = await signCosUrl(p.photo_watermark || p.photo_id);
+    p.pic_prev = await signCosUrl(p.photo_id);
     p.dtype = 'photo';
     return p;
   }));

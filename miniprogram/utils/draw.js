@@ -87,18 +87,8 @@ async function getTempPath(gCtx, gCanvas, options) {
 }
 
 
-// 写上水印
-async function writeWatermake(gCtx, gCanvas, options) {
-    // 写上水印
-    gCtx.font = `normal ${options.fontSize}px sans-serif`;
-    gCtx.fillStyle = options.fillStyle;
-    gCtx.fillText(options.text, options.x, options.y);
-}
-
-
 module.exports = {
   initCanvas: initCanvas,
   drawImage: drawImage,
   getTempPath: getTempPath,
-  writeWatermake: writeWatermake,
 };

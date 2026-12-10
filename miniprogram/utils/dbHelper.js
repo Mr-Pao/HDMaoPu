@@ -6,7 +6,7 @@ async function getAllPhotos() {
   try {
     const { result } = await app.cloud.db.collection('photo')
       .find({}, {
-        fields: ['_id', 'cat_id', 'user_id', 'best', 'create_date', 'photo_compressed', 'photo_watermark', 'verified', 'shooting_date'],
+        fields: ['_id', 'cat_id', 'user_id', 'best', 'create_date', 'photo_compressed', 'verified', 'shooting_date'],
         sort: { create_date: -1 },
         limit: 1000
       });
@@ -25,7 +25,7 @@ async function getPhotosByCatId(catId) {
       .find({ 
         cat_id: catId 
       }, {
-        fields: ['_id', 'cat_id', 'user_id', 'best', 'create_date', 'photo_compressed', 'photo_watermark', 'verified', 'shooting_date'],
+        fields: ['_id', 'cat_id', 'user_id', 'best', 'create_date', 'photo_compressed', 'verified', 'shooting_date'],
         sort: { create_date: -1 }
       });
     

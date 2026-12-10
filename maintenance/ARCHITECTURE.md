@@ -51,10 +51,9 @@ functionsCloud/
 │   ├── index.js           # 批量写入 / 清空 / 统计，靠 secret.js 开关
 │   └── secret.js          # 由 maintenance/migrate/run.mjs 生成，.gitignore 忽略
 └── timeTrigger/            # 定时任务（照片处理、榜单、COS 缓存）
-    ├── photoProcess.js     # 照片压缩 + 水印 + 上传回写
+    ├── photoProcess.js     # 照片压缩 + 上传回写
     ├── dateQuery.js        # 同上（两个函数各自打包，各存一份）
-    ├── imageOps.js         # 纯 JS 解码/缩放/合成/编码（jpeg-js + pngjs，不用 jimp）
-    └── wmRender.js         # 水印文字渲染（opentype.js 展平轮廓 + 扫描线填充）
+    └── imageOps.js         # 纯 JS 解码/缩放/编码（jpeg-js + pngjs，不用 jimp）
 
 maintenance/scripts/
 ├── deploy.mjs              # npm run deploy：部署 unionOp / timeTrigger + 灌初始数据

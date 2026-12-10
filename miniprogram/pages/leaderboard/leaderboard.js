@@ -242,7 +242,7 @@ Page({
     for (let i = 0; i < photos.length; i++) {
       var p = photos[i];
       p.pic = await signCosUrl(p.photo_compressed || p.photo_id);
-      p.pic_prev = await signCosUrl(p.photo_watermark || p.photo_id);
+      p.pic_prev = await signCosUrl(p.photo_id);
       p.cat = cat_res[i];
       p.liked = like_res[i];
       p.mdate_str = formatDate(p.mdate, "yyyy/MM/dd")
