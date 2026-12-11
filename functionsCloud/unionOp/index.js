@@ -57,7 +57,8 @@ const {
 // v1.31 display 增加 autoFill / autoFillSkip（每日上报后自动补充活跃友链）
 // v1.32 display 增加 displayV=2：「不限制个数」「自动补充」默认开，隐藏整块不再清掉不限制
 // v1.33 medicalOp 删除照片只清理本猫目录下的文件
-const FUNCTION_VERSION = 'v1.33'
+// v1.34 friendLinkOp 新增 op=version（关于页读线上最新版本，公开不写库）；注册页改邮箱作废验证码
+const FUNCTION_VERSION = 'v1.34'
 
 const actionMap = {
     curdOp: curdOpHandler,
@@ -111,6 +112,9 @@ const PUBLIC_ACTIONS = {
     getAchievementRank: true,
     getTempCOS: true,
 }
+
+// friendLinkOp 里不需要登录的 op：都是纯读、不碰用户数据，关于页未登录也要看
+const PUBLIC_FRIENDLINK_OPS = { logos: true, version: true }
 
 // 日志/审计里打印 openid 一律脱敏（前 4 后 4），避免明文落到日志系统
 function maskOpenid(value) {
@@ -208,11 +212,13 @@ exports.main = async (event, context) => {
 
     // 需要身份的动作：没有登录态直接拒绝，避免出现「匿名调用以 null 身份写库」这种半吊子状态。
     // dbOp 只读且走白名单，公开页面首屏可能先于登录完成，故放行。
-    // friendLinkOp 的 logos 同理：关于页对未登录用户也展示友链，它只取图片链接、不写库。
-    const isPublicLogos = action === 'friendLinkOp' && String(args.op || '') === 'logos'
+    // friendLinkOp 的 logos / version 同理：关于页对未登录用户也展示友链和版本号，
+    // 它们只读中心、不写库。
+    const publicFriendLink = action === 'friendLinkOp' &&
+        PUBLIC_FRIENDLINK_OPS[String(args.op || '')] === true
     // 用 ctx.isLoggedIn 而非 callerOpenid：服务端内部通道（当前仅 getURL）会把它置真，
     // 其余情况 ctx.isLoggedIn === !!callerOpenid，行为不变。
-    if (!ctx.isLoggedIn && action !== 'dbOp' && !PUBLIC_ACTIONS[action] && !isPublicLogos) {
+    if (!ctx.isLoggedIn && action !== 'dbOp' && !PUBLIC_ACTIONS[action] && !publicFriendLink) {
         return { errMsg: 'unauthenticated', ok: false, needLogin: true }
     }
 
