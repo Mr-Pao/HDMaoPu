@@ -1382,66 +1382,6 @@ Page({
     wx.navigateTo({ url: '/pages/info/dashboard/dashboard' });
   },
 
-  async clickAdoptBtn() {
-    if (this.jsData.pageLoadingLock) return false;
-    this.lockBtn();
-    
-    const filters = [...this.data.filters];
-    // 查找 status 过滤器的索引
-    const status_filter_index = filters.findIndex(f => f.key === "status");
-    if (status_filter_index === -1) {
-      this.unlockBtn();
-      return false;
-    }
-    
-    // 查找领养状态子类别的索引
-    const adopt_category_index = filters[status_filter_index].category.findIndex(
-      category => category.name === "领养状态"
-    );
-    if (adopt_category_index === -1) {
-      this.unlockBtn();
-      return false;
-    }
-    
-    const target_status = config.cat_status_adopt_target;
-    const adoptCategory = filters[status_filter_index].category[adopt_category_index];
-    
-    // 查找目标状态在子类别中的索引
-    const target_index = adoptCategory.items.findIndex(item => item.name === target_status);
-    
-    if (target_index === -1) {
-      console.log("[点击领养按钮] 找不到目标领养状态");
-      this.unlockBtn();
-      return false;
-    }
-    
-    if (adoptCategory.items[target_index].active) {
-      // 已经激活了
-      this.unlockBtn();
-      return false;
-    }
-    
-    // 重置所有状态选项
-    for (let i = 0; i < filters[status_filter_index].category.length; i++) {
-      const category = filters[status_filter_index].category[i];
-      category.all_active = false; // 全部设为false，包括全部状态
-      
-      if (category.items) {
-        for (let j = 0; j < category.items.length; j++) {
-          category.items[j].active = false;
-        }
-      }
-    }
-    
-    // 激活目标领养状态
-    adoptCategory.items[target_index].active = true;
-    
-    this.setData({ filters });
-    
-    await Promise.all([this.reloadCats(), this.showFilterTip()]);
-    this.unlockBtn();
-  },
-
   async showFilterTip() {
     this.setData({ show_filter_tip: true });
     await sleep(6000);
