@@ -46,6 +46,95 @@ page { background: var(--dk-bg); }
   word-break: break-all;
 }
 
+/* 开源代码链接：复制图标 + 链接，整行可点 */
+.source-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 12rpx;
+  min-height: 76rpx;
+}
+
+.source-row:active { opacity: 0.65; }
+
+.source-copy {
+  flex-shrink: 0;
+  color: var(--dk-accent);
+  font-size: 32rpx;
+}
+
+.source-link {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dk-accent);
+  font-size: 26rpx;
+}
+
+/* 上游版本：标签 + 版本号 + 发布时间，右侧一枚状态签 */
+.release {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 20rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid var(--dk-line);
+}
+
+.release-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  flex: 1;
+  min-width: 0;
+}
+
+.release-label {
+  flex-shrink: 0;
+  padding: 2rpx 12rpx;
+  border-radius: 6rpx;
+  background: var(--dk-accent-soft);
+  color: var(--dk-text-3);
+  font-size: 22rpx;
+  line-height: 1.5;
+}
+
+.release-version {
+  color: var(--dk-text);
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.release-date {
+  color: var(--dk-text-3);
+  font-size: 24rpx;
+}
+
+.release-tag {
+  flex-shrink: 0;
+  padding: 4rpx 18rpx;
+  border-radius: 999rpx;
+  background: var(--dk-accent-soft);
+  color: var(--dk-text-2);
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
+.release-tag.is-new {
+  background: var(--color-status-error-bg);
+  color: var(--color-red-dark);
+}
+
+.release-tip {
+  margin-top: 10rpx;
+  color: var(--color-red-dark);
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
 /* 版本记录：一条一行头（版本号 + 日期），下面跟条目 */
 .v-head {
   display: flex;

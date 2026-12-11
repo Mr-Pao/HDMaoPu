@@ -1,4 +1,5 @@
 import { text as text_cfg } from "../../../config";
+import { checkUpdate, markSeen, formatMoment } from "../../../utils/version";
 
 const share_text = text_cfg.app_name + ' - ' + text_cfg.version_log.share_tip;
 
@@ -6,6 +7,12 @@ Page({
   data: {
     text_cfg: text_cfg,
     github_link: "https://github.com/Mr-Pao/HDMaoPu",
+    // 线上最新版本，拿不到就留空（整行不显示）
+    online_version: "",
+    online_time: "",
+    // 这份代码对应的上游版本
+    local_version: "",
+    need_update: false,
     update_log: [
       {
         version: "v5.0.0",
@@ -100,6 +107,25 @@ Page({
         time: "2023/7/13"
       }
     ]
+  },
+
+  onLoad: async function (options) {
+    let res = null;
+    try {
+      res = await checkUpdate();
+    } catch (e) {
+      // 拿不到版本信息就只显示更新日志，不影响别的
+    }
+    if (!res) return;
+
+    this.setData({
+      local_version: res.local.version,
+      online_version: (res.online && res.online.version) || "",
+      online_time: formatMoment(res.onlineAt),
+      need_update: res.hasUpdate,
+    });
+    // 提示已经摆在眼前了，关于页那个红点收掉；再发新版会重新点起来
+    if (res.hasUpdate && res.online) markSeen(res.online.version);
   },
 
   onShareAppMessage: function () {
