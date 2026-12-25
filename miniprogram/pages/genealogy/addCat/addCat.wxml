@@ -157,34 +157,40 @@
         <view class="field-label spaced-label">撸猫指南</view>
         <textarea class="description-input" maxlength="300" placeholder="选填：喜欢被摸哪里、给不给抱、用什么能把它引过来…" value="{{tutorial}}" bindinput="inputTutorial" />
 
-        <view class="field-label spaced-label">领养状态</view>
-        <view class="tag-group">
-          <view
-            wx:for="{{adoptList}}"
-            wx:key="*this"
-            class="tag-cell {{adoptIndex === index ? 'is-on' : ''}}"
-            data-index="{{index}}"
-            bindtap="pickAdopt"
-            hover-class="tag-cell-hover"
-            hover-stay-time="50"
-            aria-role="button"
-            aria-label="{{item}}"
-          >{{item}}</view>
-        </view>
-
-        <view class="field-label spaced-label">绝育状态</view>
-        <view class="tag-group">
-          <view
-            wx:for="{{sterilizedList}}"
-            wx:key="*this"
-            class="tag-cell {{sterilizedIndex === index ? 'is-on' : ''}}"
-            data-index="{{index}}"
-            bindtap="pickSterilized"
-            hover-class="tag-cell-hover"
-            hover-stay-time="50"
-            aria-role="button"
-            aria-label="{{item}}"
-          >{{item}}</view>
+        <view class="field-label spaced-label">状态</view>
+        <view class="status-block">
+          <view class="tag-row">
+            <view class="tag-row-label">领养</view>
+            <view class="tag-group">
+              <view
+                wx:for="{{adoptList}}"
+                wx:key="*this"
+                class="tag-cell {{adoptIndex === index ? 'is-on' : ''}}"
+                data-index="{{index}}"
+                bindtap="pickAdopt"
+                hover-class="tag-cell-hover"
+                hover-stay-time="50"
+                aria-role="button"
+                aria-label="领养状态：{{item}}"
+              >{{item}}</view>
+            </view>
+          </view>
+          <view class="tag-row">
+            <view class="tag-row-label">绝育</view>
+            <view class="tag-group">
+              <view
+                wx:for="{{sterilizedList}}"
+                wx:key="*this"
+                class="tag-cell {{sterilizedIndex === index ? 'is-on' : ''}}"
+                data-index="{{index}}"
+                bindtap="pickSterilized"
+                hover-class="tag-cell-hover"
+                hover-stay-time="50"
+                aria-role="button"
+                aria-label="绝育状态：{{item}}"
+              >{{item}}</view>
+            </view>
+          </view>
         </view>
       </view>
 

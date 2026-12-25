@@ -15,6 +15,12 @@ Page({
     need_update: false,
     update_log: [
       {
+        version: "v5.2.6",
+        content: [
+          "新猫上报页：领养/绝育状态合并到同一「状态」区块，标签点选"
+        ],
+        time: "2026/12/25"
+      }, {
         version: "v5.2.5",
         content: [
           "新猫上报页：领养状态、绝育状态改为标签点选"
