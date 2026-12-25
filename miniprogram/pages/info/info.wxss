@@ -421,59 +421,9 @@ page {
   border-radius: 50%;
 }
 
-/* 各项数据：与上游（喵汪图鉴 info.wxss 的 .num-info 一组）对齐——
-   数字用 subhead 字号 + 默认字重，和下面的小字靠负 margin 贴住，两排之间不留额外间距。
-   原来这里是 44rpx/800 的大数字 + 20rpx 行距，视觉上压过了 logo 和标题。 */
-.num-info {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: var(--space-xs) 0 0 0;
-  width: 100%;
-}
+/* （原品牌区数据统计的 .num-info/.num 样式已随数据看板移除） */
 
-.num {
-  display: flex;
-  flex: 1; /* 平分宽度 */
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  padding: 0 var(--space-xl);
-  height: auto;
-  box-sizing: border-box;
-  position: relative;
-}
-
-.num:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  right: 0;
-  transform: translateY(-50%);
-  height: 60%;
-  width: 1rpx;
-  background-color: var(--color-gray);
-}
-
-.num-title {
-  margin-bottom: -10rpx;
-  font-size: var(--font-size-subhead);
-  color: var(--dk-text);
-  text-align: center;
-  white-space: nowrap;
-}
-.small-title {
-  font-size: var(--font-size-caption2);
-  font-weight: 300;
-  color: var(--dk-text-3);
-}
-
-/* 品牌区到下方第一张卡片之间的分节间距 */
-.mina-info + .card-container {
-  margin-top: 30rpx;
-}
-
-/* 「我的」卡片：数据看板下方的个人入口卡，浅绿渐变底（照设计稿） */
+/* 「我的」卡片：品牌区下方的个人入口卡，浅绿渐变底（照设计稿） */
 .my-card {
   margin-top: 24rpx;
   padding: 28rpx 28rpx 24rpx;
@@ -556,7 +506,7 @@ page {
   color: var(--dk-text-2, rgba(43, 33, 28, 0.62));
 }
 
-/* 我的拾光：六宫格（照设计稿「我的拾光」3 列宫格） */
+/* 「更多服务」分节标题与卡片（照设计稿） */
 .mine-title {
   margin: 32rpx 4rpx 16rpx;
   font-size: 32rpx;
@@ -568,45 +518,6 @@ page {
   background: var(--color-surface, #ffffff);
   border-radius: 28rpx;
   box-shadow: 0 8rpx 24rpx -18rpx rgba(43, 33, 28, 0.25);
-}
-.light-grid {
-  display: flex;
-  flex-wrap: wrap;
-  padding: 16rpx 8rpx;
-}
-.light-item {
-  width: 33.33%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12rpx;
-  padding: 20rpx 0;
-}
-.light-item-hover {
-  opacity: 0.7;
-}
-.light-icon {
-  width: 88rpx;
-  height: 88rpx;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.light-icon .iconfont {
-  font-size: 44rpx;
-  line-height: 1;
-  color: var(--color-primary-text);
-}
-.light-icon--green { background: #e3f1de; }
-.light-icon--yellow { background: #fbf0d3; }
-.light-icon--blue { background: #e3eef9; }
-.light-icon--pink { background: #f9e7e2; }
-.light-icon--purple { background: #ebe6f8; }
-.light-icon--sand { background: #f0ece1; }
-.light-text {
-  font-size: 24rpx;
-  color: var(--dk-text);
 }
 
 /* 更多服务：列表行（照设计稿「更多服务」） */

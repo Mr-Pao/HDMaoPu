@@ -1,5 +1,5 @@
 // miniprogram/pages/info/info.js
-import { isManagerAsync, checkCanAchievement, getUser } from "../../utils/user";
+import { isManagerAsync, getUser } from "../../utils/user";
 import { loadFootprintComments } from "../../utils/footprint";
 import { text as text_cfg, mpcode_img, app_version } from "../../config";
 import { showTab, tabBarOnScroll } from "../../utils/page";
@@ -211,7 +211,6 @@ Page({
     // 版本号只有 config.js 的 app_version 一个真源：这里、上传版本号、设置页的
     // 「受限版本」下拉都读它，改一处就全同步，不用挨个改
     app_version: app_version,
-    canAchievement: false, // 审核期「我的成就」入口按权限显示
 
     // 数据看板下方的「我的」卡片：用户资料 + 我的关注/上传照片/我的留言。
     // 未登录或取不到用户资料时 myInfo 为 null，整卡不渲染
@@ -219,53 +218,16 @@ Page({
     myInfo: null,
     myStats: { follows: 0, photos: 0, comments: 0 },
 
-    // 「我的拾光」六宫格：照设计稿改名重排，入口全部复用项目里已有的页面。
-    // tint 只决定图标底色（六种柔和色，和设计稿的彩色插画图标对应），图标本身走 iconfont。
-    // needAchievement 的项在审核模式下不出现（与原来「我的成就」同一套权限口径）。
-    lightItems: [
+    // 「更多服务」列表：有 path 的直接跳页；友邻校园 / 开发团队滚到本页对应区块；
+    // contact 走 button open-type=contact（微信客服会话）
+    services: [
       {
-        key: "badge",
-        icon: "icon-diamond",
-        label: "徽章口袋",
-        path: "/pages/packageA/pages/info/badge/badge",
-        tint: "green",
-      }, {
-        key: "achievement",
-        icon: "icon-license",
-        label: "成就手册",
-        path: "/pages/info/myAchievement/myAchievement",
-        tint: "yellow",
-        needAchievement: true,
-      }, {
-        key: "footprint",
-        icon: "icon-photo-search",
-        label: "我的发现",
-        path: "/pages/info/myFootprint/myFootprint",
-        tint: "blue",
-      }, {
         key: "addcat",
         icon: "icon-circle-plus",
         label: "上报新猫",
+        desc: "添加一只还没入谱的猫",
         path: "/pages/genealogy/addCat/addCat",
-        tint: "pink",
       }, {
-        key: "adoption",
-        icon: "icon-user-share",
-        label: "我的领养",
-        path: "/pages/info/myAdoption/myAdoption",
-        tint: "purple",
-      }, {
-        key: "feedback",
-        icon: "icon-mail",
-        label: "我的反馈",
-        path: "/pages/info/feedback/feedback",
-        tint: "sand",
-      },
-    ],
-
-    // 「更多服务」列表：有 path 的直接跳页；友邻校园 / 开发团队滚到本页对应区块
-    services: [
-      {
         key: "dashboard",
         icon: "icon-home",
         label: "数据看板",
@@ -279,29 +241,16 @@ Page({
         action: "scrollFriends",
       }, {
         key: "feedback",
-        icon: "icon-mail",
-        label: "信息反馈",
-        desc: "问题与建议",
-        path: "/pages/info/feedback/feedback",
-      }, {
-        // 原关于页「建议作者」：微信客服会话，wxml 里走 button open-type=contact
-        key: "author",
         icon: "icon-message",
-        label: "建议作者",
+        label: "信息反馈",
         desc: "直接给作者留言",
         contact: true,
       }, {
         key: "devteam",
         icon: "icon-users-plus",
         label: "开发团队",
-        desc: "",
+        desc: "认识一下作者",
         action: "scrollWorks",
-      }, {
-        key: "about",
-        icon: "icon-description",
-        label: "关于我们",
-        desc: "版本记录 · 当前 " + app_version,
-        path: "/pages/info/versionLog/versionLog",
       },
     ],
 
@@ -515,12 +464,6 @@ Page({
 
     // 「我的」卡片单独拉，不阻塞上面的全站统计先出数字
     this.loadMyCard();
-
-    // 「我的成就」入口是否出现：受限功能判定，不可用就不请求它的红点计数
-    const canAchievement = await checkCanAchievement();
-    if (canAchievement !== this.data.canAchievement) {
-      this.setData({ canAchievement });
-    }
 
     if (!await isManagerAsync()) {
       return;

@@ -5,36 +5,6 @@
   <view class='title'>{{text_cfg.app_name}}</view>
   <view class='app-version'>{{app_version}}</view>
   <view class='dev'><text>{{text_cfg.info.slogan}}</text></view>
-  
-  <!-- 数据看板 -->
-  <view class="num-info"> 
-    <view class="num"> 
-      <view class="num-title">{{numAllCats || '-'}}</view>
-      <text class='small-title'>只猫猫</text>
-    </view>
-    <view class="num">
-      <view class="num-title">{{numAllPhotos || '-'}}</view>
-      <text class='small-title'>张照片</text>
-    </view>
-    <view class="num">
-      <view class="num-title">{{numAllComments || '-'}}</view>
-      <text class='small-title'>张便利贴</text>
-    </view>
-  </view>
-  <view class="num-info">
-    <view class="num">
-      <view class="num-title">{{currentCatsCount || '-'}}</view>
-      <text class='small-title'>现存猫猫</text>
-    </view>
-    <view class="num">
-      <view class="num-title">{{adoptRate || '-'}}</view>
-      <text class='small-title'>领养率</text>
-    </view>
-    <view class="num">
-      <view class="num-title">{{sterilizationRate || '-'}}</view>
-      <text class='small-title'>绝育率</text>
-    </view>
-  </view>
 </view>
 
 <!-- 我的：数据看板下方的个人入口卡（头像/昵称/身份 + 个人主页 + 我的关注/上传照片/我的留言）。
@@ -64,22 +34,11 @@
   </view>
 </view>
 
-<!-- 我的拾光：六宫格（照设计稿）。入口全部是项目已有页面，图标走 iconfont + 六种浅色圆底 -->
-<view class="mine-title">我的拾光</view>
-<view class="mine-card light-grid">
-  <block wx:for="{{lightItems}}" wx:key="key" wx:if="{{!item.needAchievement || canAchievement}}">
-    <view class="light-item" hover-class="light-item-hover" bindtap="clickbtn" data-to="{{item.path}}" aria-role="button" aria-label="{{item.label}}">
-      <view class="light-icon light-icon--{{item.tint}}"><view class="iconfont {{item.icon}}"></view></view>
-      <view class="light-text">{{item.label}}</view>
-    </view>
-  </block>
-</view>
-
-<!-- 更多服务：列表行（照设计稿）。友邻校园 / 开发团队滚到本页对应区块 -->
+<!-- 更多服务：列表行（照设计稿）。友邻校园 / 开发团队滚到本页对应区块；信息反馈走微信客服会话 -->
 <view class="mine-title">更多服务</view>
 <view class="mine-card service-list">
   <block wx:for="{{services}}" wx:key="key">
-    <!-- 建议作者：微信客服会话，必须用 button open-type=contact（原关于页同名入口） -->
+    <!-- 信息反馈：微信客服会话，必须用 button open-type=contact -->
     <button wx:if="{{item.contact}}" class="service-row service-row-btn" open-type="contact" hover-class="service-row-hover">
       <view class="service-icon iconfont {{item.icon}}"></view>
       <view class="service-main">
