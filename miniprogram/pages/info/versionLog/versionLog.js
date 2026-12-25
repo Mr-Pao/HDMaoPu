@@ -10,11 +10,14 @@ Page({
     // 线上最新版本，拿不到就留空（整行不显示）
     online_version: "",
     online_time: "",
-    // 这份代码对应的上游版本
-    local_version: "",
-    need_update: false,
     update_log: [
       {
+        version: "v5.2.28",
+        content: [
+          "开发团队页：去掉上游版本状态签（上游有新版/最新）与红色提示文字，只保留上游版本号与发布时间"
+        ],
+        time: "2026/12/25"
+      }, {
         version: "v5.2.27",
         content: [
           "修复首页加载卡在加载中或只显示一只猫：修正设置与用户模块过早获取小程序实例的时机"
@@ -298,10 +301,8 @@ Page({
     if (!res) return;
 
     this.setData({
-      local_version: res.local.version,
       online_version: (res.online && res.online.version) || "",
       online_time: formatMoment(res.onlineAt),
-      need_update: res.hasUpdate,
     });
     // 提示已经摆在眼前了，关于页那个红点收掉；再发新版会重新点起来
     if (res.hasUpdate && res.online) markSeen(res.online.version);

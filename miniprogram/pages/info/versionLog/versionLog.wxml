@@ -27,9 +27,7 @@
         <text class="release-version">{{online_version}}</text>
         <text class="release-date">{{online_time}} 发布</text>
       </view>
-      <text class="release-tag {{need_update ? 'is-new' : ''}}">{{need_update ? '上游有新版' : '最新'}}</text>
     </view>
-    <view class="release-tip" wx:if="{{need_update}}">当前 {{local_version}} · 需维护者同步上游代码后重新发布</view>
   </view>
 
   <view class="block">

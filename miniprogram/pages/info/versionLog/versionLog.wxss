@@ -73,7 +73,7 @@ page { background: var(--dk-bg); }
   font-size: 26rpx;
 }
 
-/* 上游版本：标签 + 版本号 + 发布时间，右侧一枚状态签 */
+/* 上游版本：标签 + 版本号 + 发布时间 */
 .release {
   display: flex;
   align-items: center;
@@ -111,28 +111,6 @@ page { background: var(--dk-bg); }
 .release-date {
   color: var(--dk-text-3);
   font-size: 24rpx;
-}
-
-.release-tag {
-  flex-shrink: 0;
-  padding: 4rpx 18rpx;
-  border-radius: 999rpx;
-  background: var(--dk-accent-soft);
-  color: var(--dk-text-2);
-  font-size: 22rpx;
-  line-height: 1.6;
-}
-
-.release-tag.is-new {
-  background: var(--color-status-error-bg);
-  color: var(--color-red-dark);
-}
-
-.release-tip {
-  margin-top: 10rpx;
-  color: var(--color-red-dark);
-  font-size: 24rpx;
-  line-height: 1.6;
 }
 
 /* 开源代码团队：放在卡片顶部，与下方内容用一条淡线隔开 */
