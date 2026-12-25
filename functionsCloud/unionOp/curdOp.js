@@ -276,7 +276,7 @@ module.exports = async (ctx) => {
             data = pick(data, ['name', 'campus', 'area', 'colour', 'gender', 'characteristics',
                 'tutorial', 'adopt', 'sterilized', 'haunts', 'nickname', 'birthday',
                 'relations', 'rating', 'medical', 'photos', 'shoot_date', 'user_id',
-                'personality', 'features']);
+                'personality', 'features', 'note', 'contact', 'helper', 'show_finder']);
             data.name = typeof data.name === 'string' ? data.name.trim().slice(0, 30) : '';
             if (!data.name) return { ok: false, errMsg: 'need cat name' };
             // 查重放在字段清洗之前：名字都不合法就没必要浪费一次全表扫。
@@ -304,6 +304,11 @@ module.exports = async (ctx) => {
             // 性格与行为（选填多选）：只认白名单文案，「不确定」与其它性格互斥
             data.personality = cleanPersonality(data.personality);
             data.features = cleanFeatures(data.features);
+            // 补充信息：说明/联系方式只留在申请里给管理员看，不落公开的 cat 文档
+            data.note = typeof data.note === 'string' ? data.note.trim().slice(0, 300) : '';
+            data.contact = typeof data.contact === 'string' ? data.contact.trim().slice(0, 60) : '';
+            data.helper = data.helper === true;
+            data.show_finder = data.show_finder === true;
             if (data.relations.length) data.relations = await attachRelationNames(ctx.cloud.db, data.relations);
             data.haunts = Array.isArray(data.haunts)
                 ? data.haunts.filter(v => typeof v === 'string' && v.trim()).slice(0, 3).map(v => v.trim().slice(0, 40))

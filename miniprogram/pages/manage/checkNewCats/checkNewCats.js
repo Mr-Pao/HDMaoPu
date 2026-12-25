@@ -146,6 +146,12 @@ Page({
           personality.length ? "性格 " + personality.join("、") : "",
           features.length ? "特征 " + features.join("、") : "",
         ].filter(Boolean).join(" · ");
+        // 补充信息：说明/联系方式只留在申请里给管理员看（不落公开的 cat）；
+        // 两个开关决定申请人是否愿意协助后续补充、以及建档后是否公开「最初发现者」昵称
+        item.applyNoteText = item.note || "";
+        item.contactText = item.contact || "";
+        item.helperText = item.helper === true ? "愿意协助后续补充信息" : "";
+        item.showFinderText = item.show_finder === true ? "同意公开显示发现者昵称" : "";
         // 昵称、生日（选填）：建档时原样带进 cat 文档
         item.nicknameText = item.nickname || "";
         item.birthdayText = item.birthday || "";

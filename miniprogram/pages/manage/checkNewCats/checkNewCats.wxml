@@ -56,6 +56,16 @@
       <view class="apply-desc" wx:for="{{item.medicalText}}" wx:for-item="line" wx:key="*this">医疗：{{line}}</view>
     </view>
 
+    <!-- 补充信息：说明与联系方式只在申请里（仅管理员可见，不落公开的 cat 文档）；
+         通过时如果同意公开发现者昵称，newCatOp 会把申请人昵称写进 cat.finder -->
+    <view class="review-bubble user-bubble" wx:if="{{item.applyNoteText}}"><text class="apply-desc" selectable="{{true}}">给管理员的话：{{item.applyNoteText}}</text></view>
+    <view class="apply-line" wx:if="{{item.contactText}}">联系方式 <text class="apply-strong" selectable="{{true}}">{{item.contactText}}</text>（仅管理员可见）</view>
+    <view class="apply-line" wx:if="{{item.helperText || item.showFinderText}}">
+      <text wx:if="{{item.helperText}}">{{item.helperText}}</text>
+      <text class="apply-dot" wx:if="{{item.helperText && item.showFinderText}}">·</text>
+      <text wx:if="{{item.showFinderText}}">{{item.showFinderText}}</text>
+    </view>
+
     <view class="apply-user">{{item.userInfo.nickName || '猫友'}} · {{item.dateStr}}</view>
     <view class="apply-line apply-reject" wx:if="{{item.reject_reason}}">驳回理由：{{item.reject_reason}}</view>
 

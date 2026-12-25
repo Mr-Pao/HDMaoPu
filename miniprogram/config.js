@@ -6,7 +6,7 @@
 
 module.exports = {
   // 版本号
-  app_version: "v5.2.8",
+  app_version: "v5.2.9",
   // 小程序appid
   app_id: "wx5d52c6c8f098ed5e",
 
@@ -83,6 +83,8 @@ module.exports = {
       label_nickname: "昵称",
       label_location: "常驻地",
       label_birthday: "生日",
+      // 最初发现者昵称：只有新猫上报时同意公开（cat.finder 非空）才显示
+      label_finder: "最初发现者",
       label_father: "爸爸",
       label_mother: "妈妈",
       label_friend: "好友",

@@ -24,6 +24,36 @@
   margin-top: var(--space-sm);
 }
 
+/* 补充信息：「（选填）」小字与两个开关行 */
+.field-optional {
+  margin-left: 6rpx;
+  color: var(--color-gray-max);
+  font-size: 23rpx;
+}
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1rpx solid var(--color-gray-normal);
+}
+.switch-copy {
+  flex: 1;
+  min-width: 0;
+}
+.switch-title {
+  color: var(--color-black-min);
+  font-size: 28rpx;
+  line-height: 1.5;
+}
+.switch-desc {
+  margin-top: 4rpx;
+  color: var(--color-gray-max);
+  font-size: 23rpx;
+  line-height: 1.5;
+}
+
 /* 图片网格紧跟在说明下面，别和 hint 粘在一起 */
 .image-grid {
   margin-top: var(--space-md);

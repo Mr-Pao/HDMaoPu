@@ -224,6 +224,40 @@
         </view>
       </view>
 
+      <!-- 补充信息：照设计稿「05 补充信息」。说明/联系方式只给管理员看，不落公开的 cat 文档；
+           两个开关决定管理员怎么联系你、以及建档后是否公开「最初发现者」昵称 -->
+      <view class="form-section">
+        <view class="photo-head">
+          <text class="photo-index">05</text>
+          <text class="photo-title">补充信息</text>
+        </view>
+
+        <view class="field-label">其他情况说明<text class="field-optional">（选填）</text></view>
+        <textarea class="description-input" maxlength="300" placeholder="还有什么想告诉管理员的？" value="{{applyNote}}" bindinput="inputApplyNote" />
+
+        <view class="field-label spaced-label">联系方式<text class="field-optional">（选填）</text></view>
+        <input class="field-input" type="text" maxlength="60" placeholder="微信/手机号等，仅管理员可见" value="{{contact}}" bindinput="inputContact" />
+        <view class="field-hint">联系方式仅用于必要的信息核实，不会公开展示。</view>
+
+        <view class="switch-row">
+          <view class="switch-copy">
+            <view class="switch-title">愿意协助后续补充信息</view>
+            <view class="switch-desc">如管理员需要进一步了解情况，是否愿意配合补充</view>
+          </view>
+          <switch checked="{{helper}}" bindchange="toggleHelper" color="var(--color-green)" aria-label="愿意协助后续补充信息" />
+        </view>
+
+        <view class="switch-row">
+          <view class="switch-copy">
+            <view class="switch-title">同意公开显示发现者昵称</view>
+            <view class="switch-desc">开启后，正式建档时会在居民档案展示「最初发现者」昵称；关闭则不展示</view>
+          </view>
+          <switch checked="{{showFinder}}" bindchange="toggleShowFinder" color="var(--color-green)" aria-label="同意公开显示发现者昵称" />
+        </view>
+
+        <view class="field-hint">提交的信息将由管理员核实，审核通过后，小居民将正式加入居民簿。联系方式仅用于必要的信息核实，不会公开展示。</view>
+      </view>
+
       <!-- 猫际关系：只存 cat_id + 关系名，详情页会用 cat_id 重新查猫和头像 -->
       <view class="form-section">
         <view class="section-title">猫际关系</view>

@@ -104,6 +104,11 @@ Page({
     // 性格与行为（选填多选）：[{ name, on }]，提交时只取 on 为 true 的文案
     personalityTags: toTagItems(CAT_PERSONALITY),
     featureTags: toTagItems(CAT_FEATURES),
+    // 补充信息：说明/联系方式只给管理员看；helper=愿意协助后续补充；showFinder=同意公开「最初发现者」昵称
+    applyNote: "",
+    contact: "",
+    helper: false,
+    showFinder: false,
     // 昵称、生日（选填）：详情页有这两栏，建档时随 cat 文档一起写
     nickname: "",
     birthday: "",
@@ -734,6 +739,23 @@ Page({
     this.setData({ featureTags: tags });
   },
 
+  // 补充信息：其他情况说明 / 联系方式 / 两个开关
+  inputApplyNote(e) {
+    this.setData({ applyNote: e.detail.value });
+  },
+
+  inputContact(e) {
+    this.setData({ contact: e.detail.value });
+  },
+
+  toggleHelper(e) {
+    this.setData({ helper: !!e.detail.value });
+  },
+
+  toggleShowFinder(e) {
+    this.setData({ showFinder: !!e.detail.value });
+  },
+
   pickCampus(e) {
     this.setData({ campusIndex: Number(e.detail.value) });
   },
@@ -863,6 +885,11 @@ Page({
         // 性格与行为（选填）：只传选中的中文文案，顺序与标签池一致
         personality: (this.data.personalityTags || []).filter(t => t.on).map(t => t.name),
         features: (this.data.featureTags || []).filter(t => t.on).map(t => t.name),
+        // 补充信息：说明/联系方式只存申请里给管理员看，不落公开的 cat；show_finder 决定是否公开发现者昵称
+        note: (this.data.applyNote || "").trim(),
+        contact: (this.data.contact || "").trim(),
+        helper: !!this.data.helper,
+        show_finder: !!this.data.showFinder,
         nickname: (this.data.nickname || "").trim(),
         birthday: (this.data.birthday || "").trim(),
         // 关系只传 cat_id / type，详情页会用 cat_id 重新查猫和头像

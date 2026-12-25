@@ -117,6 +117,14 @@
           </view>
           <view class='value'>{{cat.birthday}}</view>
         </view>
+        <!-- 最初发现者：新猫上报时勾了「同意公开显示发现者昵称」才会有 cat.finder，老猫没有该字段就不显示 -->
+        <view class='item long' wx:if="{{cat.finder}}">
+          <view class='label'>
+            <view class='label-block'></view>
+            {{text_cfg.detail_cat.label_finder}}
+          </view>
+          <view class='value'>{{cat.finder}}</view>
+        </view>
 
         <view class='item long'>
           <view class='label'>

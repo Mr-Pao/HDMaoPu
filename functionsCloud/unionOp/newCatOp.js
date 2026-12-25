@@ -102,6 +102,8 @@ function buildCat(apply, input, photoCount) {
         // 性格与行为：审核页不编辑这两项，默认沿用申请人勾的标签（管理员显式传了才覆盖）
         personality: cleanPersonality(input.personality !== undefined ? input.personality : apply.personality),
         features: cleanFeatures(input.features !== undefined ? input.features : apply.features),
+        // 最初发现者昵称：只有申请人同意公开（apply.show_finder）时 approve 才会填，默认空串不展示
+        finder: '',
         popularity: 0,
         sterilized,
         sterilized_time: sterilized ? now : null,
@@ -187,6 +189,23 @@ async function approve(ctx, db, openid) {
 
     const cat = buildCat(apply, ctx.args.cat || {}, (apply.photos || []).length)
     if (!cat.name) return { ok: false, errMsg: 'need cat name' }
+
+    // 申请人同意公开「最初发现者」昵称时，建档时把申请人当前昵称写进 cat.finder；
+    // 没同意（或查不到昵称）就保持空串，详情页不显示这一行
+    if (apply.show_finder === true && typeof apply._openid === 'string' && apply._openid) {
+        try {
+            const { result: u } = await db.collection('user').findOne(
+                { openid: apply._openid },
+                { projection: { userInfo: 1 } }
+            )
+            const nick = u && u.userInfo && typeof u.userInfo.nickName === 'string'
+                ? u.userInfo.nickName.trim().slice(0, 20)
+                : ''
+            if (nick) cat.finder = nick
+        } catch (error) {
+            console.error('[newCatOp] finder lookup fail', maskOpenid(apply._openid), error && error.message)
+        }
+    }
 
     // 最后一道闸：从提交到审批之间，可能管理员已经手动建了同名猫，
     // 也可能另一条同名申请先过了审。过了这里就是真落库，必须再查一次。
