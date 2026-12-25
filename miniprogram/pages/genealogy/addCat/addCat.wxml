@@ -1,7 +1,7 @@
 <!--miniprogram/pages/genealogy/addCat/addCat.wxml-->
 <!-- 页面信息架构（2026-12-25 重排）：
      01 居民照片（必填）→ 02 基本信息（必填 3 项）→ 03 状态与性格（选填）→ 04 照顾与健康（选填）
-     → 05 猫际关系（选填）→ 06 给管理员的话（选填）→ 07 猫友评分（选填）
+     → 05 猫际关系（选填）→ 06 猫友评分（选填）→ 07 给管理员的话（选填，紧挨提交）
      每块统一「绿色编号 + 标题 + 右侧必填/选填」，区块内不再重复写「选填」。 -->
 <view class="form-page">
   <!-- 后台关掉了「上传照片」：这条链路也一起停掉 -->
@@ -289,11 +289,36 @@
         </view>
       </view>
 
-      <!-- 06 给管理员的话：说明/联系方式只给管理员看，不落公开的 cat 文档；
-           两个开关决定管理员怎么联系你、以及建档后是否公开「最初发现者」昵称 -->
+      <!-- 06 猫友评分：申请人先打分，入谱后其他人还能继续评。
+           用星级而不是下拉，和详情页「评分详情」的展示完全同构 -->
       <view class="form-section">
         <view class="photo-head">
           <text class="photo-index">06</text>
+          <text class="photo-title">猫友评分</text>
+          <text class="head-note">选填</text>
+        </view>
+        <view class="field-hint">点星星给 1~5 分；再点一次同一颗星可以取消。五个维度要么都打，要么都不打</view>
+
+        <view class="rate-row" wx:for="{{ratingDims}}" wx:key="key" wx:for-index="i">
+          <text class="rate-name">{{item.name}}</text>
+          <view class="stars">
+            <!-- 五颗星：用数字数组而不是 "*"*5，wx:key 才是唯一的 -->
+            <view class="one-star {{ratingScores[i] >= j + 1 ? '' : 'gray'}}"
+                  wx:for="{{[1,2,3,4,5]}}" wx:for-item="s" wx:key="*this" wx:for-index="j"
+                  data-i="{{i}}" data-j="{{j}}" bindtap="pickRating"
+                  aria-role="button" aria-label="{{item.name}}打 {{j + 1}} 分">
+              <image src="/pages/public/images/button/rating_star.svg" mode="aspectFill" />
+            </view>
+            <text class="rate-score {{ratingScores[i] ? '' : 'placeholder'}}">{{ratingScores[i] ? ratingScores[i] + '.0' : '未评'}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 07 给管理员的话（放最后，紧挨提交按钮）：说明/联系方式只给管理员看，不落公开的 cat 文档；
+           两个开关决定管理员怎么联系你、以及建档后是否公开「最初发现者」昵称 -->
+      <view class="form-section">
+        <view class="photo-head">
+          <text class="photo-index">07</text>
           <text class="photo-title">给管理员的话</text>
           <text class="head-note">选填</text>
         </view>
@@ -322,31 +347,6 @@
         </view>
 
         <view class="field-hint">提交的信息将由管理员核实，审核通过后，小居民将正式加入居民簿。联系方式仅用于必要的信息核实，不会公开展示。</view>
-      </view>
-
-      <!-- 07 猫友评分：申请人先打分，入谱后其他人还能继续评。
-           用星级而不是下拉，和详情页「评分详情」的展示完全同构 -->
-      <view class="form-section">
-        <view class="photo-head">
-          <text class="photo-index">07</text>
-          <text class="photo-title">猫友评分</text>
-          <text class="head-note">选填</text>
-        </view>
-        <view class="field-hint">点星星给 1~5 分；再点一次同一颗星可以取消。五个维度要么都打，要么都不打</view>
-
-        <view class="rate-row" wx:for="{{ratingDims}}" wx:key="key" wx:for-index="i">
-          <text class="rate-name">{{item.name}}</text>
-          <view class="stars">
-            <!-- 五颗星：用数字数组而不是 "*"*5，wx:key 才是唯一的 -->
-            <view class="one-star {{ratingScores[i] >= j + 1 ? '' : 'gray'}}"
-                  wx:for="{{[1,2,3,4,5]}}" wx:for-item="s" wx:key="*this" wx:for-index="j"
-                  data-i="{{i}}" data-j="{{j}}" bindtap="pickRating"
-                  aria-role="button" aria-label="{{item.name}}打 {{j + 1}} 分">
-              <image src="/pages/public/images/button/rating_star.svg" mode="aspectFill" />
-            </view>
-            <text class="rate-score {{ratingScores[i] ? '' : 'placeholder'}}">{{ratingScores[i] ? ratingScores[i] + '.0' : '未评'}}</text>
-          </view>
-        </view>
       </view>
 
       <view class="form-section">

@@ -15,6 +15,12 @@ Page({
     need_update: false,
     update_log: [
       {
+        version: "v5.2.11",
+        content: [
+          "新猫上报页：「给管理员的话」移到页面最后，猫友评分顺延为 06"
+        ],
+        time: "2026/12/25"
+      }, {
         version: "v5.2.10",
         content: [
           "新猫上报页：重排信息结构，统一 01～07 编号与必填/选填标注",
