@@ -15,6 +15,12 @@ Page({
     need_update: false,
     update_log: [
       {
+        version: "v5.2.3",
+        content: [
+          "猫猫列表：热度去掉底色并放大字号"
+        ],
+        time: "2026/12/25"
+      }, {
         version: "v5.2.2",
         content: [
           "猫猫列表：热度角标移至卡片右上角，与名字同行对齐"

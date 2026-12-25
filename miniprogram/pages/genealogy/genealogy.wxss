@@ -1301,29 +1301,25 @@ scroll-view {
   font-weight: 400;
 }
 
-/* 热度角标：卡片右上角，放在 row-top 末尾，与名字同一行垂直居中 */
+/* 热度：卡片右上角，放在 row-top 末尾，与名字同一行垂直居中；无背景、深色字 */
 .row-hot {
   margin-left: auto;
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  padding: 6rpx 14rpx;
-  background-color: rgba(16, 22, 15, 0.62);
-  border-radius: var(--dk-radius-pill);
-  color: #FFFFFF;
-  font-size: 20rpx;
+  font-size: 26rpx;
   line-height: 1;
 }
 
 .row-hot-ic {
   color: #FF8C42;
-  font-size: 20rpx;
-  margin-right: 4rpx;
+  font-size: 28rpx;
+  margin-right: 6rpx;
 }
 
 .row-hot-v {
-  color: #FFFFFF;
-  font-size: 20rpx;
+  color: var(--dk-text);
+  font-size: 26rpx;
   font-weight: 700;
 }
 
