@@ -3,6 +3,7 @@ import { app_version, alipay_cloud } from './config';
 import eventBus from './utils/eventBus';
 import { createMockCloud } from './utils/demo';
 import { createCloud } from './utils/cloud/index';
+import { applyPageAccess } from './utils/pageAccess';
 
 // 生产环境（release）关闭调试日志：console.log 静默，保留 console.error / console.warn
 // 便于线上排查异常，同时避免调试日志泄漏信息、拖慢真机。
@@ -81,3 +82,11 @@ App({
   },
   cloud: cloud,
 });
+
+// 在页面注册时统一挂上整页访问守卫（审核模式/功能关闭时跳转到可见底栏页）。
+// 页面代码里不写「没权限就跳首页」，统一由 utils/pageAccess.js 的路由表判定。
+const nativePage = Page;
+Page = function (options) {
+  applyPageAccess(options);
+  return nativePage(options);
+};

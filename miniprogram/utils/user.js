@@ -218,6 +218,13 @@ async function _checkFuncEnable(funcName) {
     return false;
   }
 
+  const ctrlUser = toList(accessCtrl.ctrlUser);
+  // 非审核模式且没配受限人群：任何用户都放行，不必等当前用户加载
+  // （页面守卫会在每次进出页面时调到这里，省掉这次网络/缓存等待）
+  if (!auditOn && !ctrlUser.length) {
+    return true;
+  }
+
   const user = await currentUserSafe();
   if (isInWhiteList(accessCtrl, user)) {
     // 白名单用户不受内容管理限制
@@ -227,11 +234,27 @@ async function _checkFuncEnable(funcName) {
     return false;
   }
 
-  if (!toList(accessCtrl.ctrlUser).includes(roleOf(user))) {
+  if (!ctrlUser.includes(roleOf(user))) {
     // 不在受限人群里
     return true;
   }
   return !toList(accessCtrl.limitedFunc).includes(funcName);
+}
+
+// 功能是否对所有人关闭：审核模式（命中受限版本）或完全禁用。
+// 页面级守卫用它决定「整页跳首页」：只有功能整体关闭才隐藏整页；
+// 按人群受限的日常模式下页面仍可进（展示受限提示、隐藏局部按钮），由 checkCanXxx 控制。
+async function isFuncClosed(funcName) {
+  const accessCtrl = await getGlobalSettings("accessCtrl");
+  if (!accessCtrl) return false;
+  if (toList(accessCtrl.disabledFunc).includes(funcName)) return true;
+  if (!isVersionControlled(accessCtrl)) return false;
+  if (!isAuditMode(accessCtrl)) return false;
+  // 白名单用户不受审核模式限制（口径与 _checkFuncEnable 一致）
+  const whiteList = toList(accessCtrl.whiteList);
+  if (!whiteList.length) return true;
+  const user = await currentUserSafe();
+  return !isInWhiteList(accessCtrl, user);
 }
 
 // 能否上传照片
@@ -382,6 +405,8 @@ async function fillUserInfo(items, openidKey, userInfoKey, cacheOptions) {
 module.exports = {
   UserTypes,
   FuncTypes,
+  checkFuncEnable: _checkFuncEnable,
+  isFuncClosed,
   isAutoVersionMatch,
   isInWhiteList,
   getUser,

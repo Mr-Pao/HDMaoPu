@@ -1,6 +1,6 @@
 import { getGlobalSettings, getCurrentPath } from "../utils/page";
 import { sleep } from "../utils/utils";
-import { checkCanFullTabBar } from "../utils/user";
+import { getVisibleTabOrder, ALL_TABS } from "../utils/tabBar";
 import tab from "./tab";
 
 function getTabBarList() {
@@ -38,21 +38,8 @@ Component({
         return;
       }
 
-      // 设置项缺失/为空时用全量 tab 兜底，避免 split 报错导致整站 tab 栏消失
-      const allKeys = Object.keys(tab);
-      const fullTabRaw = settings.fullTab || allKeys.join(',');
-      const ctrlTabRaw = settings.ctrlTab || '';
-      const fullTab = String(fullTabRaw).split(',').map(i => i.trim()).filter(Boolean);
-      const ctrlTab = new Map(
-        String(ctrlTabRaw).split(',').map(i => i.trim()).filter(Boolean).map(i => [i, true])
-      );
-      var minTab = fullTab.filter(x => ctrlTab.get(x) === undefined);
-      // console.log("tabBar", ctrlTab, minTab, fullTab);
-      // 根据用户类型来确定底Tab
-      var order = minTab;
-      if (await checkCanFullTabBar() || !order.length) {
-        order = fullTab;
-      }
+      // 与页面访问守卫共用同一份可见 tab 判定（受限底栏 / 关于页兜底 / 缺失项兜底都在里面）
+      const order = (await getVisibleTabOrder(settings)) || ALL_TABS;
 
       if (!order.length) {
         console.log("no order, using default tabs");
