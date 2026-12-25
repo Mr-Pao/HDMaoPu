@@ -1,4 +1,8 @@
 <!--miniprogram/pages/genealogy/addCat/addCat.wxml-->
+<!-- 页面信息架构（2026-12-25 重排）：
+     01 居民照片（必填）→ 02 基本信息（必填 3 项）→ 03 状态与性格（选填）→ 04 照顾与健康（选填）
+     → 05 猫际关系（选填）→ 06 给管理员的话（选填）→ 07 猫友评分（选填）
+     每块统一「绿色编号 + 标题 + 右侧必填/选填」，区块内不再重复写「选填」。 -->
 <view class="form-page">
   <!-- 后台关掉了「上传照片」：这条链路也一起停掉 -->
   <view class="form-section" wx:if="{{!canUpload}}">
@@ -27,7 +31,7 @@
         <button class="profile-edit-button" bindtap="getUInfo" aria-label="修改个人信息"><text class="iconfont icon-edit"></text></button>
       </view>
 
-      <!-- 照片 -->
+      <!-- 01 照片 -->
       <view class="form-section">
         <view class="photo-head">
           <text class="photo-index">01</text>
@@ -92,9 +96,13 @@
         </block>
       </view>
 
-      <!-- 它是什么猫 -->
+      <!-- 02 基本信息：这一块集中「它叫什么、长什么样、在哪」 -->
       <view class="form-section">
-        <view class="section-title">这是只什么猫</view>
+        <view class="photo-head">
+          <text class="photo-index">02</text>
+          <text class="photo-title">基本信息</text>
+          <text class="head-note">* 为必填</text>
+        </view>
 
         <!-- 花色排在名字前面：骰子起名是按花色挑词库的，先选花色再摇才不会给出不搭的名字。
              用图标网格代替 picker：新手认图比认字快，不用记「银渐层」这种词。 -->
@@ -132,33 +140,36 @@
           <view class="field-picker">{{campusList[campusIndex] || '选择校区'}}<view class="picker-arrow"></view></view>
         </picker>
 
+        <view class="field-label spaced-label">常在哪儿出没</view>
+        <input class="field-input" type="text" maxlength="40" placeholder="比如「三食堂后门」" value="{{location}}" bindinput="inputLocation" />
+
         <view class="field-label spaced-label">性别</view>
         <picker mode="selector" range="{{genderList}}" value="{{genderIndex}}" bindchange="pickGender">
           <view class="field-picker">{{genderList[genderIndex]}}<view class="picker-arrow"></view></view>
         </picker>
 
         <view class="field-label spaced-label">昵称</view>
-        <input class="field-input" type="text" maxlength="20" placeholder="选填，大家平时怎么叫它" value="{{nickname}}" bindinput="inputNickname" />
+        <input class="field-input" type="text" maxlength="20" placeholder="大家平时怎么叫它" value="{{nickname}}" bindinput="inputNickname" />
 
         <view class="field-label spaced-label">生日</view>
         <view class="field-inline">
           <picker mode="date" value="{{birthday}}" bindchange="pickBirthday">
-            <view class="field-picker {{birthday ? '' : 'placeholder'}}">{{birthday || '选填，不知道就空着'}}<view class="picker-arrow"></view></view>
+            <view class="field-picker {{birthday ? '' : 'placeholder'}}">{{birthday || '不知道就空着'}}<view class="picker-arrow"></view></view>
           </picker>
           <view class="field-clear" wx:if="{{birthday}}" bindtap="clearBirthday" aria-role="button" aria-label="清空生日">清除</view>
         </view>
+      </view>
 
-        <view class="field-label spaced-label">常在哪儿出没</view>
-        <input class="field-input" type="text" maxlength="40" placeholder="选填，比如「三食堂后门」" value="{{location}}" bindinput="inputLocation" />
+      <!-- 03 状态与性格：状态标签 + 性格/特征多选 + 自由描述 -->
+      <view class="form-section">
+        <view class="photo-head">
+          <text class="photo-index">03</text>
+          <text class="photo-title">状态与性格</text>
+          <text class="head-note">选填</text>
+        </view>
 
-        <view class="field-label spaced-label">还有什么特征</view>
-        <textarea class="description-input" maxlength="300" placeholder="选填：毛色分布、怕不怕人、有没有剪耳…" value="{{characteristics}}" bindinput="inputDesc" />
-
-        <view class="field-label spaced-label">撸猫指南</view>
-        <textarea class="description-input" maxlength="300" placeholder="选填：喜欢被摸哪里、给不给抱、用什么能把它引过来…" value="{{tutorial}}" bindinput="inputTutorial" />
-
-        <view class="field-label spaced-label">状态</view>
-        <view class="field-hint">选填，符合才点；不选即默认的普通在校猫（未领养、待绝育）</view>
+        <view class="field-label">状态</view>
+        <view class="field-hint">符合才点；都不点即默认的普通在校猫（未领养、待绝育）</view>
         <view class="tag-group">
           <view
             class="tag-cell {{sterilizedIndex === 1 ? 'is-on' : ''}}"
@@ -188,14 +199,6 @@
             aria-label="已领养"
           >已领养</view>
         </view>
-      </view>
-
-      <!-- 性格与行为：选填多选标签，照设计稿「04 性格与行为」 -->
-      <view class="form-section">
-        <view class="photo-head">
-          <text class="photo-index">04</text>
-          <text class="photo-title">性格与行为</text>
-        </view>
 
         <view class="behaviour-title">性格表现<text class="behaviour-sub">（可多选）</text></view>
         <view class="behaviour-tags">
@@ -222,20 +225,83 @@
             aria-label="{{item.name}}"
           >{{item.name}}</view>
         </view>
+
+        <view class="field-label spaced-label">特征补充</view>
+        <textarea class="description-input" maxlength="300" placeholder="毛色分布、体型、花纹等，标签里没提到的细节" value="{{characteristics}}" bindinput="inputDesc" />
       </view>
 
-      <!-- 补充信息：照设计稿「05 补充信息」。说明/联系方式只给管理员看，不落公开的 cat 文档；
-           两个开关决定管理员怎么联系你、以及建档后是否公开「最初发现者」昵称 -->
+      <!-- 04 照顾与健康：怎么跟它相处 + 已知的医疗记录 -->
+      <view class="form-section">
+        <view class="photo-head">
+          <text class="photo-index">04</text>
+          <text class="photo-title">照顾与健康</text>
+          <text class="head-note">选填</text>
+        </view>
+
+        <view class="field-label">撸猫指南</view>
+        <textarea class="description-input" maxlength="300" placeholder="喜欢被摸哪里、给不给抱、用什么能把它引过来…" value="{{tutorial}}" bindinput="inputTutorial" />
+
+        <!-- 医疗记录：只记类型/日期/备注，照片入谱后在猫猫管理里补 -->
+        <view class="sub-title">医疗记录</view>
+        <view class="field-hint">最多 3 条。疫苗本、绝育单这类照片等入谱后再传</view>
+
+        <view class="med-item" wx:for="{{medicalList}}" wx:key="key">
+          <view class="med-head">
+            <picker mode="selector" range="{{medicalTypes}}" value="{{item.typeIndex}}" data-index="{{index}}" bindchange="pickMedicalType">
+              <view class="field-picker med-type">{{medicalTypes[item.typeIndex]}}<view class="picker-arrow"></view></view>
+            </picker>
+            <picker mode="date" value="{{item.record_date}}" data-index="{{index}}" bindchange="pickMedicalDate">
+              <view class="field-picker med-date">{{item.record_date || '选日期'}}<view class="picker-arrow"></view></view>
+            </picker>
+            <view class="mini-row-del" data-index="{{index}}" catchtap="removeMedical" aria-role="button" aria-label="删掉这条记录">
+              <text class="iconfont icon-close"></text>
+            </view>
+          </view>
+          <input class="field-input med-note" type="text" maxlength="60" placeholder="备注，比如「第一针」" value="{{item.note}}" data-index="{{index}}" bindinput="inputMedicalNote" />
+        </view>
+
+        <view class="add-line" wx:if="{{medicalList.length < 3}}" bindtap="addMedical" aria-role="button">
+          <text class="iconfont icon-plus"></text>加一条医疗记录
+        </view>
+      </view>
+
+      <!-- 05 猫际关系：只存 cat_id + 关系名，详情页会用 cat_id 重新查猫和头像 -->
       <view class="form-section">
         <view class="photo-head">
           <text class="photo-index">05</text>
-          <text class="photo-title">补充信息</text>
+          <text class="photo-title">猫际关系</text>
+          <text class="head-note">选填</text>
+        </view>
+        <view class="field-hint">最多 3 条。比如它是谁的妈妈、和谁是好朋友</view>
+
+        <view class="mini-row" wx:for="{{relationList}}" wx:key="cat_id">
+          <view class="mini-row-main">
+            <text class="mini-row-name">{{item.name}}</text>
+            <text class="mini-row-tag">{{item.type}}</text>
+          </view>
+          <view class="mini-row-del" data-index="{{index}}" catchtap="removeRelation" aria-role="button" aria-label="删掉这条关系">
+            <text class="iconfont icon-close"></text>
+          </view>
         </view>
 
-        <view class="field-label">其他情况说明<text class="field-optional">（选填）</text></view>
+        <view class="add-line" wx:if="{{relationList.length < 3}}" bindtap="openRelationPicker" aria-role="button">
+          <text class="iconfont icon-plus"></text>加一条关系
+        </view>
+      </view>
+
+      <!-- 06 给管理员的话：说明/联系方式只给管理员看，不落公开的 cat 文档；
+           两个开关决定管理员怎么联系你、以及建档后是否公开「最初发现者」昵称 -->
+      <view class="form-section">
+        <view class="photo-head">
+          <text class="photo-index">06</text>
+          <text class="photo-title">给管理员的话</text>
+          <text class="head-note">选填</text>
+        </view>
+
+        <view class="field-label">其他情况说明</view>
         <textarea class="description-input" maxlength="300" placeholder="还有什么想告诉管理员的？" value="{{applyNote}}" bindinput="inputApplyNote" />
 
-        <view class="field-label spaced-label">联系方式<text class="field-optional">（选填）</text></view>
+        <view class="field-label spaced-label">联系方式</view>
         <input class="field-input" type="text" maxlength="60" placeholder="微信/手机号等，仅管理员可见" value="{{contact}}" bindinput="inputContact" />
         <view class="field-hint">联系方式仅用于必要的信息核实，不会公开展示。</view>
 
@@ -258,31 +324,15 @@
         <view class="field-hint">提交的信息将由管理员核实，审核通过后，小居民将正式加入居民簿。联系方式仅用于必要的信息核实，不会公开展示。</view>
       </view>
 
-      <!-- 猫际关系：只存 cat_id + 关系名，详情页会用 cat_id 重新查猫和头像 -->
-      <view class="form-section">
-        <view class="section-title">猫际关系</view>
-        <view class="field-hint">选填，最多 3 条。比如它是谁的妈妈、和谁是好朋友</view>
-
-        <view class="mini-row" wx:for="{{relationList}}" wx:key="cat_id">
-          <view class="mini-row-main">
-            <text class="mini-row-name">{{item.name}}</text>
-            <text class="mini-row-tag">{{item.type}}</text>
-          </view>
-          <view class="mini-row-del" data-index="{{index}}" catchtap="removeRelation" aria-role="button" aria-label="删掉这条关系">
-            <text class="iconfont icon-close"></text>
-          </view>
-        </view>
-
-        <view class="add-line" wx:if="{{relationList.length < 3}}" bindtap="openRelationPicker" aria-role="button">
-          <text class="iconfont icon-plus"></text>加一条关系
-        </view>
-      </view>
-
-      <!-- 猫友评分：申请人先打分，入谱后其他人还能继续评。
+      <!-- 07 猫友评分：申请人先打分，入谱后其他人还能继续评。
            用星级而不是下拉，和详情页「评分详情」的展示完全同构 -->
       <view class="form-section">
-        <view class="section-title">猫友评分</view>
-        <view class="field-hint">选填，点星星给 1~5 分；再点一次同一颗星可以取消。五个维度要么都打，要么都不打</view>
+        <view class="photo-head">
+          <text class="photo-index">07</text>
+          <text class="photo-title">猫友评分</text>
+          <text class="head-note">选填</text>
+        </view>
+        <view class="field-hint">点星星给 1~5 分；再点一次同一颗星可以取消。五个维度要么都打，要么都不打</view>
 
         <view class="rate-row" wx:for="{{ratingDims}}" wx:key="key" wx:for-index="i">
           <text class="rate-name">{{item.name}}</text>
@@ -296,31 +346,6 @@
             </view>
             <text class="rate-score {{ratingScores[i] ? '' : 'placeholder'}}">{{ratingScores[i] ? ratingScores[i] + '.0' : '未评'}}</text>
           </view>
-        </view>
-      </view>
-
-      <!-- 医疗记录：只记类型/日期/备注，照片入谱后在猫猫管理里补 -->
-      <view class="form-section">
-        <view class="section-title">医疗记录</view>
-        <view class="field-hint">选填，最多 3 条。疫苗本、绝育单这类照片等入谱后再传</view>
-
-        <view class="med-item" wx:for="{{medicalList}}" wx:key="key">
-          <view class="med-head">
-            <picker mode="selector" range="{{medicalTypes}}" value="{{item.typeIndex}}" data-index="{{index}}" bindchange="pickMedicalType">
-              <view class="field-picker med-type">{{medicalTypes[item.typeIndex]}}<view class="picker-arrow"></view></view>
-            </picker>
-            <picker mode="date" value="{{item.record_date}}" data-index="{{index}}" bindchange="pickMedicalDate">
-              <view class="field-picker med-date">{{item.record_date || '选日期'}}<view class="picker-arrow"></view></view>
-            </picker>
-            <view class="mini-row-del" data-index="{{index}}" catchtap="removeMedical" aria-role="button" aria-label="删掉这条记录">
-              <text class="iconfont icon-close"></text>
-            </view>
-          </view>
-          <input class="field-input med-note" type="text" maxlength="60" placeholder="备注，比如「第一针」" value="{{item.note}}" data-index="{{index}}" bindinput="inputMedicalNote" />
-        </view>
-
-        <view class="add-line" wx:if="{{medicalList.length < 3}}" bindtap="addMedical" aria-role="button">
-          <text class="iconfont icon-plus"></text>加一条医疗记录
         </view>
       </view>
 

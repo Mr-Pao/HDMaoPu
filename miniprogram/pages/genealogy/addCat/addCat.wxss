@@ -523,6 +523,21 @@
   color: var(--color-gray-max);
   font-size: 24rpx;
 }
+/* 区块标题右侧的「选填 / * 为必填」，靠右对齐，和 01 照片的「必填 · 1～6 张」区分开 */
+.head-note {
+  margin-left: auto;
+  flex-shrink: 0;
+  color: var(--color-gray-max);
+  font-size: 23rpx;
+}
+/* 区块内的子标题（如 04 里的「医疗记录」），比 photo-title 小一号 */
+.sub-title {
+  margin-top: var(--space-lg);
+  color: var(--color-black-light);
+  font-size: 28rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
 
 /* 添加照片格：浅绿底 + 绿色虚线，和引导卡呼应 */
 .image-upload.image-upload-tile {
