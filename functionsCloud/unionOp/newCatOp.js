@@ -78,6 +78,15 @@ function buildRelations(input, apply) {
     return fromInput.length ? fromInput : cleanRelations(apply.relations)
 }
 
+// 把日期值转成北京时间 YYYY-MM-DD；无效值返回空串
+function ymdCst(value) {
+    const t = value instanceof Date ? value.getTime() : new Date(value).getTime()
+    if (!Number.isFinite(t)) return ''
+    const d = new Date(t + 8 * 3600 * 1000)
+    const pad = n => String(n).padStart(2, '0')
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate())
+}
+
 // 建档字段以管理员在审核页确认过的为准，没填的退回用申请人提交的值。
 // 满意度、审核状态这类字段一律不接受客户端传值。
 function buildCat(apply, input, photoCount) {
@@ -220,8 +229,12 @@ async function approve(ctx, db, openid) {
     // 照片转正式记录：_openid 必须是申请人，否则「我上传的照片」会算到审核人头上；
     // 已经过审，所以 verified 直接给 true，走一遍待审反而会让新猫看着没照片。
     const photos = cleanPhotos(apply.photos)
-    // 拍摄日期由申请带入（YYYY-MM-DD 校验），缺省留空
-    const shootDate = /^\d{4}-\d{2}-\d{2}$/.test(String(apply.shoot_date || '')) ? String(apply.shoot_date).slice(0, 10) : ''
+    // 拍摄日期由申请带入（YYYY-MM-DD 校验）；申请里没有时退回用申请提交日期。
+    // 之前直接留空会让这批照片在相册默认「按拍摄日期」分组里被丢掉，看着像没传上去。
+    const sameAsShoot = /^\d{4}-\d{2}-\d{2}$/.test(String(apply.shoot_date || ''))
+        ? String(apply.shoot_date).slice(0, 10)
+        : ''
+    const shootDate = sameAsShoot || ymdCst(apply.create_date) || ymdCst(new Date())
     let inserted = 0
     for (let i = 0; i < photos.length; ++i) {
         try {

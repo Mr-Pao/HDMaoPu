@@ -741,6 +741,8 @@ Page({
       if (orderKey == 'shooting_date') {
         // 按年月分组（取前7字符），保持相册展示整洁，排序依赖完整年月日
         date = pic.shooting_date ? pic.shooting_date.substring(0, 7) : null;
+        // 没有拍摄日期的照片（早期新猫上报没带拍摄日期）不能丢：退回按收录时间归组
+        if (!date && pic.mdate) date = formatDate(pic.mdate, 'yyyy-MM');
       } else if (orderKey == 'mdate') {
         date = formatDate(pic.mdate, 'yyyy-MM');
       }

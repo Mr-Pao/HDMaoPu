@@ -15,6 +15,12 @@ Page({
     need_update: false,
     update_log: [
       {
+        version: "v5.2.25",
+        content: [
+          "修复新猫上报的照片不显示在相册：缺拍摄日期时按收录时间归组，建档时补兜底日期"
+        ],
+        time: "2026/12/25"
+      }, {
         version: "v5.2.24",
         content: [
           "首页卡片：修正计数行与照片底部的对齐（去掉文字行盒留白）"
