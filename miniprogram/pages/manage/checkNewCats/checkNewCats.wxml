@@ -38,6 +38,9 @@
       <text class="apply-dot" wx:if="{{item.adoptText && item.sterilized}}">·</text>
       <text wx:if="{{item.sterilized}}">已绝育</text>
     </view>
+    <view class="apply-line" wx:if="{{item.behaviourText}}">
+      <text class="apply-strong">{{item.behaviourText}}</text>
+    </view>
     <view class="review-bubble user-bubble" wx:if="{{item.characteristics}}"><text class="apply-desc" selectable="{{true}}">{{item.characteristics}}</text></view>
     <view class="review-bubble user-bubble" wx:if="{{item.tutorial}}"><text class="apply-desc" selectable="{{true}}">撸猫指南：{{item.tutorial}}</text></view>
 

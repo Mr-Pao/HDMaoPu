@@ -71,4 +71,36 @@ function cleanMedical(input) {
     return out
 }
 
-module.exports = { cleanRelations, cleanRating, cleanMedical, text, MAX_RELATIONS, MAX_MEDICAL }
+// 性格与行为标签池：与前端 miniprogram/utils/catTags.js 同一份中文文案，
+// 只认白名单内的值（客户端传什么都不可信），去重、保序，最多 20 个。
+const CAT_PERSONALITY = ['亲人', '怕人', '胆小', '活泼', '安静', '喜欢跟人', '主动靠近', '警惕性高', '不确定']
+const CAT_FEATURES = ['佩戴项圈', '疑似剪耳', '尾巴较短', '耳朵缺损', '明显伤疤', '长毛', '异瞳']
+const PERSONALITY_UNSURE = '不确定'
+const MAX_TAGS = 20
+
+function cleanTagList(input, pool) {
+    if (!Array.isArray(input)) return []
+    const out = []
+    for (const v of input) {
+        if (typeof v !== 'string' || !pool.includes(v) || out.includes(v)) continue
+        out.push(v)
+        if (out.length >= MAX_TAGS) break
+    }
+    return out
+}
+
+// 性格表现：「不确定」与其它选项互斥，传了它就只留它
+function cleanPersonality(input) {
+    const out = cleanTagList(input, CAT_PERSONALITY)
+    if (out.includes(PERSONALITY_UNSURE)) return [PERSONALITY_UNSURE]
+    return out
+}
+
+function cleanFeatures(input) {
+    return cleanTagList(input, CAT_FEATURES)
+}
+
+module.exports = {
+    cleanRelations, cleanRating, cleanMedical, cleanPersonality, cleanFeatures,
+    text, MAX_RELATIONS, MAX_MEDICAL,
+}

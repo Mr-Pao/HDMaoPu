@@ -1,4 +1,28 @@
 @import "/pages/public/wxss/form.wxss";
+@import "/pages/public/wxss/tag.wxss";
+
+/* 性格与行为：多选胶囊直接复用公共 .chip / .chip.active，这里只管排版 */
+.behaviour-title {
+  margin-top: var(--space-md);
+  color: var(--color-black-min);
+  font-size: 28rpx;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.photo-head + .behaviour-title {
+  margin-top: 0;
+}
+.behaviour-sub {
+  color: var(--color-gray-max);
+  font-size: 24rpx;
+  font-weight: 400;
+}
+.behaviour-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  margin-top: var(--space-sm);
+}
 
 /* 图片网格紧跟在说明下面，别和 hint 粘在一起 */
 .image-grid {

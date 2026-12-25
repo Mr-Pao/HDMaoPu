@@ -19,6 +19,8 @@ import { genDefaultRating } from "../../../utils/rating";
 import { randomCatName } from "../../../utils/catName";
 // 花色图标选项：图标随分包走，val 沿用老数据里的短名
 import { COLOUR_OPTIONS } from "../../../utils/colourOptions";
+// 性格与行为多选标签池（与后端 _applyClean.js 白名单同一份文案）
+import { CAT_PERSONALITY, CAT_FEATURES, PERSONALITY_UNSURE, toTagItems } from "../../../utils/catTags";
 
 const app = getApp();
 
@@ -99,6 +101,9 @@ Page({
     // sterilizedIndex 仍是 0 待绝育 / 1 已绝育
     adoptIndex: 0,
     sterilizedIndex: 0,
+    // 性格与行为（选填多选）：[{ name, on }]，提交时只取 on 为 true 的文案
+    personalityTags: toTagItems(CAT_PERSONALITY),
+    featureTags: toTagItems(CAT_FEATURES),
     // 昵称、生日（选填）：详情页有这两栏，建档时随 cat 文档一起写
     nickname: "",
     birthday: "",
@@ -701,6 +706,34 @@ Page({
     this.setData({ sterilizedIndex: this.data.sterilizedIndex === idx ? 0 : idx });
   },
 
+  // 性格表现多选：点一下开/关；「不确定」互斥——点它清掉其它，点其它清掉它
+  togglePersonality(e) {
+    const idx = Number(e.currentTarget.dataset.index);
+    const tags = (this.data.personalityTags || []).map(t => ({ ...t }));
+    const target = tags[idx];
+    if (!target) return;
+    const turnOn = !target.on;
+    if (target.name === PERSONALITY_UNSURE) {
+      tags.forEach(t => { t.on = t.name === PERSONALITY_UNSURE ? turnOn : false; });
+    } else {
+      target.on = turnOn;
+      if (turnOn) {
+        const unsure = tags.find(t => t.name === PERSONALITY_UNSURE);
+        if (unsure) unsure.on = false;
+      }
+    }
+    this.setData({ personalityTags: tags });
+  },
+
+  // 明显特征多选：各选项独立，没有互斥
+  toggleFeature(e) {
+    const idx = Number(e.currentTarget.dataset.index);
+    const tags = (this.data.featureTags || []).map(t => ({ ...t }));
+    if (!tags[idx]) return;
+    tags[idx].on = !tags[idx].on;
+    this.setData({ featureTags: tags });
+  },
+
   pickCampus(e) {
     this.setData({ campusIndex: Number(e.detail.value) });
   },
@@ -827,6 +860,9 @@ Page({
         // 领养 / 绝育状态：新发现的猫默认「未领养」「待绝育」，用户能确认再改
         adopt: Number(this.data.adoptIndex) || 0,
         sterilized: Number(this.data.sterilizedIndex) === 1,
+        // 性格与行为（选填）：只传选中的中文文案，顺序与标签池一致
+        personality: (this.data.personalityTags || []).filter(t => t.on).map(t => t.name),
+        features: (this.data.featureTags || []).filter(t => t.on).map(t => t.name),
         nickname: (this.data.nickname || "").trim(),
         birthday: (this.data.birthday || "").trim(),
         // 关系只传 cat_id / type，详情页会用 cat_id 重新查猫和头像

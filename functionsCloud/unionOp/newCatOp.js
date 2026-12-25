@@ -11,7 +11,7 @@ const { createInternalCtx, maskOpenid } = require('./_helper.js')
 const { toPyInitials } = require('./_pinyin.js')
 // 申请字段的规范化规则必须和提交端（curdOp）是同一份，否则审核页看到的
 // 和最终落库的会对不上
-const { cleanRelations, cleanRating, cleanMedical } = require('./_applyClean.js')
+const { cleanRelations, cleanRating, cleanMedical, cleanPersonality, cleanFeatures } = require('./_applyClean.js')
 const { MEDICAL_TYPE_NAMES } = require('./_medicalTypes.js')
 const { recomputeCatRating } = require('./updateCatRating.js')
 // 医疗记录落库后要按记录日期重算绝育状态，复用 medicalOp 的那套逻辑
@@ -99,6 +99,9 @@ function buildCat(apply, input, photoCount) {
         gender: str(input.gender, 4) || str(apply.gender, 4) || '未知',
         characteristics: str(input.characteristics, 300) || str(apply.characteristics, 300),
         tutorial: str(input.tutorial, 300) || str(apply.tutorial, 300),
+        // 性格与行为：审核页不编辑这两项，默认沿用申请人勾的标签（管理员显式传了才覆盖）
+        personality: cleanPersonality(input.personality !== undefined ? input.personality : apply.personality),
+        features: cleanFeatures(input.features !== undefined ? input.features : apply.features),
         popularity: 0,
         sterilized,
         sterilized_time: sterilized ? now : null,

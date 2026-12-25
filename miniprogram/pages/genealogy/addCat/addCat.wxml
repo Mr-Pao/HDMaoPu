@@ -190,6 +190,40 @@
         </view>
       </view>
 
+      <!-- 性格与行为：选填多选标签，照设计稿「04 性格与行为」 -->
+      <view class="form-section">
+        <view class="photo-head">
+          <text class="photo-index">04</text>
+          <text class="photo-title">性格与行为</text>
+        </view>
+
+        <view class="behaviour-title">性格表现<text class="behaviour-sub">（可多选）</text></view>
+        <view class="behaviour-tags">
+          <view
+            wx:for="{{personalityTags}}"
+            wx:key="name"
+            class="chip {{item.on ? 'active' : ''}}"
+            data-index="{{index}}"
+            bindtap="togglePersonality"
+            aria-role="button"
+            aria-label="{{item.name}}"
+          >{{item.name}}</view>
+        </view>
+
+        <view class="behaviour-title">明显特征<text class="behaviour-sub">（可多选）</text></view>
+        <view class="behaviour-tags">
+          <view
+            wx:for="{{featureTags}}"
+            wx:key="name"
+            class="chip {{item.on ? 'active' : ''}}"
+            data-index="{{index}}"
+            bindtap="toggleFeature"
+            aria-role="button"
+            aria-label="{{item.name}}"
+          >{{item.name}}</view>
+        </view>
+      </view>
+
       <!-- 猫际关系：只存 cat_id + 关系名，详情页会用 cat_id 重新查猫和头像 -->
       <view class="form-section">
         <view class="section-title">猫际关系</view>

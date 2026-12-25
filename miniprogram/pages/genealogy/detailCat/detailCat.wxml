@@ -126,6 +126,15 @@
           <view class='value'>
             <!-- 新猫特点Char是空的数组（以前的是空值），修改判定方式 -->
             <text>{{cat.characteristics_string || text_cfg.detail_cat.label_characteristics_empty}}</text>
+            <!-- 性格与行为标签（新猫上报时勾选，老猫没有这两个字段就不显示） -->
+            <view class='cat-chip-rows' wx:if="{{(cat.personality && cat.personality.length) || (cat.features && cat.features.length)}}">
+              <view class='cat-chip-row' wx:if="{{cat.personality && cat.personality.length}}">
+                <view class='tag status-cancelled' wx:for="{{cat.personality}}" wx:key='*this'>{{item}}</view>
+              </view>
+              <view class='cat-chip-row' wx:if="{{cat.features && cat.features.length}}">
+                <view class='tag status-cancelled' wx:for="{{cat.features}}" wx:key='*this'>{{item}}</view>
+              </view>
+            </view>
           </view>
         </view>
 

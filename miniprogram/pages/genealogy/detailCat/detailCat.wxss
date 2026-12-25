@@ -1244,3 +1244,16 @@ one-rating-title {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* 性格与行为标签：新猫上报时勾选的多选标签，排在「性格及特点」文字下方 */
+.cat-chip-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+  margin-top: 12rpx;
+}
+.cat-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}

@@ -139,6 +139,13 @@ Page({
         // 只显示正向状态（已领养 / 寻找领养中）；未领养是默认值，不显示
         const adoptIdx = Number(item.adopt) || 0;
         item.adoptText = adoptIdx ? (cat_status_adopt[adoptIdx] || "") : "";
+        // 性格与行为（选填多选标签）：建档时原样带进 cat.personality / cat.features，审核页只读展示
+        const personality = Array.isArray(item.personality) ? item.personality : [];
+        const features = Array.isArray(item.features) ? item.features : [];
+        item.behaviourText = [
+          personality.length ? "性格 " + personality.join("、") : "",
+          features.length ? "特征 " + features.join("、") : "",
+        ].filter(Boolean).join(" · ");
         // 昵称、生日（选填）：建档时原样带进 cat 文档
         item.nicknameText = item.nickname || "";
         item.birthdayText = item.birthday || "";
