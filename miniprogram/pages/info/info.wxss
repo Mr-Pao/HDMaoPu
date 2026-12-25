@@ -506,6 +506,40 @@ page {
   color: var(--dk-text-2, rgba(43, 33, 28, 0.62));
 }
 
+/* 个人信息卡片下方的快捷按钮：两个占一排（上报新猫 / 猫咪乐园） */
+.quick-row {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 20rpx;
+}
+.quick-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12rpx;
+  height: 104rpx;
+  border-radius: 28rpx;
+  background: var(--color-surface, #ffffff);
+  box-shadow: 0 8rpx 24rpx -18rpx rgba(43, 33, 28, 0.25);
+  color: var(--color-primary-text);
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 1;
+}
+.quick-btn-hover {
+  opacity: 0.86;
+}
+.quick-icon {
+  font-size: 38rpx;
+  line-height: 1;
+}
+/* 猫咪乐园：暖色区分（暂未上线，先占位） */
+.quick-btn-play {
+  background: #fdf1e3;
+  color: #b86a1f;
+}
+
 /* 「更多服务」分节标题与卡片（照设计稿） */
 .mine-title {
   margin: 32rpx 4rpx 16rpx;

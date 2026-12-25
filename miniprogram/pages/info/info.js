@@ -77,16 +77,10 @@ Page({
     myInfo: null,
     myStats: { follows: 0, photos: 0, comments: 0 },
 
-    // 「更多服务」列表：有 path 的直接跳页；友邻校园 / 开发团队滚到本页对应区块；
+    // 「更多服务」列表：有 path 的直接跳页；
     // contact 走 button open-type=contact（微信客服会话）
     services: [
       {
-        key: "addcat",
-        icon: "icon-circle-plus",
-        label: "上报新猫",
-        desc: "添加一只还没入谱的猫",
-        path: "/pages/genealogy/addCat/addCat",
-      }, {
         key: "dashboard",
         icon: "icon-home",
         label: "数据看板",
@@ -365,6 +359,18 @@ Page({
       ? "/pages/info/myFollowCats/myFollowCats"
       : `/pages/info/myFootprint/myFootprint?type=${type}${type === "photos" ? "&sort=likes" : ""}`;
     wx.navigateTo({ url });
+  },
+
+  // 个人信息卡片下方的快捷按钮：上报新猫跳建档页；猫咪乐园暂未上线，先提示
+  tapQuick(e) {
+    const key = e.currentTarget.dataset.key;
+    if (key === "addcat") {
+      this.clickbtn({ currentTarget: { dataset: { to: "/pages/genealogy/addCat/addCat" } } });
+      return;
+    }
+    if (key === "playground") {
+      wx.showToast({ title: "猫咪乐园即将上线", icon: "none" });
+    }
   },
 
   // 「更多服务」：有 path 的走 clickbtn 的通用跳转

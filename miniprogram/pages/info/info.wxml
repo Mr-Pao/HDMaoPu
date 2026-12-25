@@ -34,7 +34,19 @@
   </view>
 </view>
 
-<!-- 更多服务：列表行（照设计稿）。友邻校园滚到本页「友邻校园」区块；信息反馈走微信客服会话 -->
+<!-- 个人信息卡片下方：快捷按钮一排两个（上报新猫 / 猫咪乐园） -->
+<view class="quick-row">
+  <view class="quick-btn" hover-class="quick-btn-hover" bindtap="tapQuick" data-key="addcat" aria-role="button" aria-label="上报新猫">
+    <view class="quick-icon iconfont icon-circle-plus"></view>
+    <text class="quick-label">上报新猫</text>
+  </view>
+  <view class="quick-btn quick-btn-play" hover-class="quick-btn-hover" bindtap="tapQuick" data-key="playground" aria-role="button" aria-label="猫咪乐园">
+    <view class="quick-icon iconfont icon-paw-print"></view>
+    <text class="quick-label">猫咪乐园</text>
+  </view>
+</view>
+
+<!-- 更多服务：列表行（照设计稿）。有 path 的跳页；信息反馈走微信客服会话 -->
 <view class="mine-title">更多服务</view>
 <view class="mine-card service-list">
   <block wx:for="{{services}}" wx:key="key">
