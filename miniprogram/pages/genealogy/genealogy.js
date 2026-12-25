@@ -15,7 +15,7 @@ import {
 import cache from "../../utils/cache";
 import config from "../../config";
 import { loadFilter, getGlobalSettings, showTab, setTabBarCollapsed } from "../../utils/page";
-import { isManagerAsync, checkCanShowNews, checkCanUpload, checkCanComment } from "../../utils/user";
+import { isManagerAsync, checkCanShowNews } from "../../utils/user";
 import { signCosUrl } from "../../utils/common";
 import { gte } from "../../utils/dateQuery";
 import hotScore from "../../utils/hotScore";
@@ -131,9 +131,6 @@ Page({
     targetScrollTop: 0,
     // 是否管理员（控制展开卡片右上角"管理"按钮显示）
     isManager: false,
-    // 功能开关：是否可上传照片 / 是否可使用便利贴墙（由 pageSettings 决定）
-    canUpload: true,
-    canComment: true,
     // 热力值的权重不放在 data 里：它不参与渲染，只在算 hot 时用，存在 jsData.hotRules
     // scroll-view 下拉刷新动画开关：触发时置 true，刷新完成置 false 复位
     refreshing: false
@@ -244,15 +241,10 @@ Page({
     // 添加事件监听
     app.globalData.eventBus.$on('photoProcessed', this.handlePhotoProcessed);
 
-    // 检查管理员身份（控制展开卡片"管理"按钮显示）
-    // 同时检查上传照片和便利贴墙功能是否对当前用户开放
+    // 检查管理员身份（控制长按进入管理页）
     try {
-      const [isManager, canUpload, canComment] = await Promise.all([
-        isManagerAsync(),
-        checkCanUpload(),
-        checkCanComment(),
-      ]);
-      this.setData({ isManager: !!isManager, canUpload: !!canUpload, canComment: !!canComment });
+      const isManager = await isManagerAsync();
+      this.setData({ isManager: !!isManager });
     } catch (e) {
       console.warn('检查用户权限失败:', e.message);
     }
@@ -329,20 +321,6 @@ Page({
   onShow: function () {
     showTab(this);
     this.refreshNewPhotoFlags();
-    // 管理员可能在设置页刚开关了审核模式/功能开关，回到列表页时重新对一遍入口显隐
-    this.refreshFuncFlags();
-  },
-
-  // 卡片上的「上传照片 / 便利贴墙」按钮是否显示，由功能开关决定（审核模式关闭即隐藏）
-  async refreshFuncFlags() {
-    try {
-      const [canUpload, canComment] = await Promise.all([checkCanUpload(), checkCanComment()]);
-      if (canUpload !== this.data.canUpload || canComment !== this.data.canComment) {
-        this.setData({ canUpload: !!canUpload, canComment: !!canComment });
-      }
-    } catch (e) {
-      console.warn('刷新功能开关失败:', e);
-    }
   },
 
   // 从详情页返回后，刚看过的那只猫不该再顶着「新照片」标签。

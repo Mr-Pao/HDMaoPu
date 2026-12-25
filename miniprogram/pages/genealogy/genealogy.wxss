@@ -1325,6 +1325,8 @@ scroll-view {
 }
 
 .row-name {
+  flex: 0 1 auto;
+  min-width: 0;
   font-size: 38rpx;
   line-height: 46rpx;
   font-weight: 700;
@@ -1398,16 +1400,11 @@ scroll-view {
   color: var(--dk-text-3);
 }
 
-/* 花色胶囊：浅灰绿小方块（编号/品种暂未建字段，不硬造） */
-.row-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8rpx;
-  margin-top: 8rpx;
-}
-
+/* 花色胶囊：放在名字+性别之后，浅灰绿小方块（编号/品种暂未建字段，不硬造） */
 .row-chip {
-  padding: 4rpx 12rpx;
+  flex-shrink: 0;
+  margin-left: 8rpx;
+  padding: 2rpx 12rpx;
   border-radius: 8rpx;
   font-size: 20rpx;
   line-height: 28rpx;
@@ -1457,35 +1454,36 @@ scroll-view {
   color: var(--dk-text-3);
 }
 
-/* 底部两按钮：浅绿底、深绿字，等宽平分；功能关闭时对应按钮不渲染 */
-.row-actions {
+/* 计数行：照片 → 点赞 → 便利贴（顺序与详情页一致） */
+.row-nums {
   display: flex;
-  gap: 16rpx;
-  margin-top: 14rpx;
+  align-items: baseline;
+  margin-top: 10rpx;
 }
 
-.row-action {
-  flex: 1;
-  min-width: 0;
-  height: 58rpx;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8rpx;
-  border-radius: 16rpx;
-  background-color: #E9F1E2;
-  color: var(--dk-accent);
+.row-num {
   font-size: 24rpx;
-  font-weight: 500;
-  line-height: 1;
+  font-weight: 700;
+  color: var(--dk-accent-2);
 }
 
-.row-action-hover {
-  opacity: 0.72;
+.row-num-k {
+  font-size: 18rpx;
+  font-weight: 400;
+  color: var(--dk-text-3);
+  margin-left: 4rpx;
 }
 
-.row-action-ic {
-  font-size: 26rpx;
+.row-num-ic {
+  margin-right: 4rpx;
+  font-size: 20rpx;
+  color: var(--dk-accent-2);
+}
+
+.row-sep {
+  font-size: 17rpx;
+  color: rgba(16, 22, 15, 0.20);
+  margin: 0 12rpx;
 }
 
 /* 首屏骨架屏：只在「还没有数据可渲染」时出现，形状对齐真实卡片，避免加载后跳动。

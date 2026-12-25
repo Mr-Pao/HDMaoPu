@@ -214,6 +214,7 @@
           <text class='row-name'>{{item.name}}</text>
           <image mode='aspectFill' class='row-sex' wx:if='{{item.gender === "公"}}' src="/pages/public/images/card/card/male.png"></image>
           <image mode='aspectFill' class='row-sex' wx:if='{{item.gender === "母"}}' src="/pages/public/images/card/card/female.png"></image>
+          <text class='row-chip' wx:if='{{item.colour}}'>{{item.colour}}</text>
           <view class='row-hot' wx:if='{{item.popularity != undefined}}'>
             <text class='iconfont icon-fire row-hot-ic'></text>
             <text class='row-hot-v'>{{item.hot}}</text>
@@ -223,10 +224,6 @@
         <view class='row-tags' wx:if='{{item.sterilized || item.adopt === 1 || item.adopt === 2 || item.to_star || item.missing}}'>
           <view class='row-tag row-tag--{{t.tone}}' wx:for='{{cs.list(item, "list", text_cfg, adopt_desc)}}' wx:for-item='t' wx:key='key'>{{t.text}}</view>
         </view>
-        <!-- 花色胶囊 -->
-        <view class='row-chips' wx:if='{{item.colour}}'>
-          <text class='row-chip'>{{item.colour}}</text>
-        </view>
         <!-- 常驻地 -->
         <view class='row-loc'>
           <text class='iconfont icon-map-pin row-loc-ic'></text>
@@ -234,16 +231,13 @@
         </view>
         <!-- 性格一行（优先性格标签，老数据退回特征描述） -->
         <view class='row-trait-line {{item.trait_line ? "" : "row-trait-line--empty"}}'>{{item.trait_line || text_cfg.genealogy.traits_empty_tip}}</view>
-        <!-- 卡片直达两个功能入口：审核模式下功能关闭时按钮隐藏，两个都关则整行不渲染 -->
-        <view class='row-actions' wx:if='{{canUpload || canComment}}'>
-          <view class='row-action' wx:if='{{canUpload}}' catchtap='clickUploadBtn' data-cat_id='{{item._id}}' hover-class='row-action-hover' aria-role="button" aria-label="上传照片">
-            <text class='iconfont icon-photo-plus row-action-ic'></text>
-            <text>上传照片</text>
-          </view>
-          <view class='row-action' wx:if='{{canComment}}' catchtap='clickCommentBtn' data-cat_id='{{item._id}}' hover-class='row-action-hover' aria-role="button" aria-label="便利贴墙">
-            <text class='iconfont icon-message row-action-ic'></text>
-            <text>便利贴墙</text>
-          </view>
+        <!-- 三个计数：照片 → 点赞 → 便利贴（顺序与详情页一致） -->
+        <view class='row-nums'>
+          <text class='row-num'><text class='iconfont icon-photo row-num-ic'></text>{{item.photo_count_total || 0}}<text class='row-num-k'>照片</text></text>
+          <text class='row-sep'>|</text>
+          <text class='row-num'><text class='iconfont icon-heart row-num-ic'></text>{{item.like_count || 0}}<text class='row-num-k'>点赞</text></text>
+          <text class='row-sep'>|</text>
+          <text class='row-num'><text class='iconfont icon-chat row-num-ic'></text>{{item.comment_count || 0}}<text class='row-num-k'>便利贴</text></text>
         </view>
       </view>
     </view>
