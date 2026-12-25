@@ -6,6 +6,12 @@
   </view>
 
   <block wx:else>
+    <!-- 顶部引导卡 -->
+    <view class="welcome-card">
+      <view class="welcome-title">遇见了一位新朋友？</view>
+      <view class="welcome-desc">如果你在校园里发现了尚未收录的小居民，欢迎留下它的信息，帮助我们完善居民簿。</view>
+    </view>
+
     <view class="form-section" wx:if="{{!isAuth}}">
       <profile-prompt context="添加一只新猫" bind:edit="getUInfo" />
     </view>
@@ -23,19 +29,38 @@
 
       <!-- 照片 -->
       <view class="form-section">
-        <view class="section-title">照片</view>
-        <view class="field-hint">1~{{maxPhotos}} 张，拍清楚脸和花色，审核更快</view>
+        <view class="photo-head">
+          <text class="photo-index">01</text>
+          <text class="photo-title">居民照片</text>
+          <text class="photo-req">必填 · 1～{{maxPhotos}} 张</text>
+        </view>
         <view class="image-grid">
           <view class="image-cell" wx:for="{{photos}}" wx:key="path">
             <image class="image-thumb" src="{{item.path}}" mode="aspectFill" data-index="{{index}}" bindtap="previewImg" />
             <view class="image-remove" data-index="{{index}}" catchtap="removeImg" aria-role="button" aria-label="删掉这张">
               <text class="iconfont icon-close"></text>
             </view>
+            <!-- 调序：第 1 张是封面，首尾不显示无用的箭头 -->
+            <view class="image-order" wx:if="{{photos.length > 1}}">
+              <view class="order-btn {{index === 0 ? 'order-btn--off' : ''}}" data-index="{{index}}" data-dir="-1" catchtap="moveImg" aria-role="button" aria-label="前移">
+                <text class="iconfont icon-chevron-left"></text>
+              </view>
+              <view class="order-btn {{index === photos.length - 1 ? 'order-btn--off' : ''}}" data-index="{{index}}" data-dir="1" catchtap="moveImg" aria-role="button" aria-label="后移">
+                <text class="iconfont icon-chevron-right"></text>
+              </view>
+            </view>
           </view>
           <view class="image-upload image-upload-tile" wx:if="{{photos.length < maxPhotos}}" bindtap="chooseImg" aria-role="button" aria-label="添加照片">
             <text class="iconfont icon-photo-up upload-icon"></text>
-            <view class="upload-label">加照片</view>
+            <view class="upload-label">添加照片</view>
           </view>
+        </view>
+        <view class="field-hint">尽量提供清晰的正脸、身体花纹及尾巴照片，方便我们辨认它的身份。点击照片可预览，左右箭头可调整顺序。</view>
+        <view class="shoot-row">
+          <text class="shoot-label">拍摄日期</text>
+          <picker mode="date" value="{{shootDate}}" end="{{today}}" bindchange="pickShootDate">
+            <view class="shoot-value">{{shootDate}}<view class="picker-arrow"></view></view>
+          </picker>
         </view>
       </view>
 

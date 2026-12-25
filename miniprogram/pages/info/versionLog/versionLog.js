@@ -15,6 +15,13 @@ Page({
     need_update: false,
     update_log: [
       {
+        version: "v5.2.4",
+        content: [
+          "新猫上报页：新增顶部引导卡与居民照片区样式",
+          "新猫上报：最多 6 张照片，支持调整顺序，可填写拍摄日期"
+        ],
+        time: "2026/12/25"
+      }, {
         version: "v5.2.3",
         content: [
           "猫猫列表：热度去掉底色并放大字号"

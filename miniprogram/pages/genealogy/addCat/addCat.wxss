@@ -388,3 +388,110 @@
 .med-note {
   margin-top: var(--space-xs);
 }
+
+/* ── 顶部引导卡（「遇见了一位新朋友？」） ── */
+.welcome-card {
+  box-sizing: border-box;
+  margin-bottom: var(--space-md);
+  padding: var(--space-lg);
+  border-radius: var(--radius-xl);
+  background: var(--color-primary-light);
+}
+.welcome-title {
+  color: var(--color-black-light);
+  font-size: 34rpx;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.welcome-desc {
+  margin-top: 10rpx;
+  color: var(--color-black-min);
+  font-size: 26rpx;
+  line-height: 1.65;
+}
+
+/* ── 照片区：编号标题 + 添加格 + 拍摄日期 ── */
+.photo-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+  margin-bottom: var(--space-md);
+}
+.photo-index {
+  color: var(--color-primary);
+  font-size: 28rpx;
+  font-weight: 800;
+  letter-spacing: 1rpx;
+}
+.photo-title {
+  color: var(--color-black-light);
+  font-size: 32rpx;
+  font-weight: 700;
+}
+.photo-req {
+  margin-left: 4rpx;
+  color: var(--color-gray-max);
+  font-size: 24rpx;
+}
+
+/* 添加照片格：浅绿底 + 绿色虚线，和引导卡呼应 */
+.image-upload.image-upload-tile {
+  border: 2rpx dashed rgba(12, 95, 3, 0.32);
+  background: rgba(12, 95, 3, 0.04);
+}
+.image-upload-tile .iconfont.upload-icon {
+  color: rgba(12, 95, 3, 0.6);
+  font-size: 56rpx;
+}
+.image-upload-tile .upload-label {
+  color: var(--color-text-secondary);
+}
+
+/* 调序箭头：叠在缩略图底部，不占额外格子 */
+.image-order {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  padding: 6rpx;
+}
+.order-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 50%;
+  background: rgba(16, 22, 15, 0.55);
+  color: #FFFFFF;
+}
+.order-btn .iconfont {
+  font-size: 24rpx;
+  line-height: 1;
+}
+.order-btn--off {
+  opacity: 0.28;
+}
+
+/* 拍摄日期：照片区底部一行，左标题右侧日期 + 箭头 */
+.shoot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--space-md);
+  padding-top: var(--space-sm);
+  border-top: 1rpx solid var(--color-gray-normal);
+}
+.shoot-label {
+  color: var(--color-black-light);
+  font-size: 28rpx;
+}
+.shoot-value {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  color: var(--color-text-secondary);
+  font-size: 27rpx;
+}

@@ -275,7 +275,7 @@ module.exports = async (ctx) => {
         if (collection === 'newCatApply') {
             data = pick(data, ['name', 'campus', 'area', 'colour', 'gender', 'characteristics',
                 'tutorial', 'adopt', 'sterilized', 'haunts', 'nickname', 'birthday',
-                'relations', 'rating', 'medical', 'photos', 'user_id']);
+                'relations', 'rating', 'medical', 'photos', 'shoot_date', 'user_id']);
             data.name = typeof data.name === 'string' ? data.name.trim().slice(0, 30) : '';
             if (!data.name) return { ok: false, errMsg: 'need cat name' };
             // 查重放在字段清洗之前：名字都不合法就没必要浪费一次全表扫。
@@ -294,6 +294,8 @@ module.exports = async (ctx) => {
             // 和 cat.birthday 同格式（initData 里刻意不把它当 ISO 时间戳复活）
             data.nickname = typeof data.nickname === 'string' ? data.nickname.trim().slice(0, 20) : '';
             data.birthday = typeof data.birthday === 'string' ? data.birthday.trim().slice(0, 10) : '';
+            // 拍摄日期：date picker 给的 YYYY-MM-DD，格式不对一律清空
+            data.shoot_date = /^\d{4}-\d{2}-\d{2}$/.test(String(data.shoot_date || '')) ? String(data.shoot_date).slice(0, 10) : '';
             // 猫际关系 / 猫友自评 / 医疗记录也都是选填，规则见 _applyClean.js
             data.relations = cleanRelations(data.relations);
             data.rating = cleanRating(data.rating);
@@ -305,7 +307,7 @@ module.exports = async (ctx) => {
             // photos 只留 COS 地址和文件 id，别让客户端把任意对象写进库
             data.photos = (Array.isArray(data.photos) ? data.photos : [])
                 .filter(p => p && typeof p.photo_id === 'string' && p.photo_id)
-                .slice(0, 3)
+                .slice(0, 6)
                 .map(p => ({ photo_id: p.photo_id, photo_file_id: typeof p.photo_file_id === 'string' ? p.photo_file_id : '' }));
             if (!data.photos.length) return { ok: false, errMsg: 'need at least one photo' };
             data.state = 'pending';

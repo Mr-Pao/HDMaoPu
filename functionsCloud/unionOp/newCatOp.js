@@ -22,7 +22,7 @@ const { checkCatName } = require('./_catName.js')
 // 审核新猫至少 Level-2（与照片审核、猫猫管理同一档）
 const REVIEW_REQ = 2
 // 每次通过最多带这么几张照片，和前端 chooseMedia 的上限一致
-const MAX_PHOTOS = 3
+const MAX_PHOTOS = 6
 
 function str(value, max) {
     const s = typeof value === 'string' ? value.trim() : ''
@@ -198,6 +198,8 @@ async function approve(ctx, db, openid) {
     // 照片转正式记录：_openid 必须是申请人，否则「我上传的照片」会算到审核人头上；
     // 已经过审，所以 verified 直接给 true，走一遍待审反而会让新猫看着没照片。
     const photos = cleanPhotos(apply.photos)
+    // 拍摄日期由申请带入（YYYY-MM-DD 校验），缺省留空
+    const shootDate = /^\d{4}-\d{2}-\d{2}$/.test(String(apply.shoot_date || '')) ? String(apply.shoot_date).slice(0, 10) : ''
     let inserted = 0
     for (let i = 0; i < photos.length; ++i) {
         try {
@@ -209,7 +211,7 @@ async function approve(ctx, db, openid) {
                 _openid: typeof apply._openid === 'string' ? apply._openid : '',
                 verified: true,
                 best: i === 0,
-                shooting_date: '',
+                shooting_date: shootDate,
                 photographer: '',
                 create_date: new Date(),
                 mdate: new Date(),

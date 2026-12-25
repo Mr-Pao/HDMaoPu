@@ -38,7 +38,7 @@ function todayYmd() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-const MAX_PHOTOS = 3;
+const MAX_PHOTOS = 6;
 // 照片单张压到 512KB 以下再传，和加照片页同一口径
 const COMPRESS_OVER = 512 * 1024;
 // getURL 云函数的上传白名单只收这几种扩展名，其余一律 403
@@ -75,6 +75,9 @@ Page({
     user: {},
     photos: [],
     maxPhotos: MAX_PHOTOS,
+    // 拍摄日期：默认今天，picker 选完随申请一起提交（写入 photo.shooting_date）
+    shootDate: todayYmd(),
+    today: todayYmd(),
 
     name: "",
     // 名字查重的即时提示：非空就说明这个名字已经被占用（正式猫或排队中的申请）
@@ -266,6 +269,30 @@ Page({
       this.setData({ recognizing: false, suggestState: "", suggestList: [] });
       if (photos.length) this.recognizeFirstPhoto();
     }
+  },
+
+  // 调整照片顺序：第 1 张会作为封面（入谱后 best=true），所以首张变化要重新比对猫谱
+  moveImg(e) {
+    if (this.data.submitting) return;
+    const index = Number(e.currentTarget.dataset.index);
+    const dir = Number(e.currentTarget.dataset.dir);
+    const target = index + dir;
+    const photos = this.data.photos.slice();
+    if (target < 0 || target >= photos.length) return;
+    const tmp = photos[index];
+    photos[index] = photos[target];
+    photos[target] = tmp;
+    const firstChanged = index === 0 || target === 0;
+    this.setData({ photos });
+    if (firstChanged) {
+      this.jsData.recognizeGen += 1;
+      this.setData({ recognizing: false, suggestState: "", suggestList: [] });
+      if (photos.length) this.recognizeFirstPhoto();
+    }
+  },
+
+  pickShootDate(e) {
+    this.setData({ shootDate: e.detail.value });
   },
 
   // ── 识猫建议 ──
@@ -821,6 +848,7 @@ Page({
           .filter(m => m && m.type && m.record_date)
           .map(m => ({ type: m.type, record_date: m.record_date, note: (m.note || "").trim() })),
         photos,
+        shoot_date: this.data.shootDate || "",
         user_id: (this.data.user && this.data.user._id) || "",
       };
 
