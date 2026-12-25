@@ -15,6 +15,12 @@ Page({
     need_update: false,
     update_log: [
       {
+        version: "v5.2.5",
+        content: [
+          "新猫上报页：领养状态、绝育状态改为标签点选"
+        ],
+        time: "2026/12/25"
+      }, {
         version: "v5.2.4",
         content: [
           "新猫上报页：新增顶部引导卡与居民照片区样式",

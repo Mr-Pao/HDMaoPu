@@ -62,6 +62,42 @@
   font-weight: 500;
 }
 
+/* ── 状态标签组（领养状态 / 绝育状态）──
+   picker 下拉要「点开再看」，选项本来就 2~3 个，直接平铺成标签一眼看全。
+   选中同样用绿边框+浅绿底，不单靠颜色深浅区分。 */
+.tag-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.tag-cell {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 88rpx;
+  line-height: 84rpx;
+  padding: 0 var(--space-md);
+  border: 2rpx solid transparent;
+  border-radius: var(--radius-md);
+  background-color: var(--color-gray-light);
+  color: var(--color-black-min);
+  font-size: 28rpx;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.tag-cell-hover {
+  opacity: 0.7;
+}
+
+.tag-cell.is-on {
+  border-color: var(--color-primary);
+  background-color: rgba(12, 95, 3, 0.08);
+  color: var(--color-primary-text);
+  font-weight: 500;
+}
+
 /* 名字查重的提示：跟着名字输入框走，用错误色把它和普通的灰色说明区分开 */
 .name-dup {
   margin-top: var(--space-xs);

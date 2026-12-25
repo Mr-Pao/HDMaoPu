@@ -693,12 +693,12 @@ Page({
 
   // 领养状态：下标即 cat.adopt 的值，不做文案→数值的二次映射
   pickAdopt(e) {
-    this.setData({ adoptIndex: Number(e.detail.value) });
+    this.setData({ adoptIndex: Number(e.currentTarget.dataset.index) });
   },
 
   // 绝育状态：0 待绝育 / 1 已绝育，提交时转成 false / true
   pickSterilized(e) {
-    this.setData({ sterilizedIndex: Number(e.detail.value) });
+    this.setData({ sterilizedIndex: Number(e.currentTarget.dataset.index) });
   },
 
   pickCampus(e) {

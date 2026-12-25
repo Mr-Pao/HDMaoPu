@@ -158,14 +158,34 @@
         <textarea class="description-input" maxlength="300" placeholder="选填：喜欢被摸哪里、给不给抱、用什么能把它引过来…" value="{{tutorial}}" bindinput="inputTutorial" />
 
         <view class="field-label spaced-label">领养状态</view>
-        <picker mode="selector" range="{{adoptList}}" value="{{adoptIndex}}" bindchange="pickAdopt">
-          <view class="field-picker">{{adoptList[adoptIndex]}}<view class="picker-arrow"></view></view>
-        </picker>
+        <view class="tag-group">
+          <view
+            wx:for="{{adoptList}}"
+            wx:key="*this"
+            class="tag-cell {{adoptIndex === index ? 'is-on' : ''}}"
+            data-index="{{index}}"
+            bindtap="pickAdopt"
+            hover-class="tag-cell-hover"
+            hover-stay-time="50"
+            aria-role="button"
+            aria-label="{{item}}"
+          >{{item}}</view>
+        </view>
 
         <view class="field-label spaced-label">绝育状态</view>
-        <picker mode="selector" range="{{sterilizedList}}" value="{{sterilizedIndex}}" bindchange="pickSterilized">
-          <view class="field-picker">{{sterilizedList[sterilizedIndex]}}<view class="picker-arrow"></view></view>
-        </picker>
+        <view class="tag-group">
+          <view
+            wx:for="{{sterilizedList}}"
+            wx:key="*this"
+            class="tag-cell {{sterilizedIndex === index ? 'is-on' : ''}}"
+            data-index="{{index}}"
+            bindtap="pickSterilized"
+            hover-class="tag-cell-hover"
+            hover-stay-time="50"
+            aria-role="button"
+            aria-label="{{item}}"
+          >{{item}}</view>
+        </view>
       </view>
 
       <!-- 猫际关系：只存 cat_id + 关系名，详情页会用 cat_id 重新查猫和头像 -->
