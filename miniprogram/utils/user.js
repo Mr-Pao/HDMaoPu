@@ -6,8 +6,8 @@ import { signCosUrl } from "./common";
 import config from "../config";
 import api from "./cloudApi";
 
-const app = getApp();
-
+// 注意：不要在这里顶层写 const app = getApp()。页面守卫在 app.js 顶层 import 本模块时
+// 会在 App() 注册前执行，getApp() 返回 undefined，用户查询会全部失败。
 const UserTypes = {
   manager: "manager",
   invited: "invited",
@@ -62,7 +62,7 @@ async function getUserInfo(openid, options) {
   }
 
   // 重新获取
-  const { result } = await app.cloud.db.collection('user').findOne({ openid: openid });
+  const { result } = await getApp().cloud.db.collection('user').findOne({ openid: openid });
   if (!result) {
     console.log("user " + openid + " not existed.");
     return null;
@@ -97,7 +97,7 @@ async function getUserInfoMulti(openids, cacheOptions, retMap) {
 
   // 请求没有的
   if (not_found.length) {
-    var { result: db_res } = await app.cloud.db.collection('user').find({ openid: { $in: not_found } });
+    var { result: db_res } = await getApp().cloud.db.collection('user').find({ openid: { $in: not_found } });
     const score = record => Number(Boolean(record?.userInfo?.nickName)) * 2 + Number(Boolean(record?.userInfo?.avatarUrl));
     for (var user of db_res) {
       const previous = res[user.openid];

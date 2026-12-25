@@ -1,5 +1,6 @@
 import { getCacheItem, setCacheItem, cacheTime } from "./cache";
-const app = getApp();
+// 注意：不要在这里顶层写 const app = getApp()。app.js 顶层 import 页面守卫链时
+// 本模块会在 App() 注册前执行，getApp() 返回 undefined，后面所有设置读取都会失败。
 
 function _getSettingCacheKey(setting_id) {
   return `setting-${setting_id}-cache`;
@@ -11,7 +12,7 @@ const pendingSettings = {};
 const SETTING_RETRY_DELAY = 500;
 
 function requestSetting(_id, cacheKey) {
-  const attempt = left => app.cloud.db.collection('setting').findOne({ _id: _id })
+  const attempt = left => getApp().cloud.db.collection('setting').findOne({ _id: _id })
     .then(({ result }) => {
       setCacheItem(cacheKey, result, cacheTime.pageSetting);
       return result;
