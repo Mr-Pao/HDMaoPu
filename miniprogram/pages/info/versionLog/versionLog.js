@@ -15,6 +15,12 @@ Page({
     need_update: false,
     update_log: [
       {
+        version: "v5.2.2",
+        content: [
+          "猫猫列表：热度角标移至卡片右上角，与名字同行对齐"
+        ],
+        time: "2026/12/25"
+      }, {
         version: "v5.2.1",
         content: [
           "猫猫列表：仅去喵星的猫置灰，失踪猫恢复正常显示"

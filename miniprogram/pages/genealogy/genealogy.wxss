@@ -1301,16 +1301,15 @@ scroll-view {
   font-weight: 400;
 }
 
-/* 热度角标：照片右上角，火焰 + 热力值 */
+/* 热度角标：卡片右上角，放在 row-top 末尾，与名字同一行垂直居中 */
 .row-hot {
-  position: absolute;
-  right: 0;
-  top: 0;
+  margin-left: auto;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   padding: 6rpx 14rpx;
   background-color: rgba(16, 22, 15, 0.62);
-  border-radius: 0 0 0 14rpx;
+  border-radius: var(--dk-radius-pill);
   color: #FFFFFF;
   font-size: 20rpx;
   line-height: 1;

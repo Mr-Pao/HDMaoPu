@@ -201,10 +201,6 @@
         <image class='row-img' bindload="bindImageLoaded" binderror="bindImageError" mode='aspectFill' src='{{th.thumb(item.photo.photo_compressed || item.photo.photo_id, 400, thumbOn)}}' data-index="{{index}}" lazy-load="{{true}}"></image>
         <view class='row-new' wx:if="{{item.mphoto_new}}">{{text_cfg.genealogy.new_photo_tip}}</view>
         <view class='row-new row-new--empty' wx:elif='{{!item.photo_count_best || item.photo_count_best === 0}}'>{{text_cfg.genealogy.no_photo_tip}}</view>
-        <view class='row-hot' wx:if='{{item.popularity != undefined}}'>
-          <text class='iconfont icon-fire row-hot-ic'></text>
-          <text class='row-hot-v'>{{item.hot}}</text>
-        </view>
       </view>
       <view class='row-main'>
         <view class='row-top'>
@@ -214,6 +210,10 @@
           <view class='row-adopt' wx:if='{{item.adopt}}'>{{adopt_desc[item.adopt]}}</view>
           <view class='row-star' wx:if='{{item.to_star}}'>{{text_cfg.genealogy.to_star_tip}}</view>
           <view class='row-missing' wx:if='{{item.missing}}'>{{text_cfg.genealogy.missing_tip}}</view>
+          <view class='row-hot' wx:if='{{item.popularity != undefined}}'>
+            <text class='iconfont icon-fire row-hot-ic'></text>
+            <text class='row-hot-v'>{{item.hot}}</text>
+          </view>
         </view>
         <view class='row-traits'>
           <view class='row-trait-v' wx:if='{{item.trait_text}}'>{{item.trait_text}}</view>
