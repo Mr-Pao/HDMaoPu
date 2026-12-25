@@ -219,35 +219,83 @@ Page({
     myInfo: null,
     myStats: { follows: 0, photos: 0, comments: 0 },
 
-    // 卡片，不需要设计绘制卡片图，只需用放图标即可
-    // 「添加新猫」是这里唯一的「创建」型操作（其余都是查看），单独放在最后一行，
-    // 用 long 占满整行做行动号召；猫片墙已去掉（底部 tab 和首页 hero 都有入口）
-    cards: [
+    // 「我的拾光」六宫格：照设计稿改名重排，入口全部复用项目里已有的页面。
+    // tint 只决定图标底色（六种柔和色，和设计稿的彩色插画图标对应），图标本身走 iconfont。
+    // needAchievement 的项在审核模式下不出现（与原来「我的成就」同一套权限口径）。
+    lightItems: [
       {
-        icon: "/pages/public/images/info/btn/user.svg",
-        label: "个人主页",
-        path: "/pages/info/userInfo/userInfo",
+        key: "badge",
+        icon: "icon-diamond",
+        label: "徽章口袋",
+        path: "/pages/packageA/pages/info/badge/badge",
+        tint: "green",
       }, {
-        icon: "/pages/public/images/info/btn/achievement.svg",
-        label: "我的成就",
+        key: "achievement",
+        icon: "icon-license",
+        label: "成就手册",
         path: "/pages/info/myAchievement/myAchievement",
-        // 成就页在审核模式里属于受限功能：入口跟着权限出现，默认不出现
+        tint: "yellow",
         needAchievement: true,
       }, {
-        icon: "/pages/public/images/info/btn/history.svg",
-        label: "版本记录",
-        path: "/pages/info/versionLog/versionLog",
+        key: "footprint",
+        icon: "icon-photo-search",
+        label: "我的发现",
+        path: "/pages/info/myFootprint/myFootprint",
+        tint: "blue",
       }, {
-        icon: "/pages/public/images/info/btn/feedback.svg",
-        label: "建议作者",
-        contact: true,
-      }, {
-        // 用户自己提交一只还没进猫谱的猫，管理员审核后入谱
-        icon: "/pages/public/images/info/btn/addcat.svg",
-        label: "添加新猫",
+        key: "addcat",
+        icon: "icon-circle-plus",
+        label: "上报新猫",
         path: "/pages/genealogy/addCat/addCat",
-        css: "long",
-      }
+        tint: "pink",
+      }, {
+        key: "adoption",
+        icon: "icon-user-share",
+        label: "我的领养",
+        path: "/pages/info/myAdoption/myAdoption",
+        tint: "purple",
+      }, {
+        key: "feedback",
+        icon: "icon-mail",
+        label: "我的反馈",
+        path: "/pages/info/feedback/feedback",
+        tint: "sand",
+      },
+    ],
+
+    // 「更多服务」列表：有 path 的直接跳页；友邻校园 / 开发团队滚到本页对应区块
+    services: [
+      {
+        key: "dashboard",
+        icon: "icon-home",
+        label: "数据看板",
+        desc: "校园居民统计",
+        path: "/pages/info/dashboard/dashboard",
+      }, {
+        key: "friends",
+        icon: "icon-map-pin",
+        label: "友邻校园",
+        desc: "探访其他校园",
+        action: "scrollFriends",
+      }, {
+        key: "feedback",
+        icon: "icon-mail",
+        label: "信息反馈",
+        desc: "问题与建议",
+        path: "/pages/info/feedback/feedback",
+      }, {
+        key: "devteam",
+        icon: "icon-users-plus",
+        label: "开发团队",
+        desc: "",
+        action: "scrollWorks",
+      }, {
+        key: "about",
+        icon: "icon-description",
+        label: "关于我们",
+        desc: "当前版本 " + app_version,
+        path: "/pages/info/versionLog/versionLog",
+      },
     ],
 
     nums: {},  // 菜单栏的各个数量
@@ -539,6 +587,35 @@ Page({
       ? "/pages/info/myFollowCats/myFollowCats"
       : `/pages/info/myFootprint/myFootprint?type=${type}${type === "photos" ? "&sort=likes" : ""}`;
     wx.navigateTo({ url });
+  },
+
+  // 「更多服务」：有 path 的走 clickbtn 的通用跳转；友邻校园 / 开发团队滚到本页对应区块
+  tapService(e) {
+    const key = e.currentTarget.dataset.key;
+    const item = (this.data.services || []).find(s => s.key === key);
+    if (!item) return;
+    if (item.path) {
+      this.clickbtn({ currentTarget: { dataset: { to: item.path } } });
+      return;
+    }
+    if (item.action === "scrollFriends") this.scrollToBlock("#friend-links", "还没有友邻校园~");
+    if (item.action === "scrollWorks") this.scrollToBlock("#other-works");
+  },
+
+  // 整页滚动到指定区块（关于页是 page 自己滚，不用 scroll-view）
+  scrollToBlock(selector, emptyMsg) {
+    const q = wx.createSelectorQuery();
+    q.select(selector).boundingClientRect();
+    q.selectViewport().scrollOffset();
+    q.exec((res) => {
+      const rect = res && res[0];
+      if (!rect) {
+        if (emptyMsg) wx.showToast({ title: emptyMsg, icon: "none" });
+        return;
+      }
+      const scrollTop = (res[1] && res[1].scrollTop) || 0;
+      wx.pageScrollTo({ scrollTop: Math.max(0, rect.top + scrollTop - 24), duration: 300 });
+    });
   },
 
   /**

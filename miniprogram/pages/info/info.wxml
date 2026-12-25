@@ -64,28 +64,32 @@
   </view>
 </view>
 
-<!-- 卡片布局 -->
-<view class="card-container">
-  <block wx:for="{{cards}}" wx:key="label" wx:if="{{!item.needAchievement || canAchievement}}">
-    <button wx:if="{{item.contact}}" class="card contact-btn {{item.css}}" open-type="contact" hover-class="none">
-      <view class="icon-wrap">
-        <!-- aspectFit：部分图标不是正方形（如借来的相框 1178x1024），默认 scaleToFill 会被拉变形 -->
-        <image class="icon" mode="aspectFit" src="{{item.icon}}"></image>
-      </view>
-      <view class="card-text">{{item.label}}</view>
-    </button>
-    <view wx:else class="card {{item.css}}" bindtap='clickbtn' data-to='{{item.path}}'>
-      <view wx:if="{{item.icon}}" class="icon-wrap">
-        <image class="icon" mode="aspectFit" src="{{item.icon}}"></image>
-        <view wx:if="{{item.dot && nums[item.dot]}}" class="icon-dot"></view>
-      </view>
-      <view class="card-text">{{item.label}}</view>
+<!-- 我的拾光：六宫格（照设计稿）。入口全部是项目已有页面，图标走 iconfont + 六种浅色圆底 -->
+<view class="mine-title">我的拾光</view>
+<view class="mine-card light-grid">
+  <block wx:for="{{lightItems}}" wx:key="key" wx:if="{{!item.needAchievement || canAchievement}}">
+    <view class="light-item" hover-class="light-item-hover" bindtap="clickbtn" data-to="{{item.path}}" aria-role="button" aria-label="{{item.label}}">
+      <view class="light-icon light-icon--{{item.tint}}"><view class="iconfont {{item.icon}}"></view></view>
+      <view class="light-text">{{item.label}}</view>
     </view>
   </block>
 </view>
 
+<!-- 更多服务：列表行（照设计稿）。友邻校园 / 开发团队滚到本页对应区块 -->
+<view class="mine-title">更多服务</view>
+<view class="mine-card service-list">
+  <view class="service-row" hover-class="service-row-hover" wx:for="{{services}}" wx:key="key" bindtap="tapService" data-key="{{item.key}}" aria-role="button" aria-label="{{item.label}}">
+    <view class="service-icon iconfont {{item.icon}}"></view>
+    <view class="service-main">
+      <view class="service-label">{{item.label}}</view>
+      <view class="service-desc" wx:if="{{item.desc}}">{{item.desc}}</view>
+    </view>
+    <text class="iconfont icon-chevron-right service-arrow"></text>
+  </view>
+</view>
+
 <!-- 其他作品：作者自己的另外两个小程序，固定展示在友情链接上方 -->
-<view class='block-name'>其他作品</view>
+<view class='block-name' id="other-works">其他作品</view>
 <view class="content-card other-works">
   <view class="other-work" wx:for="{{otherWorks}}" wx:key="appid" bindtap="openOtherWork" data-appid="{{item.appid}}">
     <image mode="aspectFit" src="{{item.logo}}"></image>
@@ -94,7 +98,7 @@
 </view>
 
 <block wx:if="{{friendApps.length}}">
-  <view class='block-name'>友情链接</view>
+  <view class='block-name' id="friend-links">友情链接</view>
 
   <view class="content-card friend-links">
     <view wx:for="{{flRows}}" wx:for-item="row" wx:for-index="ri" wx:key="key"
