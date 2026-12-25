@@ -15,6 +15,12 @@ Page({
     need_update: false,
     update_log: [
       {
+        version: "v5.2.1",
+        content: [
+          "猫猫列表：仅去喵星的猫置灰，失踪猫恢复正常显示"
+        ],
+        time: "2026/12/25"
+      }, {
         version: "v5.2.0",
         content: [
           "完善审核模式功能",

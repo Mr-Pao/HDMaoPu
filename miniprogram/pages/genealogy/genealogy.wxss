@@ -1282,11 +1282,6 @@ scroll-view {
   filter: grayscale(0.7) brightness(0.82);
 }
 
-/* 失踪猫封面灰度 */
-.row--missing .row-img {
-  filter: grayscale(0.85) brightness(0.9);
-}
-
 .row-new {
   position: absolute;
   left: 0;

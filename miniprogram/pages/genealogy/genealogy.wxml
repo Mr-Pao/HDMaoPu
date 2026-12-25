@@ -196,7 +196,7 @@
   </block>
 
   <block wx:for='{{cats}}' wx:key="_id">
-    <view class='row {{item.to_star? "row--star": ""}} {{item.missing? "row--missing": ""}}' bindtap='clickCatCard' bindlongpress='bindManageCat' data-cat_id='{{item._id}}' data-index='{{index}}'>
+    <view class='row {{item.to_star? "row--star": ""}}' bindtap='clickCatCard' bindlongpress='bindManageCat' data-cat_id='{{item._id}}' data-index='{{index}}'>
       <view class='row-pic'>
         <image class='row-img' bindload="bindImageLoaded" binderror="bindImageError" mode='aspectFill' src='{{th.thumb(item.photo.photo_compressed || item.photo.photo_id, 400, thumbOn)}}' data-index="{{index}}" lazy-load="{{true}}"></image>
         <view class='row-new' wx:if="{{item.mphoto_new}}">{{text_cfg.genealogy.new_photo_tip}}</view>
