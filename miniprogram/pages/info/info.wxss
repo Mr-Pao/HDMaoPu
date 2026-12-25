@@ -50,21 +50,7 @@ page {
   box-shadow: 0rpx 1rpx 10rpx var(--color-ltblack-transparent);
   background-color: white;
 }
-/* 「建议作者」是 button open-type=contact，清掉微信 button 默认外观，对齐 .card */
-.card.contact-btn {
-  margin: 0;
-  padding: 0;
-  border: none;
-  box-sizing: border-box;
-  line-height: normal;
-  font-size: 30rpx;
-  color: var(--color-black-light);
-  text-align: left;
-}
-.card.contact-btn::after {
-  border: none;
-  display: none;
-}
+/* （原「建议作者」卡片按钮样式已并入 .service-row-btn） */
 /* 卡片底部主题色横条，暂停使用
 .card:after {
   content: '';
@@ -675,4 +661,21 @@ page {
   flex-shrink: 0;
   font-size: 24rpx;
   color: var(--dk-text-3);
+}
+/* 建议作者：button open-type=contact，清掉微信 button 默认外观，对齐 .service-row */
+.service-row.service-row-btn {
+  width: 100%;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  box-sizing: border-box;
+  background: transparent;
+  line-height: normal;
+  font-size: inherit;
+  color: inherit;
+  text-align: left;
+}
+.service-row.service-row-btn::after {
+  border: none;
+  display: none;
 }

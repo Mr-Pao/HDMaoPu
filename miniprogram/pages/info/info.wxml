@@ -78,14 +78,25 @@
 <!-- 更多服务：列表行（照设计稿）。友邻校园 / 开发团队滚到本页对应区块 -->
 <view class="mine-title">更多服务</view>
 <view class="mine-card service-list">
-  <view class="service-row" hover-class="service-row-hover" wx:for="{{services}}" wx:key="key" bindtap="tapService" data-key="{{item.key}}" aria-role="button" aria-label="{{item.label}}">
-    <view class="service-icon iconfont {{item.icon}}"></view>
-    <view class="service-main">
-      <view class="service-label">{{item.label}}</view>
-      <view class="service-desc" wx:if="{{item.desc}}">{{item.desc}}</view>
+  <block wx:for="{{services}}" wx:key="key">
+    <!-- 建议作者：微信客服会话，必须用 button open-type=contact（原关于页同名入口） -->
+    <button wx:if="{{item.contact}}" class="service-row service-row-btn" open-type="contact" hover-class="service-row-hover">
+      <view class="service-icon iconfont {{item.icon}}"></view>
+      <view class="service-main">
+        <view class="service-label">{{item.label}}</view>
+        <view class="service-desc" wx:if="{{item.desc}}">{{item.desc}}</view>
+      </view>
+      <text class="iconfont icon-chevron-right service-arrow"></text>
+    </button>
+    <view wx:else class="service-row" hover-class="service-row-hover" bindtap="tapService" data-key="{{item.key}}" aria-role="button" aria-label="{{item.label}}">
+      <view class="service-icon iconfont {{item.icon}}"></view>
+      <view class="service-main">
+        <view class="service-label">{{item.label}}</view>
+        <view class="service-desc" wx:if="{{item.desc}}">{{item.desc}}</view>
+      </view>
+      <text class="iconfont icon-chevron-right service-arrow"></text>
     </view>
-    <text class="iconfont icon-chevron-right service-arrow"></text>
-  </view>
+  </block>
 </view>
 
 <!-- 其他作品：作者自己的另外两个小程序，固定展示在友情链接上方 -->

@@ -284,6 +284,13 @@ Page({
         desc: "问题与建议",
         path: "/pages/info/feedback/feedback",
       }, {
+        // 原关于页「建议作者」：微信客服会话，wxml 里走 button open-type=contact
+        key: "author",
+        icon: "icon-message",
+        label: "建议作者",
+        desc: "直接给作者留言",
+        contact: true,
+      }, {
         key: "devteam",
         icon: "icon-users-plus",
         label: "开发团队",
@@ -293,7 +300,7 @@ Page({
         key: "about",
         icon: "icon-description",
         label: "关于我们",
-        desc: "当前版本 " + app_version,
+        desc: "版本记录 · 当前 " + app_version,
         path: "/pages/info/versionLog/versionLog",
       },
     ],
