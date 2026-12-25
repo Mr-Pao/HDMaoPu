@@ -1,5 +1,6 @@
 // miniprogram/pages/info/info.js
-import { isManagerAsync, checkCanAchievement } from "../../utils/user";
+import { isManagerAsync, checkCanAchievement, getUser } from "../../utils/user";
+import { loadFootprintComments } from "../../utils/footprint";
 import { text as text_cfg, mpcode_img, app_version } from "../../config";
 import { showTab, tabBarOnScroll } from "../../utils/page";
 import { signCosUrl, formatCount } from "../../utils/common";
@@ -211,6 +212,12 @@ Page({
     // 「受限版本」下拉都读它，改一处就全同步，不用挨个改
     app_version: app_version,
     canAchievement: false, // 审核期「我的成就」入口按权限显示
+
+    // 数据看板下方的「我的」卡片：用户资料 + 我的关注/上传照片/我的留言。
+    // 未登录或取不到用户资料时 myInfo 为 null，整卡不渲染
+    defaultAvatarUrl: "/pages/public/images/info/default_avatar.png",
+    myInfo: null,
+    myStats: { follows: 0, photos: 0, comments: 0 },
 
     // 卡片，不需要设计绘制卡片图，只需用放图标即可
     // 「添加新猫」是这里唯一的「创建」型操作（其余都是查看），单独放在最后一行，
@@ -451,6 +458,9 @@ Page({
       currentCatsCount: numCurrentCats,
     });
 
+    // 「我的」卡片单独拉，不阻塞上面的全站统计先出数字
+    this.loadMyCard();
+
     // 「我的成就」入口是否出现：受限功能判定，不可用就不请求它的红点计数
     const canAchievement = await checkCanAchievement();
     if (canAchievement !== this.data.canAchievement) {
@@ -480,6 +490,55 @@ Page({
       "nums.numNewCats": numNewCats,
       "showCond.manager": true,
     });
+  },
+
+  // 「我的」卡片：头像/昵称/身份 + 我的关注/上传照片/我的留言。
+  // 统计口径与个人主页保持一致：关注 = user.followCats，上传照片 = 自己上传的 photo 总数，
+  // 留言 = 足迹页同一套 loadFootprintComments（过滤规则不另写一份）
+  async loadMyCard() {
+    try {
+      const user = await getUser({ nocache: true });
+      if (!user || !user.openid) {
+        if (this.data.myInfo) this.setData({ myInfo: null });
+        return;
+      }
+      const info = user.userInfo || {};
+      const roleName = user.manager > 0 ? "管理员" : (user.role === 1 ? "特邀用户" : "普通用户");
+      const openid = user.openid;
+      const [photoRes, comments] = await Promise.all([
+        app.cloud.db.collection('photo').count({ _openid: openid }).catch(() => ({ result: 0 })),
+        loadFootprintComments(openid).catch(() => []),
+      ]);
+      this.setData({
+        myInfo: {
+          avatarUrl: info.avatarUrl || "",
+          nickName: info.nickName || "猫友",
+          roleName,
+        },
+        myStats: {
+          follows: (user.followCats || []).length,
+          photos: (photoRes && photoRes.result) || 0,
+          comments: (comments || []).length,
+        },
+      });
+    } catch (err) {
+      // 取不到就不显示卡片，不影响关于页其他内容
+      console.error("[info] 加载我的卡片失败", err);
+      if (this.data.myInfo) this.setData({ myInfo: null });
+    }
+  },
+
+  toUserInfo() {
+    wx.navigateTo({ url: "/pages/info/userInfo/userInfo" });
+  },
+
+  // 三项个人统计各自跳到对应列表页（与个人主页的 openStat 同一套落地页）
+  goStat(e) {
+    const type = e.currentTarget.dataset.type;
+    const url = type === "follows"
+      ? "/pages/info/myFollowCats/myFollowCats"
+      : `/pages/info/myFootprint/myFootprint?type=${type}${type === "photos" ? "&sort=likes" : ""}`;
+    wx.navigateTo({ url });
   },
 
   /**

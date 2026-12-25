@@ -37,6 +37,33 @@
   </view>
 </view>
 
+<!-- 我的：数据看板下方的个人入口卡（头像/昵称/身份 + 个人主页 + 我的关注/上传照片/我的留言）。
+     未登录或取不到用户资料时整卡不渲染（myInfo 为空）。 -->
+<view class="my-card" wx:if="{{myInfo}}">
+  <view class="my-card-head" bindtap="toUserInfo" hover-class="my-card-hover" aria-role="button" aria-label="个人主页">
+    <image class="my-avatar" src="{{myInfo.avatarUrl || defaultAvatarUrl}}" mode="aspectFill" />
+    <view class="my-card-main">
+      <view class="my-name">{{myInfo.nickName}}</view>
+      <view class="my-role">{{myInfo.roleName}}</view>
+    </view>
+    <view class="my-home-link">个人主页<text class="iconfont icon-chevron-right"></text></view>
+  </view>
+  <view class="my-stats">
+    <view class="my-stat" bindtap="goStat" data-type="follows" hover-class="my-card-hover" aria-role="button" aria-label="我的关注">
+      <view class="my-stat-num">{{myStats.follows}}</view>
+      <view class="my-stat-label">我的关注</view>
+    </view>
+    <view class="my-stat" bindtap="goStat" data-type="photos" hover-class="my-card-hover" aria-role="button" aria-label="上传照片">
+      <view class="my-stat-num">{{myStats.photos}}</view>
+      <view class="my-stat-label">上传照片</view>
+    </view>
+    <view class="my-stat" bindtap="goStat" data-type="comments" hover-class="my-card-hover" aria-role="button" aria-label="我的留言">
+      <view class="my-stat-num">{{myStats.comments}}</view>
+      <view class="my-stat-label">我的留言</view>
+    </view>
+  </view>
+</view>
+
 <!-- 卡片布局 -->
 <view class="card-container">
   <block wx:for="{{cards}}" wx:key="label" wx:if="{{!item.needAchievement || canAchievement}}">
