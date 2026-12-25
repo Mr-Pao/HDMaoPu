@@ -141,6 +141,12 @@
       ]
     },
     {
+      "root": "pages/info/friendLinks",
+      "pages": [
+        "friendLinks"
+      ]
+    },
+    {
       "root": "pages/info/myAchievement",
       "pages": [
         "myAchievement"

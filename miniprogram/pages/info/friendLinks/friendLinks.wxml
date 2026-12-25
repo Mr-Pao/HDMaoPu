@@ -1,0 +1,28 @@
+<!--miniprogram/pages/info/friendLinks/friendLinks.wxml-->
+<view class="fl-page">
+  <view class="fl-head">
+    <view class="fl-title">友邻校园</view>
+    <view class="fl-sub">其他高校的猫谱小程序，点一张卡片过去逛逛</view>
+  </view>
+
+  <view class="fl-list" wx:if="{{apps.length}}">
+    <view class="fl-card" wx:for="{{apps}}" wx:key="appid" bindtap="openApp" data-appid="{{item.appid}}" hover-class="fl-card-hover" aria-role="button" aria-label="{{item.name}}">
+      <image class="fl-logo" mode="aspectFit" src="{{item.logo}}" binderror="onLogoError" data-appid="{{item.appid}}"></image>
+      <view class="fl-main">
+        <view class="fl-name">{{item.name}}</view>
+        <view class="fl-meta" wx:if="{{item.statsText || item.campusText}}">
+          <text class="fl-stats" wx:if="{{item.statsText}}">{{item.statsText}}</text>
+          <text class="fl-campus" wx:if="{{item.campusText}}">{{item.campusText}}</text>
+        </view>
+        <view class="fl-sub-line" wx:if="{{item.lastReportText}}">最近上报 · {{item.lastReportText}}</view>
+      </view>
+      <text class="iconfont icon-chevron-right fl-arrow"></text>
+    </view>
+  </view>
+
+  <view class="fl-empty" wx:elif="{{loaded}}">
+    <view class="iconfont icon-map-pin fl-empty-ic"></view>
+    <view class="fl-empty-title">还没有友邻校园</view>
+    <view class="fl-empty-sub">等其他高校的猫谱接入后会出现在这里</view>
+  </view>
+</view>
