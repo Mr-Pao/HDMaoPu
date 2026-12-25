@@ -1,8 +1,8 @@
 /* 组件样式隔离，读不到 app.wxss 里的 .iconfont，识猫钮的相机图标要自己引一份 */
 @import "../pages/public/wxss/iconfont.wxss";
 
-/* 底部：左边一颗可收起的导航胶囊，右边一颗固定的「拍照识猫」圆钮。
- * 整组靠右对齐（justify-content: flex-end），所以收起时胶囊从左边往右缩，圆钮原地不动。
+/* 底部：最左边一颗固定的「拍照识猫」圆钮，右边一颗可收起的导航胶囊。
+ * 整组靠左对齐（justify-content: flex-start），所以收起时胶囊从右边往左缩（向左侧收），圆钮原地不动。
  * 外层铺满屏宽只为定位，本身不吃点击（pointer-events: none），交互全在胶囊和圆钮上。
  * 自定义 tabBar 拿不到 page 上的 CSS 变量（--tab-bar-height 等），数值照抄 theme.wxss 的 token：
  * 高度 116rpx、两侧留白 40rpx、底边贴近 Home 条；底色 = 暖白 0.82、阴影 = 暖棕。 */
@@ -12,12 +12,12 @@
   right: 0;
   bottom: max(28rpx, calc(env(safe-area-inset-bottom) - 26rpx));
   height: 116rpx;
-  /* 760 - 40 - 40 = 670rpx 可用宽：胶囊 530 + 间距 24 + 识猫 116 */
+  /* 760 - 40 - 40 = 670rpx 可用宽：识猫 116 + 间距 24 + 胶囊 530 */
   padding: 0 40rpx;
   box-sizing: content-box;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 24rpx;
   z-index: 100;
   pointer-events: none;
@@ -30,7 +30,7 @@
   pointer-events: auto;
 }
 
-/* 左侧导航胶囊：宽度会随滚动收起，右边缘始终贴着识猫钮 */
+/* 右侧导航胶囊：宽度会随滚动收起，左边缘始终贴着识猫钮（圆钮固定，胶囊向右的余量往左缩） */
 .tab-pill {
   flex: 0 0 auto;
   width: 530rpx;
@@ -157,7 +157,7 @@
   font-weight: 600;
 }
 
-/* 右侧固定按钮：拍照识猫，滚动时一点不动 */
+/* 最左侧固定按钮：拍照识猫，滚动时一点不动 */
 .tab-cam {
   flex: 0 0 116rpx;
   width: 116rpx;
