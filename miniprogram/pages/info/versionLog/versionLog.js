@@ -15,6 +15,12 @@ Page({
     need_update: false,
     update_log: [
       {
+        version: "v5.2.22",
+        content: [
+          "首页卡片：性格描述改为最多显示两行"
+        ],
+        time: "2026/12/25"
+      }, {
         version: "v5.2.21",
         content: [
           "首页卡片：状态标签移到花色后面，与名字同一行"

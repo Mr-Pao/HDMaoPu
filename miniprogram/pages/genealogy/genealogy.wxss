@@ -1441,15 +1441,17 @@ scroll-view {
   text-overflow: ellipsis;
 }
 
-/* 性格一行：单行截断 */
+/* 性格描述：最多两行，超出省略 */
 .row-trait-line {
   margin-top: 6rpx;
   font-size: 21rpx;
   line-height: 30rpx;
   color: var(--dk-text-2);
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  word-break: break-all;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .row-trait-line--empty {
