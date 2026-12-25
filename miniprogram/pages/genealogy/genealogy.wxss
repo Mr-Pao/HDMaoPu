@@ -1366,12 +1366,14 @@ scroll-view {
   font-weight: 700;
 }
 
-/* 状态标签行：已绝育(浅绿) / 寻找领养中、已领养(暖色) / 返回喵星、已失踪(灰) */
+/* 状态标签：紧跟花色，与名字同一行（已绝育浅绿 / 寻找领养中、已领养暖色 / 返回喵星、已失踪灰） */
 .row-tags {
   display: flex;
-  flex-wrap: wrap;
   gap: 8rpx;
-  margin-top: 8rpx;
+  margin-left: 8rpx;
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
 }
 
 .row-tag {

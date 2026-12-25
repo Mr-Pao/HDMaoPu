@@ -15,6 +15,12 @@ Page({
     need_update: false,
     update_log: [
       {
+        version: "v5.2.21",
+        content: [
+          "首页卡片：状态标签移到花色后面，与名字同一行"
+        ],
+        time: "2026/12/25"
+      }, {
         version: "v5.2.20",
         content: [
           "首页卡片：去掉上传照片/便利贴墙按钮，换回照片/点赞/便利贴计数；花色标签移到性别后面"

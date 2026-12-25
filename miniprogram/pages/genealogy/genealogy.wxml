@@ -215,14 +215,14 @@
           <image mode='aspectFill' class='row-sex' wx:if='{{item.gender === "公"}}' src="/pages/public/images/card/card/male.png"></image>
           <image mode='aspectFill' class='row-sex' wx:if='{{item.gender === "母"}}' src="/pages/public/images/card/card/female.png"></image>
           <text class='row-chip' wx:if='{{item.colour}}'>{{item.colour}}</text>
+          <!-- 状态标签：紧跟花色，与名字同一行（已领养 / 寻找领养中 / 已绝育 / 返回喵星 / 已失踪，默认态不占位） -->
+          <view class='row-tags' wx:if='{{item.sterilized || item.adopt === 1 || item.adopt === 2 || item.to_star || item.missing}}'>
+            <view class='row-tag row-tag--{{t.tone}}' wx:for='{{cs.list(item, "list", text_cfg, adopt_desc)}}' wx:for-item='t' wx:key='key'>{{t.text}}</view>
+          </view>
           <view class='row-hot' wx:if='{{item.popularity != undefined}}'>
             <text class='iconfont icon-fire row-hot-ic'></text>
             <text class='row-hot-v'>{{item.hot}}</text>
           </view>
-        </view>
-        <!-- 状态标签行：已领养 / 寻找领养中 / 已绝育 / 返回喵星 / 已失踪，默认态不占位 -->
-        <view class='row-tags' wx:if='{{item.sterilized || item.adopt === 1 || item.adopt === 2 || item.to_star || item.missing}}'>
-          <view class='row-tag row-tag--{{t.tone}}' wx:for='{{cs.list(item, "list", text_cfg, adopt_desc)}}' wx:for-item='t' wx:key='key'>{{t.text}}</view>
         </view>
         <!-- 常驻地 -->
         <view class='row-loc'>
