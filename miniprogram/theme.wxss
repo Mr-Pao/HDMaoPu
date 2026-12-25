@@ -1,0 +1,308 @@
+/**theme.wxss —— 设计 token（换主题只改这个文件）**/
+/*
+ * 结构分四段，改主题时按需要动：
+ *   1. 主题三元组：不带 rgba() 的 R, G, B，给半透明色用（rgba(var(--rgb-ink), 0.08)）。
+ *      改了对应的十六进制色，要同步改三元组。
+ *   2. 交互色 / 选中态：按钮、选中胶囊、指示条。
+ *   3. 材质与阴影：玻璃三档、阴影六级，组件里只选档位，不另调参数。
+ *   4. 语义色：红绿橙蓝、状态色、成就色 —— 一般不用动。
+ *
+ * 换主题还要手动改、读不到这里变量的地方：
+ *   - app.json 的 window.backgroundColor / navigationBarBackgroundColor
+ *   - custom-tab-bar/index.wxss（组件读不到页面变量）
+ *   - 图标图片里画死的颜色
+ *   - canvas / wx.showModal 用的颜色，见 utils/theme.js
+ */
+page {
+  /* ═══ 1. 主题三元组 ═══ */
+  /* 墨色：主按钮、正文、描边都从它来（= --color-text-main） */
+  --rgb-ink: 43, 33, 28;
+  /* 阴影色：比墨色更暖更深，落在暖白底上不发灰 */
+  --rgb-shadow: 40, 25, 10;
+  /* 页面底色（= --color-bg-page） */
+  --rgb-bg-page: 247, 246, 244;
+  /* 小控件玻璃底、浮动栏材质底 */
+  --rgb-glass: 250, 249, 247;
+  --rgb-material: 249, 248, 246;
+  /* 压在照片上的深色磨砂、弹层遮罩 */
+  --rgb-glass-dark: 20, 18, 12;
+  --rgb-scrim: 28, 20, 14;
+
+  /* ═══ 2. 材质与阴影 ═══ */
+  /* 玻璃只有三档，按层级选，不在组件里另调参数：
+   *   ① 顶部滚动边缘：.bar-material（自定义导航栏用）
+   *   ② 常驻浮层：--material-*（tabBar、分段控件、浮动按钮）
+   *   ③ 小控件：--glass-*（搜索框、筛选、返回按钮）；压照片时换 --glass-dark-*
+   */
+  --material-chrome: rgba(var(--rgb-material), 0.82);
+  --material-border: rgba(var(--rgb-ink), 0.06);
+  --material-thick: rgba(var(--rgb-material), 0.94);
+  /* 弹层遮罩 */
+  --color-scrim: rgba(var(--rgb-scrim), 0.42);
+  --shadow-sheet: 0 -8rpx 60rpx -12rpx rgba(var(--rgb-shadow), 0.22);
+
+  /* 按钮：主题底配 text-onPrimary，浅主题底配 primary-text。
+   * 次按钮：灰底深字；禁用：灰底灰字；删除：灰底红字或红底白字。
+   */
+  /* 浅底按钮的深色文字。 */
+  --color-primary-text: #0C5F03;
+  /* 主题色底上再暗一档的文字（选中态胶囊），用于 25rpx 以下的小字。 */
+  --color-primary-ink: #073c02;
+  /* 主题按钮按下时的底色，不用作浅底文字。 */
+  --color-primary-dark: #084602;
+  /* 主按钮底色。 */
+  --color-primary: #0C5F03;
+  /* 浅主题底色，配 primary-text。 */
+  --color-primary-light: #e8f3e6;
+  --color-primary-bg: #f2f8f1;
+
+  --color-white-dark: #faf9f7;
+  /* 普通卡片底色。 */
+  --color-surface: #ffffff;
+  /* 深色底上的文字。 */
+  --color-text-inverse: #ffffff;
+
+  --color-gray-light: #f6f5f3;
+  --color-gray-normal: #edebe8;
+  --color-gray: #e3dfda;
+  --color-gray-mid: #d3cec7;
+  --color-gray-dark: #b7b0a7;
+  --color-gray-max: #8a8179;
+  --color-gray-deep: #6b6159;
+
+  /* 正文文字层级：主/次/辅助/占位，按灰阶递浅。 */
+  --color-text-main: #2b211c;
+  --color-text-secondary: #6f6259;
+  --color-text-muted: #a3978d;
+  --color-text-placeholder: #c9c1b8;
+
+  --color-black: #000;
+  /* 页面/区块底色：page 用于整页，subtle 用于卡片内部浅底。 */
+  --color-bg-page: #f7f6f4;
+  --color-bg-subtle: #fbfaf8;
+  /* 浅边框（列表分隔、卡片描边）。 */
+  --color-border: #e8e5e1;
+  /* 自定义 tabBar 的实际高度，与 custom-tab-bar/index.wxss 保持一致：浮岛胶囊 112rpx + 下留白 18rpx + 底部安全区 */
+  --tab-bar-height: calc(116rpx + 28rpx + env(safe-area-inset-bottom));
+
+  /* 磨砂玻璃：浮在滚动内容上方的控件（搜索框等），半透明白 + 背景模糊 + 细描边。 */
+  --glass-bg: rgba(250, 249, 247, 0.72);
+  --glass-border: rgba(43, 33, 28, 0.08);
+  --glass-blur: blur(20rpx) saturate(1.6);
+  /* 深色磨砂：压在照片上的小控件（新照片、管理等），配白字；active 为按压态 */
+  --glass-dark-bg: rgba(20, 18, 12, 0.36);
+  --glass-dark-bg-active: rgba(20, 18, 12, 0.56);
+  --glass-dark-border: rgba(255, 255, 255, 0.18);
+  /* 照片上的浅色玻璃底（状态胶囊等）与次要白字 */
+  --glass-light-bg: rgba(255, 255, 255, 0.2);
+  --color-text-inverse-secondary: rgba(255, 255, 255, 0.65);
+  /* 照片底部渐隐遮罩：由深到透明，保证压在照片上的白字可读 */
+  --grad-photo-overlay: linear-gradient(to top, rgba(0, 0, 0, 0.66) 0%, rgba(0, 0, 0, 0.35) 55%, rgba(0, 0, 0, 0) 100%);
+
+  --color-black-min: #3a332d;
+  --color-black-light: #241f1a;
+
+  --color-black-transparent: rgba(0,0,0,0.6);
+  --color-ltblack-transparent: rgba(0,0,0,0.05);
+
+  /* 语义色：基础色用于填充、图标、描边；
+   * -dark 是高对比变体，用于浅底上的文字和按下态，不是深色模式。
+   */
+  /* 删除/错误 */
+  --color-red: #ff383c;
+  --color-red-dark: #e9152d;
+  /* 成功 */
+  --color-green: #34c759;
+  --color-green-dark: #008932;
+  /* 待处理/警示 */
+  --color-orange: #ff8d28;
+  --color-orange-dark: #c55300;
+  --color-yellow: #ffcc00;
+  --color-yellow-dark: #a16a00;
+  /* 信息/链接 */
+  --color-blue: #0088ff;
+  --color-blue-dark: #1e6ef4;
+  --color-system-gray: #8e8e93;
+
+  --color-warm-text: #5D4037;
+  --color-warm-sub: #8D6E63;
+  --color-warm-line: #E6D0B3;
+
+  --color-badge-A: #ffa601;
+  --color-badge-B: #004ad3;
+  --color-badge-C: #258100;
+
+  --color-achievement-bronze: #c88a4b;
+  --color-achievement-silver: #9aa5b1;
+  --color-achievement-gold: #e6a823;
+  --color-achievement-locked: #d9dde3;
+
+  /* 成就浅底色（榜单票签等），配对应的成就色文字。 */
+  --color-achievement-gold-bg: #fff8e5;
+  --color-achievement-silver-bg: #eef1f5;
+  --color-achievement-bronze-bg: #f8eee3;
+
+  /* 浅橙横幅渐变（领养入口等暖色 CTA）。 */
+  --grad-warm-banner: linear-gradient(90deg, #fff7e6, #ffe7ba);
+
+  /* 通用间距 / 圆角 / 阴影规范 */
+  --space-xxs: 4rpx;
+  --space-xs: 8rpx;
+  --space-sm: 16rpx;
+  --space-md: 24rpx;
+  --space-lg: 32rpx;
+  --space-xl: 40rpx;
+  --space-2xl: 48rpx;
+  --space-section: 64rpx;
+  --radius-xs: 4rpx;
+  --radius-sm: 8rpx;
+  --radius-md: 12rpx;
+  --radius-lg: 16rpx;
+  --radius-xl: 24rpx;
+  --radius-modal: 40rpx;
+  --radius-pill: 999rpx;
+  /* 标签文字、可点击选项文字。 */
+  --font-size-tag: 24rpx;
+  --font-size-chip: 26rpx;
+  /* 内容页：分区标题、正文、辅助说明。 */
+  --font-size-section: 30rpx;
+  --font-size-body: 28rpx;
+  --font-size-caption: 24rpx;
+  /* 页面主标题、主要统计数字。 */
+  --font-size-page: 36rpx;
+  --font-size-stat: 40rpx;
+  /* 状态色：浅底配 -dark 文字或基础色描边。 */
+  --color-status-pending-bg: #fff1e5;
+  --color-status-pending-text: var(--color-orange-dark);
+  --color-status-reviewing-bg: #e0f1ff;
+  --color-status-reviewing-text: var(--color-blue-dark);
+  --color-status-success-bg: #e7f8eb;
+  --color-status-success-line: var(--color-green);
+  --color-status-error-bg: #ffe7e8;
+  --color-status-error-line: var(--color-red);
+  /* 错误态描边的淡版：2rpx 细描边用 --color-status-error-line 会过重（同 -red 系取淡，随状态色一起换过） */
+  --color-status-error-line-weak: #ffd7d8;
+  /* 微信品牌绿，只用于微信品牌元素；成功态用 --color-green。 */
+  --color-brand-wechat: #07c160;
+  /* 链接/次级操作蓝。 */
+  --color-link: var(--color-blue);
+  --shadow-hairline: 0 2rpx 8rpx rgba(40, 25, 10, 0.05);
+  --shadow-card: 0 4rpx 20rpx -4rpx rgba(40, 25, 10, 0.10);
+  --shadow-card-strong: 0 12rpx 32rpx -8rpx rgba(40, 25, 10, 0.18);
+  --shadow-float: 0 20rpx 56rpx -24rpx rgba(40, 25, 10, 0.35), 0 2rpx 12rpx rgba(40, 25, 10, 0.06);
+  --shadow-modal: 0 24rpx 80rpx -20rpx rgba(40, 25, 10, 0.30);
+
+  /* 细分割线（弹窗分隔、缩放条）。 */
+  --color-divider: #ddd8d2;
+
+  /* 关系类型标签色板：浅底配深字。 */
+  --color-tag-blue: #3b82f6;
+  --color-tag-blue-bg: #eff6ff;
+  --color-tag-pink: #ec4899;
+  --color-tag-pink-bg: #fdf2f8;
+  --color-tag-gray: #9ca3af;
+  --color-tag-gray-bg: #f3f4f6;
+  --color-tag-purple: #a855f7;
+  --color-tag-purple-bg: #f3e8ff;
+
+  /* 族谱关系图：节点与连线。 */
+  --color-graph-node-blue: #a2d2ff;
+  --color-graph-node-pink: #ffc8dd;
+  --color-graph-node-main: #ffb347;
+  --color-graph-node-border: #fff0d6;
+  --color-graph-line: #ccc;
+
+  /* 编辑操作按钮底色（对应删除用的 red）。 */
+  --color-edit: #787aff;
+
+  /* 地图截图/缩放控件的选区高亮。 */
+  --color-filter-accent: var(--color-status-error-line);
+
+  /* 排行榜暖色底。 */
+  --color-warm-bg: #fbf7f0;
+
+  /* 成就解锁光晕（内/外圈）。 */
+  --color-achievement-glow-inner: #fff0b9;
+  --color-achievement-glow-outer: #fff8e5;
+
+  --color-comment-paper-white: #ffffff;
+  --color-comment-paper-yellow: #fff7ee;
+  --color-comment-paper-green: #ebffe9;
+  --color-comment-paper-pink: #ffeffe;
+  --color-comment-tape: thistle;
+
+  --color-vaccine: #FFC043; 
+  --color-vaccine-light: rgba(255, 192, 67, 0.15);
+
+  /* 医疗记录（疫苗/驱虫）时间线的强调色，沿用疫苗琥珀色：
+   * -medical 用于标签底、图标、最近一条的描边（配 --color-black-min 的字）
+   * -light 是最近一条的浅底，-text 是浅底上的深字，-ring 是节点光晕 */
+  --color-medical: var(--color-vaccine);
+  --color-medical-light: var(--color-vaccine-light);
+  --color-medical-text: var(--color-yellow-dark);
+  --color-medical-ring: rgba(255, 192, 67, 0.20);
+
+  /* 主题色（深绿）底上的文字和图标，固定白色，避免深绿底叠深字看不清。 */
+  --color-text-onPrimary: #fff;
+
+  /* 沉浸式主题变量（首页 hero/row 卡片用） */
+  --dk-bg: #f7f6f4;
+  --dk-bg-2: #ffffff;
+  --dk-card: #ffffff;
+  --dk-card-2: #ffffff;
+  --dk-card-solid: #ffffff;
+  --dk-line: rgba(43, 33, 28, 0.10);
+  --dk-line-strong: rgba(43, 33, 28, 0.20);
+  --dk-text: #2b211c;
+  --dk-text-2: rgba(43, 33, 28, 0.62);
+  --dk-text-3: rgba(43, 33, 28, 0.38);
+  /* detailCat 的历史命名，和 dk-text-3 同值（旧 fallback 是绿色系灰，会串色） */
+  --dk-text-weak: rgba(43, 33, 28, 0.38);
+
+  /* ═══ 动效 ═══
+   * 所有过渡只用这几条曲线和时长，界面才有统一手感。
+   * ease-out 进场/出场/回弹（起步快，立刻有反应）；ease-in-out 屏内移动；ease-drawer 弹层；
+   * ease-spring 只用于有惯性的手势（甩、拖拽），普通按钮不用。 */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --duration-press: 160ms;
+  --duration-fast: 200ms;
+  --duration-base: 250ms;
+  --duration-sheet: 400ms;
+  --duration-sheet-exit: 280ms;
+  /* 按压反馈：按下即时微缩，松手 ease-out 回原 */
+  --press-scale: 0.97;
+
+  /* ═══ 字号刻度（iOS 文字样式换算，成套使用见 .t-* 类）═══ */
+  --font-size-large-title: 60rpx;
+  --font-size-title1: 48rpx;
+  --font-size-title2: 40rpx;
+  --font-size-title3: 36rpx;
+  --font-size-headline: 30rpx;
+  --font-size-callout: 28rpx;
+  --font-size-subhead: 26rpx;
+  --font-size-footnote: 24rpx;
+  --font-size-caption1: 22rpx;
+  --font-size-caption2: 20rpx;
+  --tracking-large: -0.02em;
+  --tracking-title: -0.01em;
+  --leading-tight: 1.2;
+  --leading-body: 1.5;
+
+  /* ═══ 材质模糊与导航栏滚动边缘 ═══ */
+  --material-blur: blur(32rpx) saturate(1.8);
+  /* 导航栏的模糊底色向下延伸出栏外的长度，避免出现硬分界线 */
+  --bar-fade: 48rpx;
+  --dk-accent: #0C5F03;
+  --dk-accent-2: #14801F;
+  --dk-accent-soft: rgba(12, 95, 3, 0.08);
+  --dk-accent-line: rgba(12, 95, 3, 0.22);
+  --dk-radius: 28rpx;
+  --dk-radius-lg: 36rpx;
+  --dk-radius-pill: 999rpx;
+  --dk-gap: 24rpx;
+
+  --img-default: url(data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBzdGFuZGFsb25lPSJubyI/PjwhRE9DVFlQRSBzdmcgUFVCTElDICItLy9XM0MvL0RURCBTVkcgMS4xLy9FTiIgImh0dHA6Ly93d3cudzMub3JnL0dyYXBoaWNzL1NWRy8xLjEvRFREL3N2ZzExLmR0ZCI+PHN2ZyB0PSIxNTUzOTI5NDU5ODM3IiBjbGFzcz0iaWNvbiIgc3R5bGU9IiIgdmlld0JveD0iMCAwIDEyMTYgMTAyNCIgdmVyc2lvbj0iMS4xIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHAtaWQ9IjIxMzYiIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB3aWR0aD0iMjM3LjUiIGhlaWdodD0iMjAwIj48ZGVmcz48c3R5bGUgdHlwZT0idGV4dC9jc3MiPjwvc3R5bGU+PC9kZWZzPjxwYXRoIGQ9Ik0xMTIwIDEwMjRIOTZjLTU0LjQgMC05Ni00MS42LTk2LTk2Vjk2YzAtNTQuNCA0MS42LTk2IDk2LTk2aDEwMjRjNTQuNCAwIDk2IDQxLjYgOTYgOTZ2ODMyYzAgNTQuNC00MS42IDk2LTk2IDk2ek05NiA2NGMtMTkuMiAwLTMyIDEyLjgtMzIgMzJ2ODMyYzAgMTkuMiAxMi44IDMyIDMyIDMyaDEwMjRjMTkuMiAwIDMyLTEyLjggMzItMzJWOTZjMC0xOS4yLTEyLjgtMzItMzItMzJIOTZ6IiBwLWlkPSIyMTM3IiBmaWxsPSIjY2RjZGNkIj48L3BhdGg+PHBhdGggZD0iTTY0IDc2OGMtOS42IDAtMTYtMy4yLTIyLjQtOS42LTEyLjgtMTIuOC0xMi44LTMyIDAtNDQuOGwzNTItMzUyYzEyLjgtMTIuOCAyOC44LTEyLjggNDEuNi0zLjJMODAwIDY2Mi40bDE3Mi44LTExNS4yYzEyLjgtNi40IDI1LjYtNi40IDM4LjQgMy4ybDE2MCAxMjhjMTIuOCA5LjYgMTYgMzIgNi40IDQ0LjgtOS42IDEyLjgtMzIgMTYtNDQuOCA2LjRMOTkyIDYxNy42bC0xNzIuOCAxMTUuMmMtMTIuOCA2LjQtMjguOCA2LjQtMzguNC0zLjJsLTM2MS42LTMwMC44TDg2LjQgNzU4LjRjLTYuNCA2LjQtMTIuOCA5LjYtMjIuNCA5LjZ6IiBwLWlkPSIyMTM4IiBmaWxsPSIjY2RjZGNkIj48L3BhdGg+PHBhdGggZD0iTTg5NiA1MTJjLTg5LjYgMC0xNjAtNzAuNC0xNjAtMTYwczcwLjQtMTYwIDE2MC0xNjAgMTYwIDcwLjQgMTYwIDE2MC03MC40IDE2MC0xNjAgMTYweiBtMC0yNTZjLTU0LjQgMC05NiA0MS42LTk2IDk2czQxLjYgOTYgOTYgOTYgOTYtNDEuNiA5Ni05Ni00MS42LTk2LTk2LTk2eiIgcC1pZD0iMjEzOSIgZmlsbD0iI2NkY2RjZCI+PC9wYXRoPjwvc3ZnPg==);
+}

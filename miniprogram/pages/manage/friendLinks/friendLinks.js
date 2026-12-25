@@ -1104,7 +1104,15 @@ Page({
         if (!dl || !dl.tempFilePath) return "";
         return await imageWithinLimit(dl.tempFilePath, MAX_LOGO_BYTES);
       }
-      return await imageWithinLimit(url, MAX_LOGO_BYTES);
+      // 代码包内的图片：statSync 对包路径不可靠（会返回 0 再走 readFileSync 报错），
+      // 直接按包内文件读，超过大小上限就交给用户手动选图
+      try {
+        const base64 = readPackBase64(url);
+        const bytes = Math.floor((base64.length * 3) / 4);
+        return bytes > MAX_LOGO_BYTES ? "" : base64;
+      } catch (e) {
+        return "";
+      }
     }
     return await imageWithinLimit(item.path, MAX_LOGO_BYTES);
   },

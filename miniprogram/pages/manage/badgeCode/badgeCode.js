@@ -41,18 +41,16 @@ Page({
       return false;
     }
     this.jsData.reloading = true;
-    let codes = this.jsData.codes;
-    const newCodes = await api.loadBadgeCode({
-      skip: codes.length,
-      limit: 30
-    });
-
-    this.jsData.codes = codes.concat(newCodes);
-    console.log(this.jsData.codes);
-
-    this._buildGroups();
-
-    this.jsData.reloading = false;
+    try {
+      const codes = this.jsData.codes;
+      const newCodes = await api.loadBadgeCode({ skip: codes.length, limit: 30 });
+      this.jsData.codes = codes.concat(Array.isArray(newCodes) ? newCodes : []);
+      this._buildGroups();
+    } catch (e) {
+      wx.showToast({ title: '兑换码加载失败', icon: 'none' });
+    } finally {
+      this.jsData.reloading = false;
+    }
   },
 
   _buildGroups() {
@@ -86,8 +84,16 @@ Page({
     const { groups } = this.data;
     const { genCount } = groups[taskid][0];
     // 保证这一组都加载到了
-    while (this.data.groups[taskid].length < genCount) {
+    let rounds = 0;
+    while (this.data.groups[taskid].length < genCount && rounds < 100) {
+      const before = this.jsData.codes.length;
       await this.loadMoreCode();
+      if (this.jsData.codes.length === before) break;
+      rounds++;
+    }
+    if (this.data.groups[taskid].length < genCount) {
+      wx.showToast({ title: '部分兑换码尚未加载，请稍后重试', icon: 'none' });
+      return;
     }
 
     let codes = this.data.groups[taskid];

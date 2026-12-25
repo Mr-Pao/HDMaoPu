@@ -1,27 +1,35 @@
+<!-- 导航栏尺寸变量挂在 page 上，自绘导航和相册预览都要用；page-meta 必须是第一个节点 -->
+<page-meta page-style="{{navStyle}}"></page-meta>
+
+<!-- 页面上所有照片按显示尺寸取 COS 缩略图：原图平均 300KB，相册格只有 114pt -->
+<wxs src="/utils/cosThumb.wxs" module="th" />
+
+<!-- 自定义导航：照片铺到状态栏下面，返回按钮浮在照片上；滚过照片后淡入磨砂材质并显示猫名 -->
+<view class='detail-nav {{navSolid ? "solid" : ""}}'>
+  <view class="bar-material"><view class="bm-blur1"></view><view class="bm-blur2"></view><view class="bm-blur3"></view><view class="bm-tint"></view></view>
+  <view class='nav-back' bindtap='navBack' aria-role='button' aria-label='返回'><text class='iconfont icon-chevron-left nav-back-chevron'></text></view>
+  <view class='nav-title'>{{cat.name}}</view>
+</view>
+
 <!-- 猫猫状态标签：文案与色调统一由 catStatus.wxs 产出 -->
 <wxs src="/utils/catStatus.wxs" module="cs" />
 
 <!-- 这是一张画布 -->
 <canvas style="width: 2000px; height: 2000px; border: 3rpx solid red; left: 1000000px; position: fixed;" canvas-id="bigPhoto"></canvas>
 
-<!-- 背景下拉看到黄色块 -->
-<view id='bg-yellow' style='{{hideBgBlock? "background-color: transparent;": ""}}'></view>
 <!-- 整个页面容器 -->
 <scroll-view id='container' scroll-y="1" bindscrolltolower='loadMoreAlbum' enable-back-to-top="true" bindscroll="bindContainerScroll">
-  <!-- 半圆形下面的白底块 -->
-  <view id='bg-big-circle'></view>
-  <!-- 这是黄色的半圆形 -->
-  <view id='big-circle'></view>
-
-  <swiper indicator-dots='{{false}}' bindchange='swiperLast' previous-margin='60rpx' next-margin='60rpx' circular="true">
+  <!-- 精选照片铺满顶部（高度与 js 里的 HERO_HEIGHT_RPX 一致），底部圆角 -->
+  <view class='hero'>
+  <swiper class='hero-swiper' indicator-dots='{{cat.photo.length > 1}}' indicator-color='rgba(255, 255, 255, 0.45)' indicator-active-color='#ffffff' bindchange='swiperLast' circular="true">
     <!-- 无精选照片时，展示默认图 -->
     <block wx:if="{{cat.photo && cat.photo.length}}">
       <swiper-item class="best-photo" wx:for='{{cat.photo}}' wx:key="_id" bindtap='bindTapPhoto' data-index="{{item.index}}" data-kind='best'>
-        <image bindload='bindImageLoaded' mode='aspectFill' src='{{item.photo_compressed || item.photo_id}}'></image>
-        <item class="like-count" wx:if="{{item.like_count}}">
+        <image bindload='bindImageLoaded' mode='aspectFill' src='{{th.thumb(item.photo_compressed || item.photo_id, 1080, thumbOn)}}'></image>
+        <view class="like-count" wx:if="{{item.like_count}}">
           <image class="like-logo" mode='aspectFill' src="/pages/public/images/button/heart.png"></image>
           <text>{{item.like_count}}</text>
-        </item>
+        </view>
       </swiper-item>
     </block>
     <block wx:else>
@@ -30,6 +38,7 @@
       </swiper-item>
     </block>
   </swiper>
+  </view>
 
   <view class='info' id='info-box'>
     <view class="identity">
@@ -40,16 +49,25 @@
       </block>
       <view class='count first' bindtap="showPopTip" wx:if="{{cat.popularity != undefined}}" data-tip="{{text_cfg.detail_cat.popularity_tip}}">
         <view class='iconfont icon-fire'></view>
-        <text> {{(cat.popularity || 0) + (cat.photo_count_total || 0) * photoPopWeight}}</text>
+        <text> {{hot}}</text>
+      </view>
+      <!-- 照片 → 点赞 → 便利贴：与首页卡片的三个计数同序。
+           照片数优先用 albumMax（下面相册标题「共 X 张」用的就是这个实时 count），
+           否则定时任务滞后时会和标题自相矛盾；albumMax 还没到时用 cat 上的缓存值兜底 -->
+      <view class='count photo'>
+        <view class='iconfont icon-photo'></view>
+        <text> {{albumMax || cat.photo_count_total || 0}}</text>
+      </view>
+      <view class='count like'>
+        <view class='iconfont icon-heart'></view>
+        <text> {{cat.like_count || 0}}</text>
       </view>
       <view class='count comment' bindtap="toComment">
         <view class='iconfont icon-chat'></view>
         <text> {{cat.comment_count || 0}}</text>
       </view>
-      <view class='count comment follow {{followedCat ? "followed" : ""}}' bindtap="followCat">
-        <view class='iconfont icon-heart'></view>
-        <text> {{cat.follow_count || 0}}</text>
-      </view>
+      <!-- 关注数已去掉：关注/取关的入口在右下角工具岛，这里再摆一个数字
+           既重复又要为它单独 count 一次 user 集合 -->
     </view>
 
     <view class="tags">
@@ -63,7 +81,7 @@
     </view>
 
     <!-- 领养入口：寻找领养中时展示 -->
-    <button class="form-button with-icon adopt-banner" wx:if="{{cat.adopt === 2}}" bindtap="toApplyAdoption" aria-label="申请领养">
+    <button class="form-button with-icon adopt-banner" wx:if="{{cat.adopt === 2 && canAdopt}}" bindtap="toApplyAdoption" aria-label="申请领养">
       <text class="iconfont icon-home"></text>
       <text>我在等一个家，点我申请领养</text>
     </button>
@@ -76,7 +94,7 @@
             <view class="iconfont icon-id"></view>
             猫猫档案
           </view>
-          <view class="badge-all" bindtap="bindTapFeedback">{{text_cfg.detail_cat.button_feedback}}</view>
+          <view class="badge-all" wx:if="{{canFeedback}}" bindtap="bindTapFeedback">{{text_cfg.detail_cat.button_feedback}}</view>
         </view>
         <view class='item long' wx:if="{{cat.nickname && cat.nickname.length > 0}}">
           <view class='label'>
@@ -124,7 +142,7 @@
             <view class='label-block'></view>
             {{text_cfg.detail_cat.label_rating}} （共{{cat.rating.count || 0}}条）
             <view class="rating-actions">
-              <view class="badge-all" bindtap="bindRating">我要评分</view>
+              <view class="badge-all" wx:if="{{canRating}}" bindtap="bindRating">我要评分</view>
               <view class="badge-all" bindtap="bindDetailRating">{{showDetailRating ? '折叠详情' : '展开详情'}}</view>
             </view>
           </view>
@@ -227,7 +245,7 @@
         <scroll-view scroll-x="1" class="relations">
           <view class="cat-strip-content">
             <view class="relation-block" wx:for="{{cat.relations}}" wx:key="_id" bindtap="toRelationCat" data-cat_id="{{item.cat._id}}" hover-class="tap">
-              <image class="relation-cat-avatar" src='{{item.cat.avatar.photo_compressed || item.cat.avatar.photo_id}}' mode="aspectFill"></image>
+              <image class="relation-cat-avatar" src='{{th.thumb(item.cat.avatar.photo_compressed || item.cat.avatar.photo_id, 200, thumbOn)}}' mode="aspectFill"></image>
               <view class="relation-name">{{item.alias || item.type}}</view>
               <view class="relation-cat-name">{{item.cat.name}}</view>
             </view>
@@ -246,17 +264,10 @@
   <!-- scroll-view包裹下sticky失效，再套个view作父容器 -->
   <view class="card">
     <view class='big-header'>
-      <image class='avatar' mode='aspectFill' src='{{cat.avatar.photo_compressed || cat.avatar.photo_id}}'></image>
+      <image class='avatar' mode='aspectFill' src='{{th.thumb(cat.avatar.photo_compressed || cat.avatar.photo_id, 200, thumbOn)}}'></image>
       <view class='name-and-count'>
         <view class='name'>{{cat.name}}的相册</view>
         <view class='count'>共{{albumMax}}张照片</view>
-      </view>
-
-      <view class='album-tools' wx:if="{{canUpload}}">
-        <view class='tool' hover-class='tool-hover' bindtap="bindAddPhoto">
-          <image class='tool-icon' mode='aspectFit' src='/pages/public/images/button/addPhoto.svg'></image>
-          <view class='tool-text'>上传喵照</view>
-        </view>
       </view>
 
       <view class='sort-button'>
@@ -278,11 +289,11 @@
           <view wx:if='{{albumBlock.age[0] >= 0 && albumBlock.age[1] >= 0}}' class='age'>{{albumBlock.age[0]}}岁{{albumBlock.age[1]}}个月</view>
         </view>
         <view class="album-image" wx:for="{{albumBlock.photos}}" wx:key="_id" bindtap='bindTapPhoto' data-index="{{item.index}}" data-kind='album'>
-          <image mode='aspectFill' class="alb-image" lazy-load='true' src='{{item.photo_compressed || item.photo_id}}'></image>
-          <item class="like-count" wx:if="{{item.like_count}}">
+          <image mode='aspectFill' class="alb-image" lazy-load='true' src='{{th.thumb(item.photo_compressed || item.photo_id, 400, thumbOn)}}'></image>
+          <view class="like-count" wx:if="{{item.like_count}}">
             <image class="like-logo small" mode='aspectFill' src="/pages/public/images/button/heart.png"></image>
             <text>{{item.like_count}}</text>
-          </item>
+          </view>
         </view>
       </view>
 
@@ -290,10 +301,55 @@
         {{bottomText}}
       </view>
     </view>
+
+    <!-- 相似猫：翻完相册后的顺延推荐，没命中时不占位置 -->
+    <view class="similar-cats" wx:if="{{similarCats.length}}">
+      <view class="similar-head">
+        <view class="similar-title">也许你还喜欢</view>
+        <view class="similar-sub">同校区 · 同花色</view>
+      </view>
+      <view class="similar-list">
+        <view class="similar-item" wx:for="{{similarCats}}" wx:key="_id" bindtap="clickSimilarCat" data-id="{{item._id}}" aria-role="button" aria-label="{{item.name}}">
+          <image class="similar-pic" mode="aspectFill" lazy-load="{{true}}" src="{{item.photo}}"></image>
+          <view class="similar-name">{{item.name}}</view>
+          <view class="similar-meta">{{item.area || item.campus || '-'}}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 给右下角工具岛让位：滚到最底时「没有更多」那行不会被压住 -->
+    <view class="tool-island-tail"></view>
   </view>
   <!-- album end -->
 
 </scroll-view>
+
+<!-- 右下角工具岛：关注动态 / 便利贴墙 / 上传喵照，一行三格。
+     详情页没有 tabBar，只需避让底部安全区；层级压在导航(40)之上、相册预览(1000)与弹层之下。
+     便利贴、上传各自受 checkCanComment / checkCanUpload 控制，关掉时连分隔线一起收，不留空格子 -->
+<view class="tool-island" wx:if="{{!showGallery}}">
+  <view class="island-seg island-seg-follow {{followedCat ? 'followed' : ''}}" hover-class="island-seg-hover" hover-stay-time="80"
+        bindtap="followCat" aria-role="button" aria-label="{{followedCat ? '已关注，点此取消关注' : '关注这只猫的动态'}}">
+    <text class="iconfont {{followedCat ? 'icon-heart-filled' : 'icon-heart'}} island-ico"></text>
+    <text class="island-t">{{followedCat ? '已关注' : '关注'}}</text>
+  </view>
+  <block wx:if="{{canComment}}">
+    <view class="island-sep"></view>
+    <view class="island-seg" hover-class="island-seg-hover" hover-stay-time="80"
+          bindtap="toComment" aria-role="button" aria-label="看这只猫的便利贴">
+      <text class="iconfont icon-chat island-ico"></text>
+      <text class="island-t">便利贴</text>
+    </view>
+  </block>
+  <block wx:if="{{canUpload}}">
+    <view class="island-sep"></view>
+    <view class="island-seg primary" hover-class="island-seg-hover" hover-stay-time="80"
+          bindtap="bindAddPhoto" aria-role="button" aria-label="上传喵照">
+      <text class="iconfont icon-camera island-ico"></text>
+      <text class="island-t">上传</text>
+    </view>
+  </block>
+</view>
 
 <mp-gallery show="{{showGallery}}" gallery-photos="{{galleryPhotos}}" img-compressed-urls="{{imgCompressedUrls}}" img-urls="{{imgUrls}}" current="{{currentImg}}" hide-on-click="{{true}}" cat="{{cat}}" bindchange="bindGalleryChange" bindlikecountchanged="likeCountChanged"></mp-gallery>
 

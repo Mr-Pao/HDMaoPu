@@ -1,10 +1,13 @@
 {
   "usingComponents": {
+    "page-nav": "/components/pageNav/pageNav",
     "cat-chip": "/components/catChip/catChip"
   },
   "navigationBarTitleText": "公告详情",
+  "navigationStyle": "custom",
   "enablePullDownRefresh": true,
-  "backgroundColor": "#ffffff",
-  "backgroundColorTop": "#ffffff",
+  "backgroundColor": "#f7f6f4",
+  "backgroundColorTop": "#f7f6f4",
+  "backgroundColorBottom": "#f7f6f4",
   "backgroundTextStyle": "dark"
 }

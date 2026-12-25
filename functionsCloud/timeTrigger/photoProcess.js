@@ -94,7 +94,7 @@ module.exports = async (ctx) => {
     const photo = photos[i];
     const photoStart = Date.now();
     try {
-      const res = await processOne(ctx, photo);
+      const res = await processOne(ctx, photo, Math.min(HTTP_TIMEOUT_MS, Math.max(1000, left - 2000)));
       const elapsed = Date.now() - photoStart;
       perPhotoTimings.push({ _id: photo._id, elapsed_ms: elapsed });
       results.push({ _id: photo._id, ok: true, elapsed_ms: elapsed, ...res });
@@ -141,7 +141,7 @@ module.exports = async (ctx) => {
 };
 
 // 处理单张照片（含 COS 私有桶签名 + 本地压缩渲染）
-async function processOne(ctx, photo) {
+async function processOne(ctx, photo, ioTimeoutMs = HTTP_TIMEOUT_MS) {
   if (!photo.photo_id) {
     throw new Error('photo_id 缺失');
   }
@@ -149,7 +149,7 @@ async function processOne(ctx, photo) {
 
   // 1) 下载原图（私有桶先签名，再自己 axios 拉 Buffer）
   const readableUrl = await signCosUrlIfNeeded(ctx, photo.photo_id);
-  const rawBuf = await downloadImage(readableUrl);
+  const rawBuf = await downloadImage(readableUrl, ioTimeoutMs);
   const original = _imageOps.decode(rawBuf);
   const width = original.width;
   const height = original.height;
@@ -164,7 +164,7 @@ async function processOne(ctx, photo) {
   // 3) 上传
   const uuid = generateUUID();
   const compressedName = `/compressed/${uuid}.jpg`;
-  const compressedUpload = await uploadBuffer(ctx, compressedBuffer, compressedName);
+  const compressedUpload = await uploadBuffer(ctx, compressedBuffer, compressedName, ioTimeoutMs);
 
   // 4) 回写数据库
   await ctx.cloud.db.collection('photo').updateOne({
@@ -183,13 +183,13 @@ async function processOne(ctx, photo) {
 }
 
 // 下载图片成 Buffer（自己控制超时 / 状态码，便于定位是网络还是解码的问题）
-async function downloadImage(url) {
+async function downloadImage(url, timeoutMs = HTTP_TIMEOUT_MS) {
   loadHeavyDeps(); // ensure axios loaded
   const resp = await _axios.get(url, {
     responseType: 'arraybuffer',
     maxContentLength: Infinity,
     maxBodyLength: Infinity,
-    timeout: HTTP_TIMEOUT_MS,
+    timeout: timeoutMs,
     validateStatus: () => true
   });
   if (resp.status < 200 || resp.status >= 300) {
@@ -242,7 +242,7 @@ function parseCosUrl(url) {
 }
 
 // 走 unionOp 的 getURL 拿 minio 预签名 post 凭证，再上传 buffer
-async function uploadBuffer(ctx, buffer, cloudPath) {
+async function uploadBuffer(ctx, buffer, cloudPath, timeoutMs = HTTP_TIMEOUT_MS) {
   loadHeavyDeps(); // ensure axios/form-data loaded
   const presign = await ctx.cloud.function.invoke('unionOp', {
     fileName: cloudPath,
@@ -267,7 +267,7 @@ async function uploadBuffer(ctx, buffer, cloudPath) {
     headers: form.getHeaders(),
     maxBodyLength: Infinity,
     maxContentLength: Infinity,
-    timeout: HTTP_TIMEOUT_MS,
+    timeout: timeoutMs,
     validateStatus: () => true
   });
 

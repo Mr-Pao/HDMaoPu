@@ -13,11 +13,33 @@
 <!-- 压缩图片用 -->
 <canvas style="width: 1000px; height: 1000px; border: 1px solid red; left: 100000px; position: fixed;" id="canvasForCompress" type="2d"></canvas>
 
-<image class="bgImg" src="/pages/public/images/system/background.svg"></image>
+<!-- 背景猫咪插画：aspectFill 让它裁切铺满整屏（不留边），
+     用的是加深版资源 background-strong.svg -->
+<image class="bgImg" src="/pages/public/images/system/background-strong.svg" mode="aspectFill"></image>
 
-<view id="positionWrapper" class="{{catList.length ? 'flowUp' : ''}}">
+<view class="page-root" style="{{navVars}}">
 
-  <view id="photoBox" class="content-card">
+  <!-- 自绘导航栏（navigationStyle: custom）：英文小标题 + 大标题，和喵友圈/猫抓板同一套。
+       胶囊位置机型各异，尺寸由 JS 算好挂在 --cap-* / --nav-* 上。 -->
+  <view class="nav-bar {{navScrolled ? 'scrolled' : ''}}">
+    <view class="bar-material bar-material--solid"><view class="bm-blur1"></view><view class="bm-blur2"></view><view class="bm-blur3"></view><view class="bm-tint"></view></view>
+    <!-- 返回：和右侧系统胶囊同高、左右对称留边。
+         字形来自 .icon-chevron-left:before，外层类只管尺寸和居中 -->
+    <view class="nav-back" bindtap="navBack" aria-role="button" aria-label="返回">
+      <text class="icon-chevron-left nav-back-chevron"></text>
+    </view>
+    <view class="nav-l">
+      <text class="nav-k">{{text_cfg.recognize.nav_kicker}}</text>
+      <text class="nav-t">{{text_cfg.recognize.page_title}}</text>
+    </view>
+  </view>
+  <view class="nav-spacer"></view>
+
+<view id="positionWrapper">
+
+  <!-- 取景 / 照片：取景时拉到 3:4 占住大半屏，有照片后收到 4:3，
+       出结果再压到 352rpx 把位置让给候选列表。 -->
+  <view id="photoBox" class="content-card {{photoPath ? '' : 'shooting'}} {{catList.length ? 'compact' : ''}}">
     <view id="previewArea">
       <!-- 无摄像头权限 -->
       <view wx:if="{{!cameraAuth && !photoPath}}" id="authTips">
@@ -26,8 +48,8 @@
       </view>
       <!-- 相机取景预览 -->
       <camera wx:if="{{cameraAuth && !photoPath}}" device-position="{{devicePosition}}" resolution="high" frame-size="large" flash="off" id="cameraPreview"></camera>
-      <!-- 拍照/选图结果预览 -->
-      <view wx:if="{{photoPath}}" id="photoPreview" style="background-image: url('data:image/png;base64,{{photoBase64}}');" bindtap="tapPreview"></view>
+      <!-- 拍照/选图结果预览：直接显示本地临时路径，不再拼 base64 背景图 -->
+      <image wx:if="{{photoPath}}" id="photoPreview" mode="aspectFit" src="{{photoPath}}" bindtap="tapPreview"></image>
 
       <!-- 重新选图按钮 -->
       <button wx:if="{{photoPath}}" id="resetButton" class="form-button compact with-icon" bindtap="reset">
@@ -38,8 +60,38 @@
     <!-- 拍照/选图前功能栏 -->
     <view id="cameraControll" class="{{photoPath ? 'shrink' : ''}}">
       <image class='btn' bindtap='choosePhoto' src='/pages/packageA/pages/images/recognize/choose.png'></image>
-      <button id="shutter" disabled="{{!cameraAuth}}" bindtap="takePhoto"></button>
+      <button id="shutter" bindtap="takePhoto"></button>
       <image class='btn' bindtap='reverseCamera' src='/pages/packageA/pages/images/recognize/reverse.png'></image>
+    </view>
+  </view>
+
+  <!-- 取景时的一句话提示：框这么大，得告诉人往框里放什么 -->
+  <view class="shoot-hint" wx:if="{{!photoPath}}">整只猫放进框里，正脸朝镜头，别背光</view>
+
+  <!-- 识别中：卡内进度，不再盖一层全屏 loading。
+       进度条是来回扫的（表示「在跑」），不编「8/22 只」这种拿不到的数字。 -->
+  <view id="scanBox" class="content-card" wx:if="{{recognizing}}">
+    <view class="scan-head">
+      <text class="scan-title">正在比对猫谱</text>
+      <text class="scan-stage">{{scanStage}}</text>
+    </view>
+    <view class="scan-meter">
+      <view class="scan-meter-fill"></view>
+    </view>
+    <!-- 骨架：先占住两行的位置，结果出来时高度不会突然跳一大截 -->
+    <view class="scan-skeleton">
+      <view class="scan-skeleton-avatar"></view>
+      <view class="scan-skeleton-lines">
+        <view class="scan-skel-line w40"></view>
+        <view class="scan-skel-line w60"></view>
+      </view>
+    </view>
+    <view class="scan-skeleton">
+      <view class="scan-skeleton-avatar"></view>
+      <view class="scan-skeleton-lines">
+        <view class="scan-skel-line w40"></view>
+        <view class="scan-skel-line w60"></view>
+      </view>
     </view>
   </view>
 
@@ -49,71 +101,72 @@
       <image mode='aspectFit' class='icon' src='/pages/packageA/pages/images/recognize/tip.png'></image>
       <text>{{text_cfg.recognize.no_cat_tip}}</text>
     </view>
-    <view class="section-title" wx:if="{{resultTitle}}">{{resultTitle}}</view>
+    <view class="section-title" wx:if="{{!catList.length && resultTitle}}">{{resultTitle}}</view>
 
-    <view class="filter" wx:if="{{catList.length}}">
-      <picker bindchange="catFilter" data-type="campus" value="{{campusIndex}}" range="{{campusList}}">
-        <view class="picker chip">
-          <view class="type">
-            {{campusList[campusIndex]}}
-          </view>
-          <text class="iconfont icon-arrow-down" aria-hidden="true"></text>
-        </view>
-      </picker>
-      <picker bindchange="catFilter" data-type="colour" value="{{colourIndex}}" range="{{colourList}}">
-        <view class="picker chip">
-          <view class="type">
-            {{colourList[colourIndex]}}
-          </view>
-          <text class="iconfont icon-arrow-down" aria-hidden="true"></text>
-        </view>
-      </picker>
-    </view>
-
-    <view wx:for="{{catList}}" wx:key="_id" class="cat-card press-row" hover-class="press-row-hover" data-cat-id="{{item._id}}" bindtap="tapCatCard">
-      <image class="cat-avatar" mode="aspectFill" src="{{item.photo.photo_compressed}}"></image>
-      <view class="cat-info">
-        <view class='line first'>
-          <view class="cat-name-group">
-            <text class='cat-name'>{{item.name}}</text>
-            <block wx:if='{{item.gender}}'>
-              <image mode='aspectFill' class='gender' wx:if='{{item.gender === "公"}}' src="/pages/public/images/card/card/male.png"></image>
-              <image mode='aspectFill' class='gender' wx:if='{{item.gender === "母"}}' src="/pages/public/images/card/card/female.png"></image>
-            </block>
-          </view>
-          <view class="cat-status-rows" aria-label="{{cs.label(cs.list(item, 'recognize', text_cfg, adopt_desc))}}">
-            <view wx:for="{{cs.rows(item, 'recognize', text_cfg, adopt_desc)}}" wx:for-item="row" wx:key="key"
-                  class="cat-status-list cat-status-joined">
-              <view wx:for="{{row.items}}" wx:for-item="status" wx:key="key"
-                    class="tag cat-status-tag status-{{status.tone}}"><text>{{status.text}}</text></view>
+    <block wx:if="{{catList.length}}">
+      <!-- 标题与筛选挤一行：候选卡本身就是横滑的，纵向空间要省给它们 -->
+      <view class="res-head">
+        <text class="res-count">找到 {{catList.length}} 个候选</text>
+        <view class="filter">
+          <picker bindchange="catFilter" data-type="campus" value="{{campusIndex}}" range="{{campusList}}">
+            <view class="picker chip">
+              <view class="type">{{campusList[campusIndex]}}</view>
+              <text class="iconfont icon-arrow-down" aria-hidden="true"></text>
             </view>
+          </picker>
+          <picker bindchange="catFilter" data-type="colour" value="{{colourIndex}}" range="{{colourList}}">
+            <view class="picker chip">
+              <view class="type">{{colourList[colourIndex]}}</view>
+              <text class="iconfont icon-arrow-down" aria-hidden="true"></text>
+            </view>
+          </picker>
+        </view>
+      </view>
+
+      <!-- 竖排候选列表：一屏摊开全部候选，第一行（最像）是主色描边 + 浅绿底 -->
+      <view class="res-list">
+        <view wx:for="{{catList}}" wx:key="_id"
+              class="res-row {{index === 0 ? 'top' : ''}}"
+              hover-class="res-row-hover" hover-stay-time="80"
+              data-cat-id="{{item._id}}"
+              bindtap="tapCatCard"
+              aria-label="{{item.name}}，{{cs.label(cs.list(item, 'recognize', text_cfg, adopt_desc))}}，匹配 {{m1.toFixed(100 * item.prob, 1)}}%">
+          <view class="res-avatar">
+            <image wx:if="{{item.photo}}" mode="aspectFill" src="{{item.photo.photo_compressed || item.photo.photo_id}}" webp="true"></image>
+            <image wx:else class="res-avatar-fallback" mode="aspectFit" src="/pages/public/images/card/card/cat.png"></image>
+          </view>
+          <view class="res-info">
+            <view class="res-name-line">
+              <text class="res-name">{{item.name}}</text>
+              <text class="res-best" wx:if="{{index === 0 && catList.length > 1}}">最像</text>
+            </view>
+            <view class="res-meta">{{item.meta || '-'}}</view>
+          </view>
+          <view class="res-prob {{index === 0 ? '' : 'dim'}}">
+            <text class="res-num">{{m1.toFixed(100 * item.prob, 1)}}</text>
+            <text class="res-unit">%</text>
           </view>
         </view>
-        <view class='line cat-desc'>
-          <image mode='aspectFit' class='icon' src='/pages/public/images/card/card/cat.png'></image>
-          <text class="characteristics">{{item.colour}}猫</text>
-        </view>
-        <view class='line cat-desc'>
-          <image mode='aspectFit' class='icon' src='/pages/public/images/card/card/pos.png'></image>
-          <text>{{(item.campus + item.area) || '-'}}</text>
-        </view>
       </view>
-      <view class="rank-ticket prob {{index < 3 ? 'rank-ticket-' + (index + 1) : 'prob-secondary'}}" aria-label="匹配概率{{m1.toFixed(100 * item.prob, 1)}}%">
-        <view class="rank-ticket-label" wx:if="{{index < 3}}">TOP 0{{index + 1}}</view>
-        <view class="rank-ticket-value">
-          <text class="rank-ticket-number">{{m1.toFixed(100 * item.prob, 1)}}</text><text class="rank-ticket-unit">%</text>
-        </view>
-        <view class="prob-meter" wx:if="{{index < 3}}">
-          <view class="prob-meter-fill" style="width: {{100 * item.prob}}%;"></view>
-        </view>
-      </view>
+
+      <view class="content-note footnote">{{text_cfg.recognize.bottom_tip}}</view>
+    </block>
+
+    <!-- 都不是？上报新喵：认不出来时这里就是唯一出路，认出别的猫时也给个出口。
+         有照片就代表查过一次了，所以用 photoPath 而不是 catList.length 判断。 -->
+    <view class="report-card" wx:if="{{photoPath}}">
+      <view class="report-hint">{{text_cfg.recognize.report_card_tip}}</view>
+      <view class="report-link" bindtap="tapReportNewCat">{{text_cfg.recognize.report_new_tip}}</view>
     </view>
-    <view class="content-note footnote" wx:if="{{catList.length}}">{{text_cfg.recognize.bottom_tip}}</view>
+
+    <button class="form-button medium reshoot-btn" wx:if="{{photoPath}}" bindtap="reset">{{text_cfg.recognize.reshoot_btn}}</button>
   </view>
 
-  <view id="adBox" wx:if="{{catList.length && showResultBox && showAdBox}}">
+  <view id="adBox" wx:if="{{canAds && catList.length && showResultBox && showAdBox}}">
     <view class="ad-tip content-note">{{text_cfg.recognize.ad_tip}}</view>
     <ad unit-id="{{ad.banner}}" ad-intervals="30" bindload="adLoad" binderror="adError" bindclose="adClose"></ad>
   </view>
 
 </view><!-- positionWrapper -->
+
+</view><!-- page-root -->

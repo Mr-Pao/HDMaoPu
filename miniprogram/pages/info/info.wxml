@@ -3,6 +3,7 @@
 <view class='mina-info' style='padding-top: {{statusBarHeight + 12}}px;'>
   <image src='{{logo_img}}' bindtap="showMpCode" show-menu-by-longpress="1"></image>
   <view class='title'>{{text_cfg.app_name}}</view>
+  <view class='app-version'>{{app_version}}</view>
   <view class='dev'><text>{{text_cfg.info.slogan}}</text></view>
   
   <!-- 数据看板 -->
@@ -38,16 +39,17 @@
 
 <!-- 卡片布局 -->
 <view class="card-container">
-  <block wx:for="{{cards}}" wx:key="label">
-    <button wx:if="{{item.contact}}" class="card contact-btn" open-type="contact" hover-class="none">
+  <block wx:for="{{cards}}" wx:key="label" wx:if="{{!item.needAchievement || canAchievement}}">
+    <button wx:if="{{item.contact}}" class="card contact-btn {{item.css}}" open-type="contact" hover-class="none">
       <view class="icon-wrap">
-        <image class="icon" src="{{item.icon}}"></image>
+        <!-- aspectFit：部分图标不是正方形（如借来的相框 1178x1024），默认 scaleToFill 会被拉变形 -->
+        <image class="icon" mode="aspectFit" src="{{item.icon}}"></image>
       </view>
       <view class="card-text">{{item.label}}</view>
     </button>
     <view wx:else class="card {{item.css}}" bindtap='clickbtn' data-to='{{item.path}}'>
       <view wx:if="{{item.icon}}" class="icon-wrap">
-        <image class="icon" src="{{item.icon}}"></image>
+        <image class="icon" mode="aspectFit" src="{{item.icon}}"></image>
         <view wx:if="{{item.dot && nums[item.dot]}}" class="icon-dot"></view>
       </view>
       <view class="card-text">{{item.label}}</view>

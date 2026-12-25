@@ -140,19 +140,26 @@ module.exports = async (ctx) => {
       return { result: false, msg: `未知操作: ${op}` };
     }
 
-    // 执行写入
-    console.log('正在更新本猫：', sourceCat._id, 'Relations:', sourceRelNew.length);
-    // 写入
-    await db.collection('cat').updateOne({ _id: sourceCat._id }, { $set: { relations: sourceRelNew } });
-
+    // 乐观锁：关系数组整体写回前必须确认版本未变化，避免并发编辑互相覆盖。
+    const sourceVersion = sourceCat.relationVersion || 0
+    const targetVersion = targetCat.relationVersion || 0
+    const { result: sourceClaim } = await db.collection('cat').updateOne(
+      { _id: sourceCat._id, relationVersion: sourceVersion },
+      { $set: { relations: sourceRelNew }, $inc: { relationVersion: 1 } }
+    )
+    if (!sourceClaim || !sourceClaim.matchedCount) return { result: false, msg: '关系已被其他编辑修改，请刷新重试' }
     try {
-      console.log('更新目标对象:', targetCat._id, 'Relations:', targetRelNew.length);
-      await db.collection('cat').updateOne({ _id: targetCat._id }, { $set: { relations: targetRelNew } });
+      const { result: targetClaim } = await db.collection('cat').updateOne(
+        { _id: targetCat._id, relationVersion: targetVersion },
+        { $set: { relations: targetRelNew }, $inc: { relationVersion: 1 } }
+      )
+      if (!targetClaim || !targetClaim.matchedCount) throw new Error('target relation version changed')
     } catch (err2) {
-      console.error('目标对象更新失败，回滚到：', err2);
-      // 回滚
-      await db.collection('cat').updateOne({ _id: sourceCat._id }, { $set: { relations: sourceRelOrig } });
-      return { result: false, msg: '写入目标猫失败，已回滚', error: String(err2) };
+      await db.collection('cat').updateOne(
+        { _id: sourceCat._id, relationVersion: sourceVersion + 1 },
+        { $set: { relations: sourceRelOrig }, $inc: { relationVersion: 1 } }
+      )
+      return { result: false, msg: '关系冲突，已回滚，请刷新重试' }
     }
 
     return { 

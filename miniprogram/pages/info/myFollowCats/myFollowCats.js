@@ -89,13 +89,14 @@ Page({
   async loadFollowCats() {
     let { openid } = this.data.user;
     // 获取用户的关注列表
-    const followCatIds = (await app.cloud.db.collection('user').findOne({
+    const userRecord = (await app.cloud.db.collection('user').findOne({
       openid: openid
     }, {
       projection: {
         followCats: 1
       }
-    })).result.followCats;
+    })).result;
+    const followCatIds = Array.isArray(userRecord && userRecord.followCats) ? userRecord.followCats : [];
 
     console.log(followCatIds);
 
@@ -123,23 +124,16 @@ Page({
     this.jsData.updatingFollowCats = true;
 
     let { unfollowed, catid, index } = e.currentTarget.dataset;
-    let res = await api.updateFollowCats({
-      updateCmd: unfollowed ? "add" : "del",
-      catId: catid,
-    });
-
-    let { followCount } = this.data;
-    followCount += unfollowed ? 1 : -1;
-
-    this.setData({
-      [`followCats[${index}].unfollowed`]: !unfollowed,
-      followCount
-    });
-
-    wx.showToast({
-      title: `${unfollowed ? "关注" : "取关"}${res ? "成功" : "失败"}`,
-      icon: res ? "success" : "error"
-    });
-    this.jsData.updatingFollowCats = false;
+    try {
+      const res = await api.updateFollowCats({ updateCmd: unfollowed ? 'add' : 'del', catId: catid });
+      if (!res || res.ok === false || res.result === false) throw new Error((res && res.msg) || '操作失败');
+      const followCount = Math.max(0, this.data.followCount + (unfollowed ? 1 : -1));
+      this.setData({ [`followCats[${index}].unfollowed`]: !unfollowed, followCount });
+      wx.showToast({ title: `${unfollowed ? '关注' : '取关'}成功`, icon: 'success' });
+    } catch (e) {
+      wx.showToast({ title: e.message || '操作失败', icon: 'none' });
+    } finally {
+      this.jsData.updatingFollowCats = false;
+    }
   }
 })

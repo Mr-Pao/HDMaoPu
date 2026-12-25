@@ -1,0 +1,11 @@
+<!-- 二级页 / tab 页自定义导航栏：标题靠左、和胶囊同一行（与猫谱首页 .nav-title 同款）；
+     内容滚到导航栏下方后淡入滚动边缘材质（.bar-material 结构见 app.wxss）。
+     overlay：不占位——页面让滚动内容铺到屏幕顶部，自己在内容顶部留出 headerH（见 bind:metrics）；
+     accessory 插槽：标题行下方的附加栏（如榜单的频道切换），和标题行一起浮在内容上方、共用一层材质 -->
+<view class="nt-bar {{scrolled ? 'scrolled' : ''}}" style="height: {{navH + accPx}}px;">
+  <view class="bar-material"><view class="bm-blur1"></view><view class="bm-blur2"></view><view class="bm-blur3"></view><view class="bm-tint"></view></view>
+  <view class="nt-title" style="top: {{capTop}}px; height: {{capH}}px; right: {{sideW}}px;" aria-role="heading">{{title}}</view>
+  <view class="nt-trailing" style="top: {{capTop}}px; height: {{capH}}px; right: {{sideW}}px;"><slot></slot></view>
+  <view class="nt-accessory" wx:if="{{accPx}}" style="top: {{navH}}px; height: {{accPx}}px;"><slot name="accessory"></slot></view>
+</view>
+<view wx:if="{{!overlay}}" class="nt-spacer" style="height: {{navH + accPx}}px;"></view>

@@ -16,8 +16,8 @@ const AGGS = {
 async function findAll(collection, query = {}, options = {}) {
   const { result: total } = await collection.count(query);
   const rows = [];
-  while (rows.length < total) {
-    const { result } = await collection.find(query, { ...options, skip: rows.length, limit: 100 });
+  for (let round = 0; rows.length < total && round < 10000; round++) {
+    const { result } = await collection.find(query, { ...options, skip: rows.length, limit: 100, sort: options.sort || { _id: 1 } });
     if (!result || !result.length) break;
     rows.push(...result);
   }

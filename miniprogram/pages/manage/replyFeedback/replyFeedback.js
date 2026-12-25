@@ -20,7 +20,7 @@ Page({
    * 生命周期函数--监听页面加载
    */
   onLoad: async function (options) {
-    if (checkAuth(this, 1)) {
+    if (await checkAuth(this, 1)) {
       await this.reload(options);
     }
   },
@@ -29,9 +29,11 @@ Page({
     wx.showLoading({
       title: '加载中...',
     });
+    try {
     var { result } = await app.cloud.db.collection('feedback').findOne({
       _id: options.fb_id
     })
+    if (!result) { wx.hideLoading(); return; }
     if (!result.userInfo) {
       result.userInfo = (await getUserInfo(result.openid)).userInfo;
     }
@@ -41,6 +43,10 @@ Page({
       feedback: result
     });
     wx.hideLoading();
+    } catch (e) {
+      wx.hideLoading();
+      wx.showToast({ title: '反馈加载失败', icon: 'none' });
+    }
   },
 
   bindInput(e) {
@@ -51,6 +57,7 @@ Page({
   },
 
   async bindReply(e) {
+    if (this.jsData && this.jsData.replying) return;
     var submitData = e.detail.value;
     if (!submitData.replyInfo) {
       wx.showToast({
@@ -66,28 +73,23 @@ Page({
 
     if (res.confirm) {
       console.log('确认提交回复');
+      this.jsData = this.jsData || {};
+      this.jsData.replying = true;
       wx.showLoading({
         title: '正在提交...',
         mask: true
       });
-      console.log("open_id:", this.data.feedback._openid)
-      console.log("feedback_id:",  this.data.feedback._id)
-      let res = await sendReplyNotice(this.data.feedback._openid, this.data.feedback._id);
-      console.log("res:", res)
-      console.log("[bindReply] - sendReplyNotice res", res);
-      console.log("code:", res.apiResponse.errCode)
+      try {
+      const res = await sendReplyNotice(this.data.feedback._openid, this.data.feedback._id);
+      const errCode = res && res.apiResponse && res.apiResponse.errCode;
       const that = this;
-      if (res.apiResponse.errCode == 0) {
+      if (errCode === 0) {
         // 记录一下回复的内容和时间
-        await api.curdOp({
-          operation: 'update',
-          collection: "feedback",
-          item_id: that.data.feedback._id,
-          data: {
-            replyDate: api.getDate(),
-            replyInfo: submitData.replyInfo,
-          }
+        const saved = await api.curdOp({
+          operation: 'update', collection: 'feedback', item_id: that.data.feedback._id,
+          data: { replyDate: api.getDate(), replyInfo: submitData.replyInfo },
         });
+        if (!saved || saved.ok === false) throw new Error('回复内容保存失败');
 
         // 直接调用标记为已处理函数，避免网络延迟导致的重回复bug   
         // dataTime : 2025/09/05 20:53 
@@ -110,7 +112,7 @@ Page({
             setTimeout(wx.navigateBack, 1000)
           }
         })
-      } else if ((res.apiResponse.errCode == 43101)){
+      } else if (errCode === 43101) {
         wx.hideLoading();
         wx.showToast({
           title: '回复失败，这可能是因为对方没有订阅或次数耗尽',
@@ -123,13 +125,19 @@ Page({
       } else {
         wx.hideLoading();
         wx.showToast({
-          title: '回复失败，errCode：' + res.apiResponse.errCode,
+          title: '回复失败，errCode：' + String(errCode || 'unknown'),
           icon: 'none',
           duration: 1500,
           success: () => {
             setTimeout(wx.navigateBack, 1500)
           }
         });
+      }
+      } catch (e) {
+        wx.showToast({ title: e.message || '回复失败', icon: 'none' });
+      } finally {
+        this.jsData.replying = false;
+        wx.hideLoading();
       }
     }
   },

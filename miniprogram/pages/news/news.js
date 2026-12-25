@@ -1,8 +1,8 @@
 // miniprogram/pages/news/news.js
-import { sleep, formatShortDate } from "../../utils/utils";
+import { formatShortDate } from "../../utils/utils";
 import { text as text_cfg, science_imgs } from "../../config";
 import { checkAuth } from "../../utils/user";
-import { showTab } from "../../utils/page";
+import { showTab, tabBarOnScroll } from "../../utils/page";
 import { signCosUrl } from "../../utils/common";
 import { getCatBrief, catIdsOf } from "../../utils/cat";
 const share_text = text_cfg.app_name + ' - ' + text_cfg.science.share_tip;
@@ -12,7 +12,10 @@ const app = getApp();
 Page({
   data: {
     text_cfg: text_cfg,
+    // 自绘导航栏的尺寸变量（胶囊位置只能 JS 读）
     navVars: '',
+    // 页面滚动过阈值后，导航栏淡入磨砂材质（.bar-material 见 app.wxss）
+    navScrolled: false,
     newsList: [],
     newsList_show: [],
     updateRequest: false,
@@ -50,31 +53,18 @@ Page({
    * 生命周期函数--监听页面加载
    */
   onLoad: async function (options) {
+    // 猫抓板已并入喵友圈的「公告」分段：旧的分享链接、旧入口一律转过去，不留死页面
+    wx.reLaunch({ url: '/pages/followFeed/followFeed?seg=1' });
+    return;
     this.initNavMetrics();
-    var { result } = await app.cloud.db.collection('news').find({}, { sort: { date: -1 } });
-
-    // 签名 coverPath 字段
-    for (let i = 0; i < result.length; i++) {
-      if (result[i].coverPath) {
-        result[i].coverPath = await signCosUrl(result[i].coverPath);
-      }
-    }
-
-    for (const item of result) {
-      item.sdate = formatShortDate(item.date);
-    }
-    await this.attachCatInfo(result);
-
-    this.setData({
-      newsList: result,
-      newsList_show: result,
-    })
+    await this.getData();
     await checkAuth(this, 2);
 
     // 科普部分
     this.setSciImgs();
   },
   // 胶囊位置因机型而异，只能在 JS 里读；算好后以 CSS 变量挂到根节点，供自绘导航栏使用
+  // --nav-bar-h = 胶囊行高 + 大标题额外占的 24rpx：栏底边要让过大标题，标题才不会贴到内容上
   initNavMetrics: function () {
     const win = wx.getWindowInfo();
     const capsule = wx.getMenuButtonBoundingClientRect();
@@ -82,9 +72,17 @@ Page({
     const platform = (wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync()).platform;
     const rowHeight = platform === 'android' ? 48 : 44;
     const navBottom = Math.max(statusBar + rowHeight, capsule.bottom + (capsule.top - statusBar));
+    const navBarH = navBottom + 12;
     this.setData({
-      navVars: `--cap-top: ${capsule.top}px; --cap-h: ${capsule.height}px; --nav-bottom: ${navBottom}px;`,
+      navVars: `--cap-top: ${capsule.top}px; --cap-h: ${capsule.height}px; --nav-bottom: ${navBottom}px; --nav-bar-h: ${navBarH}px;`,
     });
+  },
+
+  // 只在跨阈值时 setData，不跟手更新
+  onPageScroll(e) {
+    const scrolled = (e.scrollTop || 0) > 2;
+    if (scrolled !== this.data.navScrolled) this.setData({ navScrolled: scrolled });
+    tabBarOnScroll(this, e.scrollTop || 0);
   },
 
   onShow: function () {
@@ -130,29 +128,24 @@ Page({
 
   // 重新载入数据库
   async getData() {
-    var { result } = await app.cloud.db.collection('news').find({}, { sort: { date: -1 } });
-
-    // 签名 coverPath 字段
-    for (let i = 0; i < result.length; i++) {
-      if (result[i].coverPath) {
-        result[i].coverPath = await signCosUrl(result[i].coverPath);
-      }
+    this.setData({ updateRequest: true });
+    try {
+      const { result } = await app.cloud.db.collection('news').find({}, { sort: { date: -1 }, limit: 200 });
+      const list = Array.isArray(result) ? result : [];
+      await Promise.all(list.map(async item => {
+        if (!item) return;
+        if (item.coverPath) item.coverPath = await signCosUrl(item.coverPath).catch(() => '');
+        item.sdate = formatShortDate(item.date);
+      }));
+      await this.attachCatInfo(list);
+      this.setData({ newsList: list });
+      this.filterNews();
+    } catch (err) {
+      wx.showToast({ title: '公告加载失败，请重试', icon: 'none' });
+    } finally {
+      wx.stopPullDownRefresh();
+      this.setData({ updateRequest: false });
     }
-
-    await this.attachCatInfo(result);
-
-    this.setData({
-      newsList: result,
-    });
-    await this.filterNews();
-
-    wx.stopPullDownRefresh();
-
-    await sleep(1000);
-
-    this.setData({
-      updateRequest: false,
-    });
   },
 
   clickNews(e) {

@@ -35,4 +35,12 @@ function reviveDates(value, depth = 0) {
     return out
 }
 
-module.exports = { createInternalCtx, getCallerOpenid, reviveDates }
+// 日志里打印 openid 一律脱敏（前 4 后 4），避免明文身份落到日志系统
+function maskOpenid(value) {
+    const s = String(value || '')
+    if (!s) return ''
+    if (s.length <= 8) return s.slice(0, 2) + '***'
+    return s.slice(0, 4) + '***' + s.slice(-4)
+}
+
+module.exports = { createInternalCtx, getCallerOpenid, reviveDates, maskOpenid }

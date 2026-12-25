@@ -35,13 +35,8 @@
         "badgeCode/badgeCode",
         "badgeCode/addBadgeCode/addBadgeCode",
         "catManage/catManage",
-        "checkAdoption/checkAdoption"
-      ]
-    },
-    {
-      "root": "pages/debug",
-      "pages": [
-        "debug"
+        "checkAdoption/checkAdoption",
+        "checkNewCats/checkNewCats"
       ]
     },
     {
@@ -70,6 +65,12 @@
       "root": "pages/genealogy/addPhoto",
       "pages": [
         "addPhoto"
+      ]
+    },
+    {
+      "root": "pages/genealogy/addCat",
+      "pages": [
+        "addCat"
       ]
     },
     {
@@ -134,6 +135,12 @@
       ]
     },
     {
+      "root": "pages/info/myNewCats",
+      "pages": [
+        "myNewCats"
+      ]
+    },
+    {
       "root": "pages/info/myAchievement",
       "pages": [
         "myAchievement"
@@ -185,31 +192,56 @@
         "text": "喵友圈"
       },
       {
-        "pagePath": "pages/news/news",
-        "text": "猫抓板"
-      },
-      {
         "pagePath": "pages/leaderboard/leaderboard",
         "text": "榜单"
       },
       {
         "pagePath": "pages/info/info",
         "text": "关于"
-      },
-      {
-        "pagePath": "pages/gallery/gallery",
-        "text": "猫片"
       }
     ]
   },
   "window": {
-    "backgroundColor": "#f7f7fa",
-    "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#0C5F03",
+    "backgroundColor": "#f7f6f4",
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#f7f6f4",
     "navigationBarTitleText": "火大猫谱",
-    "navigationBarTextStyle": "white"
+    "navigationBarTextStyle": "black"
   },
   "sitemapLocation": "sitemap.json",
+  "preloadRule": {
+    "pages/genealogy/genealogy": {
+      "network": "all",
+      "packages": [
+        "pages/genealogy/detailCat",
+        "pages/genealogy/commentBoard"
+      ]
+    },
+    "pages/followFeed/followFeed": {
+      "network": "all",
+      "packages": [
+        "pages/news/detailNews"
+      ]
+    },
+    "pages/info/info": {
+      "network": "all",
+      "packages": [
+        "pages/info/userInfo"
+      ]
+    },
+    "pages/gallery/gallery": {
+      "network": "all",
+      "packages": [
+        "pages/genealogy/detailCat"
+      ]
+    },
+    "pages/leaderboard/leaderboard": {
+      "network": "all",
+      "packages": [
+        "pages/genealogy/detailCat"
+      ]
+    }
+  },
   "lazyCodeLoading": "requiredComponents",
   "embeddedAppIdList": [
     "wxebadf544ddae62cb",

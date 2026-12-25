@@ -6,7 +6,7 @@ const share_text = text_cfg.app_name + ' - ' + text_cfg.version_log.share_tip;
 Page({
   data: {
     text_cfg: text_cfg,
-    github_link: "https://github.com/Mr-Pao/HDMaoPu",
+    github_link: "https://sysucats.com",
     // 线上最新版本，拿不到就留空（整行不显示）
     online_version: "",
     online_time: "",
@@ -15,6 +15,16 @@ Page({
     need_update: false,
     update_log: [
       {
+        version: "v5.2.0",
+        content: [
+          "完善审核模式功能",
+          "徽章概率支持灵活配置",
+          "优化家谱加载容错，统一列表点击态",
+          "首页新增「已失踪」角标",
+          "加强徽章领取与权限校验"
+        ],
+        time: "2026/12/25"
+      }, {
         version: "v5.0.0",
         content: [
           "后端迁移到支付宝云，云函数与数据库访问层重写",

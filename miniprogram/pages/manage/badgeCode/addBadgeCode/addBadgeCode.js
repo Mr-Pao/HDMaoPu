@@ -1,7 +1,6 @@
 import { checkAuth } from "../../../../utils/user";
 import { levelOrderMap } from "../../../../utils/badge";
 import api from "../../../../utils/cloudApi";
-import { generateUUID } from "../../../../utils/utils";
 
 Page({
 
@@ -10,6 +9,7 @@ Page({
    */
   data: {
     input: {},
+    submitting: false,
     allBadgeLevels: Object.keys(levelOrderMap),
   },
 
@@ -42,7 +42,7 @@ Page({
     let value = e.detail.value;
 
     // 对徽章等级字段进行过滤
-    if (field === 'levels') {
+    if (field === 'badgeLevel') {
       value = this._filterString(value);
     }
 
@@ -62,22 +62,19 @@ Page({
   },
 
   async clickSubmit() {
-    console.log(this.data.input);
-    // 有效性检查放到后端来检查
-    const res = await api.genBadgeCode(this.data.input);
-
-    if (res.ok) {
-      wx.showModal({
-        title: '生成成功',
-        content: '请返回兑换码管理，获取具体兑换码',
-        showCancel: false,
-      })
-    } else {
-      wx.showModal({
-        title: '失败了',
-        content: res.message,
-        showCancel: false,
-      })
+    if (this.data.submitting) return;
+    this.setData({ submitting: true });
+    try {
+      const res = await api.genBadgeCode(this.data.input);
+      if (res && res.ok) {
+        wx.showModal({ title: '生成成功', content: '请返回兑换码管理，获取具体兑换码', showCancel: false });
+      } else {
+        wx.showModal({ title: '生成失败', content: (res && (res.errMsg || res.message)) || '请稍后重试', showCancel: false });
+      }
+    } catch (err) {
+      wx.showModal({ title: '生成失败', content: err.errMsg || err.message || '请稍后重试', showCancel: false });
+    } finally {
+      this.setData({ submitting: false });
     }
   }
 })

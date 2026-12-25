@@ -410,12 +410,18 @@ scroll-view {
   right: 0;
   z-index: 61;
   height: var(--nav-bottom, 176rpx);
-  background-color: var(--dk-bg);
+  /* 底色交给 .bar-material 的三层磨砂：滚动前透明（露出页面底色），滚动后由强到弱淡入，
+   * 与内容之间没有硬分界线。这里只留投影过渡。 */
   transition: box-shadow 0.2s ease;
+  /* 首页导航栏高度只到胶囊那行，下面的搜索栏是独立 fixed 元素。
+   * 材质层必须盖过搜索栏再渐隐，否则底边会横切搜索框，露出一条硬线。 */
+  --bar-fade: 160rpx;
 }
 
 .nav-bar.collapsed {
-  box-shadow: var(--shadow-card);
+  /* 滚动后不再补投影：底色交给 .bar-material，投影会在材质底边画出第二条硬线，
+   * 与材质渐变叠在一起就是截图里那条「中间横线」。 */
+  box-shadow: none;
 }
 
 .nav-title {
@@ -986,17 +992,136 @@ scroll-view {
   z-index: 0;
 }
 
-/* ---------- 数据看板卡 ---------- */
-.hero {
+/* ---------- 数据看板卡（两页轮播：数据看板 / 科普） ---------- */
+/* 轮播只做外壳：原来的外边距、圆角、投影挪到这里，里面的 .hero 撑满每一页，
+ * 这样第 1 页的观感和改成轮播前一模一样。 */
+.hero-swiper {
   width: calc(100% - 48rpx);
   margin: 6rpx 24rpx 20rpx 24rpx;
-  padding: 34rpx 30rpx 30rpx 30rpx;
+  /* 高度按内容量出来的（约 256rpx + 底部给指示点的 10rpx），
+   * 留一点余量给不同机型行高差异，多出来的落在卡片底部内边距里，看不出来 */
+  height: 276rpx;
+  /* 必须写死不可压缩：.cards 是 height: 100vh 的纵向 flex，
+   * 内容超高时子项会被压。swiper 里的页是绝对定位的、没有撑高的内容，
+   * 一压就直接塌成 0，看起来就是整条卡「没了」 */
+  flex-shrink: 0;
+  border-radius: 32rpx;
+  /* 卡片的投影挪到外壳上：swiper 必须 overflow: hidden 才能裁圆角，
+   * 留在卡片上会被裁掉，卡片看起来就没了那层浮起的阴影 */
+  box-shadow: 0 4rpx 20rpx rgba(12, 95, 3, 0.10);
+  overflow: hidden;
+  /* 圆角裁剪在部分安卓机上会露直角，加一层合成层兜底 */
+  transform: translateZ(0);
+}
+
+.hero {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  /* 底部 40rpx：swiper 的指示点在最后 10~20rpx 之间，别压到「在册 / 待领养」那行小字 */
+  padding: 34rpx 30rpx 40rpx 30rpx;
   border-radius: 32rpx;
   background-image: linear-gradient(135deg, rgba(20, 128, 31, 0.18), rgba(20, 128, 31, 0.06) 52%, rgba(20, 128, 31, 0.02) 78%);
   background-color: var(--dk-card);
   border: 1rpx solid rgba(20, 128, 31, 0.20);
   box-shadow: 0 4rpx 20rpx rgba(12, 95, 3, 0.10);
-  box-sizing: border-box;
+}
+
+/* 第 2 页：科普入口。同一张卡的版式，只把中间的数字行换成一段文案 */
+.hero--sci {
+  background-image: linear-gradient(135deg, rgba(20, 128, 31, 0.13), rgba(20, 128, 31, 0.05) 52%, rgba(20, 128, 31, 0.02) 78%);
+  border-color: rgba(20, 128, 31, 0.16);
+}
+
+/* 第 2 页：猫片墙入口。背景是一张用真实照片拼好的墙，所以要铺到卡片边缘，
+ * 这一页的 padding 归零，文字各自定位到图上层。 */
+.hero--wall {
+  position: relative;
+  padding: 0;
+  background-image: none;
+  overflow: hidden;
+  border-color: rgba(20, 128, 31, 0.16);
+}
+
+.wall-bg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 左实右虚：左边压到 96% 才托得住深绿小字，右边放到 30% 让猫照片露出来。
+ * 不做整块平均遮罩，否则照片全糊掉，这一页就没有「墙」的意思了。 */
+.wall-veil {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(255, 255, 255, 0.92) 34%,
+    rgba(255, 255, 255, 0.58) 66%,
+    rgba(255, 255, 255, 0.30) 100%
+  );
+}
+
+.hero--wall .hero-head {
+  position: relative;
+  z-index: 1;
+  padding: 34rpx 30rpx 0;
+}
+
+.wall-body {
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* 46rpx：给 swiper 指示点留出位置，别压上去 */
+  bottom: 46rpx;
+  z-index: 1;
+  padding: 0 30rpx;
+}
+
+.wall-t {
+  font-size: 34rpx;
+  font-weight: 800;
+  letter-spacing: -1rpx;
+  line-height: 1.2;
+  color: var(--dk-text);
+}
+
+.wall-d {
+  margin-top: 8rpx;
+  font-size: 21rpx;
+  line-height: 1.45;
+  color: var(--dk-text-2);
+}
+
+.hero-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-bottom: 6rpx;
+}
+
+.hero-t {
+  font-size: 34rpx;
+  font-weight: 800;
+  letter-spacing: -1rpx;
+  line-height: 1.25;
+  color: var(--dk-text);
+}
+
+.hero-d {
+  margin-top: 10rpx;
+  font-size: 21rpx;
+  line-height: 1.45;
+  color: var(--dk-text-2);
 }
 
 .hero-head {
@@ -1157,6 +1282,11 @@ scroll-view {
   filter: grayscale(0.7) brightness(0.82);
 }
 
+/* 失踪猫封面灰度 */
+.row--missing .row-img {
+  filter: grayscale(0.85) brightness(0.9);
+}
+
 .row-new {
   position: absolute;
   left: 0;
@@ -1255,6 +1385,19 @@ scroll-view {
   background-color: rgba(12, 95, 3, 0.06);
   border-radius: var(--dk-radius-pill);
   padding: 4rpx 14rpx;
+}
+
+/* 失踪状态角标：灰色胶囊（结构与已领养角标一致） */
+.row-missing {
+  margin-left: 12rpx;
+  font-size: 18rpx;
+  letter-spacing: 1rpx;
+  color: #9B9B9B;
+  background-color: rgba(155, 155, 155, 0.10);
+  border: 1rpx solid rgba(155, 155, 155, 0.30);
+  border-radius: var(--dk-radius-pill);
+  padding: 4rpx 14rpx;
+  font-weight: 700;
 }
 
 .row-traits {
@@ -1381,4 +1524,46 @@ scroll-view {
   font-size: 17rpx;
   color: rgba(16, 22, 15, 0.20);
   margin: 0 12rpx;
+}
+
+/* 首屏骨架屏：只在「还没有数据可渲染」时出现，形状对齐真实卡片，避免加载后跳动。
+   呼吸动画让等待感更柔和；prefers-reduced-motion 下退化为静态灰块。 */
+.skeleton {
+  pointer-events: none;
+}
+.skeleton-pic {
+  background: rgba(20, 128, 31, 0.08);
+  animation: skeleton-breathe 1.4s ease-in-out infinite;
+}
+.skeleton-main {
+  justify-content: center;
+}
+.skeleton-main .skeleton-line {
+  margin-bottom: 18rpx;
+}
+.skeleton-main .skeleton-line:last-child {
+  margin-bottom: 0;
+}
+.skeleton-line {
+  height: 24rpx;
+  border-radius: 12rpx;
+  background: rgba(20, 128, 31, 0.08);
+  animation: skeleton-breathe 1.4s ease-in-out infinite;
+}
+.skeleton-line-name {
+  width: 44%;
+  height: 36rpx;
+}
+.skeleton-line-trait {
+  width: 72%;
+}
+.skeleton-line-meta {
+  width: 52%;
+}
+@keyframes skeleton-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-pic, .skeleton-line { animation: none; }
 }

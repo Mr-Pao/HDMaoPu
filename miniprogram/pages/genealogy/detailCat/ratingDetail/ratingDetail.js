@@ -82,6 +82,7 @@ Page({
 
     console.log(cat);
 
+    if (!cat) return;
     if (!cat.rating) {
       this.setData({
         cat
@@ -111,19 +112,14 @@ Page({
     if (submitting) {
       return;
     }
-    this.jsData.submitting = true;
-    wx.showLoading({
-      title: '提交中...',
-    });
-
     let { myRatingId, myRatings, cat_id, user } = this.data;
 
-    if (!user.userInfo.nickName) {
+    if (!user.userInfo || !user.userInfo.nickName) {
       // 防止机器人刷评分
       wx.showToast({
         title: '请先设置用户昵称',
         icon: 'none'
-      })
+      });
       return;
     }
     let item = {
@@ -140,36 +136,21 @@ Page({
       item[r.key] = r.score;
     }
 
-    if (!myRatingId) {
-      var res = await api.curdOp({
-        operation: "add",
-        collection: "rating",
-        data: item
-      });
-    } else {
-      var res = await api.curdOp({
-        operation: "update",
-        collection: "rating",
-        data: item,
-        item_id: myRatingId
-      });
+    this.jsData.submitting = true;
+    wx.showLoading({ title: '提交中...', mask: true });
+    try {
+      const res = myRatingId
+        ? await api.curdOp({ operation: 'update', collection: 'rating', data: item, item_id: myRatingId })
+        : await api.curdOp({ operation: 'add', collection: 'rating', data: item });
+      if (!res || res.ok === false) throw new Error((res && res.errMsg) || '评分提交失败');
+      // 服务端写入评分后已同步重算猫汇总，无需普通用户调用管理接口。
+      await Promise.all([this.reloadMyRatings(), this.reloadCatRating()]);
+      wx.showToast({ title: '提交成功', icon: 'success' });
+    } catch (e) {
+      wx.showToast({ title: e.message || '评分提交失败', icon: 'none' });
+    } finally {
+      this.jsData.submitting = false;
+      wx.hideLoading();
     }
-
-    console.log(res);
-
-    // 更新猫的评分
-    await api.updateCatRating({ cat_id });
-    await Promise.all([
-      this.reloadMyRatings(),
-      this.reloadCatRating()
-    ]);
-
-    wx.hideLoading();
-
-    wx.showToast({
-      title: '提交成功',
-      icon: 'success'
-    });
-    this.jsData.submitting = false;
   }
 })

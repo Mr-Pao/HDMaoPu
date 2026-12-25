@@ -1,4 +1,4 @@
-const { reviveDates } = require('./_helper.js')
+const { reviveDates, maskOpenid } = require('./_helper.js')
 
 module.exports = async (ctx) => {
   const openid = ctx.args?.openid
@@ -102,7 +102,7 @@ module.exports = async (ctx) => {
       }, {
         $set: user
       });
-      console.log('[userOp] updateRole by ' + openid + ' -> ' + targetOpenid + ' fields=' + JSON.stringify(Object.keys(user)));
+      console.log('[userOp] updateRole by ' + maskOpenid(openid) + ' -> ' + maskOpenid(targetOpenid) + ' fields=' + JSON.stringify(Object.keys(user)));
       return result;
     }
     case 'list': {

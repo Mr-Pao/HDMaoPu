@@ -1,4 +1,7 @@
 const { getOss } = require('./config.js')
+const isManagerHandler = require('./isManager.js')
+const { createInternalCtx } = require('./_helper.js')
+const { getCampuses, isCampusPhotoKey } = require('./_objectPaths.js')
 
 // 上传路径白名单规则：
 //   /{campus}/{uuid}.{ext}
@@ -30,6 +33,7 @@ function validFileName(name) {
 module.exports = async (ctx) => {
   // 上传凭证只能发给已登录用户；未登录调用（含客户端伪造路径）一律拒绝。
   // 服务端内部调用由 createInternalCtx 透传 ctx.openid，同样满足此条件。
+  const internal = ctx && ctx.isInternal === true
   const openid = ctx && (ctx.openid || (ctx.args && ctx.args.openid))
   if (!openid) {
     return { errMsg: 'unauthenticated', ok: false, needLogin: true }
@@ -43,12 +47,29 @@ module.exports = async (ctx) => {
   }
   // /user/avatar/{openid}.{ext} 强制归属：openid 段必须等于调用者身份，
   // 防止登录用户伪造他人路径覆盖别人的头像。内部通道不用该前缀，不受影响。
-  if (fileName.startsWith('/user/avatar/')) {
+  if (fileName.startsWith('/user/avatar/') && !internal) {
     const seg = fileName.slice('/user/avatar/'.length).split('/')[0]
     const dot = seg.lastIndexOf('.')
     const claimed = dot >= 0 ? seg.slice(0, dot) : seg
     if (claimed !== openid) {
       return { errMsg: 'forbidden: avatar path mismatch', ok: false }
+    }
+  }
+  if (!internal) {
+    const knownPrefix = ['news/', 'mpcode/', 'friendlink/', 'achievement/', 'badgeDef/', 'campus/', 'medical/', 'user/', 'compressed/', 'newcat/'].some(prefix => fileName.startsWith('/' + prefix))
+    if (!knownPrefix && !isCampusPhotoKey(fileName.slice(1), await getCampuses(ctx))) {
+      // 把真实收到的路径带回客户端：这类拒绝以前只回一句「forbidden」，排查时看不到到底传了什么
+      console.log('[getURL] forbidden path: ' + fileName)
+      return { errMsg: 'forbidden: upload path', fileName, ok: false }
+    }
+    const level = fileName.startsWith('/news/') ? 3
+      : fileName.startsWith('/mpcode/') ? 99
+        : fileName.startsWith('/friendlink/') ? 99
+          : ['/achievement/', '/badgeDef/', '/campus/'].some(prefix => fileName.startsWith(prefix)) ? 2
+            : fileName.startsWith('/medical/') ? 2
+              : fileName.startsWith('/compressed/') ? 1 : 0
+    if (level && !(await isManagerHandler(createInternalCtx(ctx, { openid, req: level })))) {
+      return { errMsg: 'forbidden: upload path requires manager', ok: false }
     }
   }
   const { endpoint, port, bucket, secretId, secretKey } = getOss()
@@ -66,6 +87,7 @@ module.exports = async (ctx) => {
   const policy = client.newPostPolicy()
   policy.setBucket(bucket)
   policy.setKey(fileName)
+  policy.setContentLengthRange(1, 10 * 1024 * 1024)
   // 凭证有效期从 10 天收紧到 30 分钟，缩小泄露后的可利用窗口
   policy.setExpires(new Date(Date.now() + 30 * 60 * 1000))
 

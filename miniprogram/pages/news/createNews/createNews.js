@@ -9,7 +9,6 @@ import {
 import api from "../../../utils/cloudApi";
 import { text as text_cfg } from "../../../config";
 import { uploadFile } from "../../../utils/common"
-const app = getApp();
 Page({
   /**
    * 页面的初始数据
@@ -320,6 +319,7 @@ Page({
   },
 
   async bindSubmit(e) {
+    if (this.jsData && this.jsData.submitting) return;
     var submitData = e.detail.value;
     const that = this;
     console.log("[bindSubmit] - submit data: ", submitData);
@@ -331,6 +331,10 @@ Page({
       return;
     }
 
+    this.jsData = this.jsData || {};
+    this.jsData.submitting = true;
+    this.setData({ submitting: true });
+    try {
     // 上传图片
     await this.uploadCover();
     await this.uploadAllImg();
@@ -370,19 +374,18 @@ Page({
       data: data
     });
     console.log("newOp(create) Result:", res);
-    if (res.ok) {
-      that.setData({
-        news_id: res.insertedId
-      });
-      wx.showToast({
-        title: '发布成功',
-        icon: 'success',
-        duration: 1000
-      });
-    }
-    // 让下层的详情页、列表页回来时重新拉取
+    if (!res || res.ok === false) throw new Error((res && res.errMsg) || '发布失败');
+    that.setData({ news_id: res.insertedId });
+    wx.showToast({ title: '发布成功', icon: 'success', duration: 1000 });
+    // 只有成功才通知下层刷新并返回。
     getCurrentPages().forEach(p => { p._newsDirty = true; });
     setTimeout(wx.navigateBack, 1000);
+    } catch (e) {
+      wx.showToast({ title: e.message || '发布失败', icon: 'none' });
+    } finally {
+      this.jsData.submitting = false;
+      this.setData({ submitting: false });
+    }
   },
 
   // 没有权限，返回上一页

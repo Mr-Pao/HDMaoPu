@@ -1,3 +1,6 @@
+<!-- 二级页导航栏：返回按钮 + 标题，滚动后淡入磨砂（组件自带占位） -->
+<page-nav title="我的反馈" />
+
 <view class="content-page">
   <view class="content-card">
     <view class="content-title">我的反馈</view>

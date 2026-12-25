@@ -1,13 +1,17 @@
 <!--pages/followFeed/followFeed.wxml-->
 
-<!-- 推荐卡片：头像、名字、推荐理由（图标 + 短词）、关注按钮。顶部横滑条和新用户的整块推荐共用 -->
+<!-- 推荐卡片：头像、名字、推荐理由（图标 + 短词）、关注按钮。
+     顶部横滑条和新用户的整块推荐共用；传 action: 'view' 时不显示关注按钮，
+     整张卡点开就是猫咪详情（头像条下面那条推荐条用这个形态）。 -->
 <template name="rec-card">
-  <view class="rec-card {{item.to_star ? 'is-star' : ''}}" data-cat_id="{{item._id}}" bindtap="toCat" hover-class="rec-card-hover">
+  <view class="rec-card {{item.to_star ? 'is-star' : ''}}" data-cat_id="{{item._id}}" bindtap="toCat" hover-class="rec-card-hover"
+    aria-role="button"
+    aria-label="{{action === 'view' ? '查看' + item.name + '的档案' : (item.followed ? '已关注' + item.name + '，点按取消关注' : '关注' + item.name)}}">
     <image wx:if="{{item.avatar}}" class="rec-avatar" mode="aspectFill" src="{{item.avatar.photo_compressed || item.avatar.photo_id}}" lazy-load="true"></image>
     <image wx:else class="rec-avatar" mode="aspectFill" src="/pages/public/images/info/btn/cat_head.png" lazy-load="true"></image>
     <view class="rec-name">{{item.name}}</view>
     <view class="rec-reason"><text wx:if="{{item.reasonIcon}}" class="iconfont {{item.reasonIcon}}"></text><text class="rec-reason-text">{{item.reasonText}}</text></view>
-    <view class="form-button compact rec-btn {{item.followed ? 'done' : 'primary'}}"
+    <view wx:if="{{action !== 'view'}}" class="form-button compact rec-btn {{item.followed ? 'done' : 'primary'}}"
       catchtap="followFromRecommend" data-catid="{{item._id}}" data-index="{{index}}"
       aria-role="button" aria-label="{{item.followed ? '已关注' + item.name + '，点按取消关注' : '关注' + item.name}}">
       <text wx:if="{{!item.followed}}" class="iconfont icon-heart"></text>{{item.followed ? '已关注' : '关注'}}
@@ -16,15 +20,27 @@
 </template>
 
 <view class="follow-root" style="{{navVars}}">
-  <!-- 自绘导航栏：英文小标题 + 大标题，和猫谱首页同一套风格 -->
-  <view class="nav-bar">
+  <!-- 自绘导航栏：英文小标题 + 大标题，和猫谱首页同一套风格；滚动后淡入磨砂材质 -->
+  <view class="nav-bar {{navScrolled ? 'scrolled' : ''}}">
+    <view class="bar-material bar-material--solid"><view class="bm-blur1"></view><view class="bm-blur2"></view><view class="bm-blur3"></view><view class="bm-tint"></view></view>
     <view class="nav-l">
       <text class="nav-k">MOMENTS</text>
       <text class="nav-t">喵友圈</text>
     </view>
+    <!-- 合并后的第二块内容：公告（原猫抓板）。一段动态、一段公告，滚动位置各自记忆 -->
+    <view class="nav-seg">
+      <view class="seg">
+        <view class="seg-thumb" style="width: calc((100% - 8rpx) / 2); transform: translateX({{activeSeg * 100}}%)"></view>
+        <view class="seg-item {{activeSeg === 0 ? 'on' : ''}}" bindtap="switchSeg" data-index="0">动态</view>
+        <view class="seg-item {{activeSeg === 1 ? 'on' : ''}}" bindtap="switchSeg" data-index="1">公告</view>
+      </view>
+    </view>
   </view>
 
-  <scroll-view id="comment-list" scroll-y="true" bindscrolltolower='loadMoreFeed' enable-back-to-top="true" enable-flex="1" refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" bindrefresherrefresh="onPullDownRefresh">
+  <scroll-view id="comment-list" class="seg-pane {{activeSeg !== 0 ? 'seg-off' : ''}}" scroll-y="true" scroll-top="{{feedScrollTop}}" bindscroll="onNavScroll" bindscrolltolower='loadMoreFeed' enable-back-to-top="true" enable-flex="1" refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" refresher-background="#f7f6f4" refresher-default-style="black" refresher-threshold="45" bindrefresherrefresh="onPullDownRefresh">
+
+    <!-- 导航栏占位：随滚动移出屏幕，让内容能升到磨砂层下面 -->
+    <view class="nav-spacer"></view>
 
   <scroll-view scroll-x="true" enable-flex="true" show-scrollbar="false" enhanced="true" class="story-bar" wx:if="{{followCats && followCats.length > 0}}">
     <view class="story-container">
@@ -51,7 +67,7 @@
       <view class="rec-shuffle" bindtap="shuffleRecommend" hover-class="rec-shuffle-hover" aria-role="button" aria-label="换一批"><text class="iconfont icon-refresh"></text></view>
     </view>
     <scroll-view scroll-x="true" enable-flex="true" show-scrollbar="false" enhanced="true" class="rec-row">
-      <block wx:for="{{recommendCats}}" wx:key="_id"><template is="rec-card" data="{{item, index}}" /></block>
+      <block wx:for="{{recommendCats}}" wx:key="_id"><template is="rec-card" data="{{ item: item, index: index, action: 'view' }}" /></block>
     </scroll-view>
   </view>
 
@@ -165,6 +181,45 @@
   </view>
 
   
+</scroll-view>
+
+<!-- ═══ 公告段（原猫抓板）：分类图标 + 公告列表，版式沿用猫抓板原页 ═══ -->
+<scroll-view id="news-list" class="seg-pane {{activeSeg !== 1 ? 'seg-off' : ''}}" scroll-y="true" scroll-top="{{newsScrollTop}}" bindscroll="onNavScroll" enable-back-to-top="true" enable-flex="1" refresher-enabled="{{true}}" refresher-triggered="{{newsRefreshing}}" refresher-background="#f7f6f4" refresher-default-style="black" refresher-threshold="45" bindrefresherrefresh="onNewsRefresh">
+  <view class="nav-spacer"></view>
+
+  <view class="news-pad">
+    <view class="loading" wx:if="{{newsLoading}}">
+      <image src="/pages/public/images/system/loading.gif"></image>
+    </view>
+
+    <!-- 分类：全部 / 领养 / 救助 / 活动 / 其他 -->
+    <view class="button_container">
+      <block wx:for="{{newsButtons}}" wx:key="id">
+        <view class="{{item.checked ? 'normal_button checked_button' : 'normal_button'}}" data-id="{{item.id}}" bindtap="radioButtonTap" aria-role="button" aria-label="{{item.name}}">
+          <image class="tab-logo" mode="heightFix" src="{{item.logo}}" lazy-load="true"></image>
+          <view class="tab-text">{{item.name}}</view>
+        </view>
+      </block>
+    </view>
+
+    <view wx:if="{{!newsLoading && newsList_show.length === 0}}">
+      <image class="emptyImg" src="/pages/public/images/system/nomore.png" lazy-load="true"></image>
+    </view>
+
+    <view wx:for="{{newsList_show}}" wx:key="_id" class="content-card news-box" bindtap="clickNews" data-news_id="{{item._id}}" hover-class="news-box-hover">
+      <view class="news infoBox">
+        <view class="news title">{{item.title}}</view>
+        <view class="meta-line news-meta">
+          <block wx:if="{{item.cats.length}}"><view class="news-meta-cats"><cat-chip cats="{{item.cats}}" link="{{false}}" variant="inline" /></view><text class="meta-dot">·</text></block>
+          <block wx:if="{{showNewsClassTag && item.class}}"><text class="meta-accent">{{item.class}}</text><text class="meta-dot">·</text></block><text>{{item.sdate}}</text>
+        </view>
+        <view class="news content" wx:if="{{item.mainContent}}">{{item.mainContent}}</view>
+      </view>
+      <image mode="aspectFill" class="cover-image" wx:if="{{item.coverPath}}" src="{{item.coverPath}}" lazy-load="true"></image>
+    </view>
+
+    <view class="tab-bar-spacer"></view>
+  </view>
 </scroll-view>
 
 <popup show="{{showMenu}}" bind:close="closeMenu">

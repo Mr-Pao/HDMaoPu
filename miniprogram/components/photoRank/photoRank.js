@@ -76,16 +76,21 @@ Component({
 
       var ranks = [];
       for (const key in rank_stat) {
+        // 云函数改用数据库聚合后，stat 里直接是数字（$sum 的结果）；
+        // 更早的数据是 { count } 对象。两种都认，否则 count 全是 undefined：
+        // 排序退化成 NaN、并列判断让所有人都是第 1 名，页面上「张」前面也空着。
+        const v = rank_stat[key];
+        const count = (v && typeof v === "object") ? (Number(v.count) || 0) : (Number(v) || 0);
         ranks.push({
           _openid: key,
-          count: rank_stat[key].count,
+          count,
           // userInfo: rank_stat[key].userInfo,
         })
       }
       // 填充userInfo
       await fillUserInfo(ranks, "_openid", "userInfo");
       ranks.sort((a, b) => {
-        return parseInt(b.count) - parseInt(a.count)
+        return b.count - a.count
       });
       for (var i = 0; i < ranks.length; i++) {
         ranks[i].rank = i + 1;

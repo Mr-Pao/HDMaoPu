@@ -409,7 +409,7 @@ function secretKey() {
 
 function encryptToken(token) {
     const key = secretKey()
-    if (!key) return String(token || '')
+    if (!key) throw new Error('未配置 MP_SECRET，拒绝明文保存密钥')
     const iv = crypto.randomBytes(12)
     const cipher = crypto.createCipheriv('aes-256-gcm', key, iv)
     const enc = Buffer.concat([cipher.update(String(token), 'utf8'), cipher.final()])
@@ -866,6 +866,13 @@ async function enableHub(ctx) {
 
     const url = String(ctx.args.url || exist.url || process.env.HUB_URL || DEFAULT_HUB_URL)
         .trim().replace(/\/+$/, '')
+    let parsed
+    try { parsed = new URL(url) } catch (e) { return { ok: false, errMsg: '中心地址不合法' } }
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+        return { ok: false, errMsg: '中心地址必须为不带凭据的 HTTPS 地址' }
+    }
+    const allowedHosts = new Set([DEFAULT_HUB_URL, 'https://sysucats.com'].map(value => new URL(value).hostname))
+    if (!allowedHosts.has(parsed.hostname)) return { ok: false, errMsg: '中心地址域名未授权' }
     await collection.findOneAndUpdate(
         { _id: CONFIG_ID },
         { $set: { appid, url, enabled: true, disabledBy: '', updatedAt: new Date() } },

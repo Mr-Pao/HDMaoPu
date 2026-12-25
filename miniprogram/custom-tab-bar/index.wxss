@@ -1,66 +1,208 @@
-/* 底部导航：磨砂半透明白色浮岛胶囊。选中项不单独做卡片，仅图标+文字变色，选中文字品牌深绿 #0C5F03 */
+/* 组件样式隔离，读不到 app.wxss 里的 .iconfont，识猫钮的相机图标要自己引一份 */
+@import "../pages/public/wxss/iconfont.wxss";
+
+/* 底部：左边一颗可收起的导航胶囊，右边一颗固定的「拍照识猫」圆钮。
+ * 整组靠右对齐（justify-content: flex-end），所以收起时胶囊从左边往右缩，圆钮原地不动。
+ * 外层铺满屏宽只为定位，本身不吃点击（pointer-events: none），交互全在胶囊和圆钮上。
+ * 自定义 tabBar 拿不到 page 上的 CSS 变量（--tab-bar-height 等），数值照抄 theme.wxss 的 token：
+ * 高度 116rpx、两侧留白 40rpx、底边贴近 Home 条；底色 = 暖白 0.82、阴影 = 暖棕。 */
 .tab-bar {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: 0;
-  padding: 0 28rpx calc(18rpx + env(safe-area-inset-bottom)) 28rpx;
-  background: transparent;
+  bottom: max(28rpx, calc(env(safe-area-inset-bottom) - 26rpx));
+  height: 116rpx;
+  /* 760 - 40 - 40 = 670rpx 可用宽：胶囊 530 + 间距 24 + 识猫 116 */
+  padding: 0 40rpx;
+  box-sizing: content-box;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 24rpx;
   z-index: 100;
-  box-sizing: border-box;
+  pointer-events: none;
+  transition: opacity 200ms ease, transform 250ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.tab-bar.hidden {
+/* 外层不吃点击，胶囊和圆钮各自打开（不用子选择器，WXSS 对这个支持不稳） */
+.tab-pill,
+.tab-cam {
+  pointer-events: auto;
+}
+
+/* 左侧导航胶囊：宽度会随滚动收起，右边缘始终贴着识猫钮 */
+.tab-pill {
+  flex: 0 0 auto;
+  width: 530rpx;
+  height: 116rpx;
+  display: flex;
+  align-items: center;
+  border-radius: 999rpx;
+  overflow: hidden;
+  /* 与导航栏同一种材质（theme.wxss 的 --material-chrome / --material-blur） */
+  background: rgba(249, 248, 246, 0.82);
+  -webkit-backdrop-filter: blur(32rpx) saturate(1.8);
+  backdrop-filter: blur(32rpx) saturate(1.8);
+  border: 1rpx solid rgba(43, 33, 28, 0.06);
+  box-shadow: 0 20rpx 56rpx -24rpx rgba(40, 25, 10, 0.35), 0 2rpx 12rpx rgba(40, 25, 10, 0.06);
+  /* iOS 的签名曲线：起步快、收尾极缓 */
+  transition: width 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* 往下滚时收成一颗圆钮：宽度收到和高度相等，border-radius 999rpx 自动成正圆 */
+.tab-bar.collapsed .tab-pill {
+  width: 116rpx;
+}
+
+.tab-bar-item {
+  flex: 1 1 0;
+  width: 0;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4rpx;
+  color: #8a7d74;
+  transition: flex-basis 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    flex-grow 320ms cubic-bezier(0.32, 0.72, 0, 1), width 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 180ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* 收起时非当前项全部压成 0 宽，只剩当前项那一格 */
+.tab-bar.collapsed .tab-bar-item {
+  flex: 0 0 0;
+  width: 0;
   opacity: 0;
   pointer-events: none;
 }
 
-.tab-bar-inner {
-  position: relative;
-  display: flex;
-  align-items: center;
-  height: 112rpx;
-  background-color: rgba(255, 255, 255, 0.5);
-  border: 1rpx solid rgba(255, 255, 255, 0.6);
-  border-radius: 999rpx;
-  box-shadow: 0 12rpx 36rpx rgba(0, 0, 0, 0.10);
-  backdrop-filter: blur(20rpx) saturate(1.6);
-  -webkit-backdrop-filter: blur(20rpx) saturate(1.6);
-  overflow: visible;
+.tab-bar.collapsed .tab-bar-item.active {
+  flex: 0 0 116rpx;
+  width: 116rpx;
+  opacity: 1;
+  pointer-events: auto;
+  /* 文字收掉了，图标单独垂直居中 */
+  gap: 0;
 }
 
-.tab-bar-item {
-  flex: 1;
-  height: 112rpx;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
+/* 当前页只靠图标和文字区分：未选中图标淡一些，选中的图标不透明、文字暖墨加粗 */
+.tab-bar-item.active {
+  color: #2b211c;
+}
+
+.tab-bar-item:active {
+  transform: scale(0.92);
+  transition-duration: 60ms;
+}
+
+.tab-bar-icon {
   position: relative;
+  width: 44rpx;
+  height: 44rpx;
+  flex: 0 0 auto;
+  transition: width 320ms cubic-bezier(0.32, 0.72, 0, 1), height 320ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* 收起后剩下的那格图标放大到和识猫钮一样大（48rpx），两个圆具视觉重量才平 */
+.tab-bar.collapsed .tab-bar-item.active .tab-bar-icon {
+  width: 48rpx;
+  height: 48rpx;
 }
 
 .tab-bar-img {
-  position: relative;
-  z-index: 1;
-  width: 44rpx;
-  height: 44rpx;
-  opacity: 0.55;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
 }
 
-.tab-bar-item.active .tab-bar-img {
+/* 未选中：默认图标淡一些；选中：换成选中图标，不透明 */
+.tab-bar-img.default {
+  opacity: 0.6;
+}
+
+.tab-bar-img.selected {
+  opacity: 0;
+}
+
+.tab-bar-item.active .tab-bar-img.default {
+  opacity: 0;
+}
+
+.tab-bar-item.active .tab-bar-img.selected {
   opacity: 1;
 }
 
 .tab-bar-title {
-  position: relative;
-  z-index: 1;
+  margin-top: 0;
   font-size: 20rpx;
-  margin-top: 6rpx;
-  letter-spacing: 0.5rpx;
-  color: rgba(16, 22, 15, 0.55);
+  line-height: 1.2;
+  max-height: 24rpx;
+  overflow: hidden;
+  transition: max-height 260ms ease, opacity 160ms ease;
+}
+
+/* 收起时文字高度收到 0，靠 max-height 而不是 display，才能跟着胶囊一起收缩 */
+.tab-bar.collapsed .tab-bar-item.active .tab-bar-title {
+  max-height: 0;
+  opacity: 0;
 }
 
 .tab-bar-item.active .tab-bar-title {
-  color: #0C5F03;
-  font-weight: 700;
+  font-weight: 600;
+}
+
+/* 右侧固定按钮：拍照识猫，滚动时一点不动 */
+.tab-cam {
+  flex: 0 0 116rpx;
+  width: 116rpx;
+  height: 116rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(249, 248, 246, 0.82);
+  -webkit-backdrop-filter: blur(32rpx) saturate(1.8);
+  backdrop-filter: blur(32rpx) saturate(1.8);
+  border: 1rpx solid rgba(43, 33, 28, 0.06);
+  box-shadow: 0 20rpx 56rpx -24rpx rgba(40, 25, 10, 0.35), 0 2rpx 12rpx rgba(40, 25, 10, 0.06);
+  color: #2b211c;
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.tab-cam-ico {
+  font-size: 48rpx;
+  line-height: 1;
+}
+
+.tab-cam-hover {
+  transform: scale(0.94);
+}
+
+/* 后台关掉「拍照识猫」时整个圆钮不渲染，胶囊直接占满整条（670rpx）。
+ * 写在 collapsed 之前，收起态仍然优先收到 116rpx。 */
+.tab-bar.no-cam .tab-pill {
+  width: 670rpx;
+}
+
+.tab-bar.no-cam.collapsed .tab-pill {
+  width: 116rpx;
+}
+
+.tab-bar.hidden {
+  opacity: 0;
+  transform: translateY(24rpx);
+  pointer-events: none;
+}
+
+/* 父级的 pointer-events: none 挡不住子级显式声明 auto，隐藏时必须连子件一起关，
+ * 否则看不见的胶囊仍在接点击 */
+.tab-bar.hidden .tab-pill,
+.tab-bar.hidden .tab-cam {
+  pointer-events: none;
 }

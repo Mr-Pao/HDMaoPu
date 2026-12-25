@@ -7,5 +7,7 @@
     "popup-header": "/components/popupHeader/popupHeader"
   },
   "navigationBarTitleText": "猫猫详情",
+  "navigationStyle": "custom",
+  "navigationBarTextStyle": "white",
   "disableScroll": true
 }

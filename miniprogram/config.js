@@ -6,15 +6,18 @@
 
 module.exports = {
   // 版本号
-  app_version: "v5.1.1",
+  app_version: "v5.2.0",
   // 小程序appid
   app_id: "wx5d52c6c8f098ed5e",
 
   // 云环境参数，实际值放在 gitignore 掉的 appSecret.js 里
   alipay_cloud: (() => { try { return require('./appSecret').alipay_cloud || {}; } catch(e) { return {}; } })(),
   use_private_tencent_cos: true,
-  // 私有的腾讯云cos签名过期时间（秒）
-  sign_expires_tencent_cos: 3600 * 2,
+  // 缩略图走「公开读 + 图片处理参数」的快捷路径，不逐张调云函数签名。
+  // 实测该桶 catimg/ 前缀匿名 GET 返回 200，且 imageMogr2 可用（同一张 506KB → 71KB）。
+  // 只影响显式传了 { thumb } 的调用，其余地方仍走原来的签名链路。
+  // 哪天桶关了公开读、缩略图全变灰，把这里改成 false 就退回原样。
+  cos_thumb_public_read: true,
   // 图片选择数量限制
   chooseMediaCount: 20,
 
@@ -32,7 +35,9 @@ module.exports = {
   // 新猫问卷图片
   feedback_wj_img: `https://cos.ap-guangzhou.myqcloud.com/maopu-1258113633/系统/新猫问卷.png`,
   // 小程序菊花码图片
-  mpcode_img: `https://cos.ap-guangzhou.myqcloud.com/maopu-1258113633/系统/菊花码.jpg`,
+  // 小程序菊花码（关于页点 logo 弹出）。原来是 COS 上的「笃行猫谱」那张，换成火大猫谱自己的：
+  // 图在 readme/maopu_huoda.png，已复制进代码包。改成 URL 也能用（signCosUrl 会放过非 COS 链接）
+  mpcode_img: "/pages/public/images/info/mpcode.jpg",
 
   // 徽章排行榜的数量榜logo
   badge_rank_count_img: `https://cos.ap-guangzhou.myqcloud.com/maopu-1258113633/系统/badge_rank_count.png`,
@@ -66,13 +71,13 @@ module.exports = {
     // 关于页，pages/info/info
     info: {
       share_tip: "关于",
-      slogan: "拍照记录校园内猫猫的成长轨迹",
+      slogan: "猫咪不提供服务，它只提供它本身。",
     },
     // 猫猫详情页，pages/genealogy/detailCat/detailCat
     detail_cat: {
       bottom_text_loading: "LOADING...",
       bottom_text_end: "- THE END -",
-      popularity_tip: "猫猫人气值",
+      popularity_tip: "热力值 = 人气值 + 照片/精选/留言/点赞得分，越久没新照片得分越少",
       comment_tip: "猫猫便利贴数",
       button_feedback: "反馈猫猫信息",
       label_nickname: "昵称",
@@ -155,6 +160,9 @@ module.exports = {
     // 识猫页，pages/recognize/recognize
     recognize: {
       share_tip: "拍照识猫",
+      // 自绘导航栏：英文小标题 + 大标题，和喵友圈/猫抓板同一套
+      nav_kicker: "CAT SCANNER",
+      page_title: "拍照识猫",
       select_tip: "你可以从相册选择猫猫照片\n或点击下方启用相机权限后直接拍照\n",
       select_btn: "启用相机权限",
       reselect_btn: "重新选图",
@@ -166,8 +174,19 @@ module.exports = {
       bottom_tip: "*目前仅拥有十张以上靓照（清晰正面、仅含一只）的猫猫才能被认到哦！多多上传帮忙改进识别效果吧~",
       ad_tip: "识别累了，帮忙点下广告喵（揉眼睛 ( '-ωก̀ )",
       // 以下为 MeowID 识猫接入新增文案
-      no_config_tip: "识猫功能还没配置好，去关于页→管理后台填一下吧",
+      no_config_tip: "识猫功能还没配置好，去管理后台→识猫页设置填 MeowID 的 ID 和 Key",
+      camera_auth_tip: "还没拿到相机权限，先开启一下试试",
+      photo_fail_tip: "拍照没成功，换「从相册选择」试试",
+      compress_fail_tip: "这张照片处理失败了，换一张再试",
       unrecognized_tip: "这张照片里的猫猫还没录入猫谱，或者角度太刁钻啦",
+      // 结果下方的兜底出口：识别不对就带着这张照片去填新猫表
+      report_new_tip: "都不是？上报新喵 🐱",
+      report_card_tip: "都不像？可能还没进谱，上报后管理员会建档",
+      reshoot_btn: "重新拍一张",
+      // 识别中的分阶段提示：按真实阶段换文案，不编「比对到第几只」百分比
+      scan_compress_tip: "正在处理照片…",
+      scan_compare_tip: "正在比对猫猫…",
+      scan_check_tip: "正在猫谱里核对…",
       project_mismatch_tip: "项目 ID 和 API Key 对不上，请检查后台设置",
       key_invalid_tip: "API Key 无效，请检查后台设置",
       key_expired_tip: "API Key 已失效或权限不足",

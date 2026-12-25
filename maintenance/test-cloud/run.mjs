@@ -109,7 +109,7 @@ async function main() {
     try {
       await suite.run({ client, fixture, report })
     } catch (err) {
-      report.skip('用例组异常中断', (err && (err.message || String(err))) || '未知错误')
+      report.fail('用例组异常中断', (err && (err.message || String(err))) || '未知错误')
     }
   }
 

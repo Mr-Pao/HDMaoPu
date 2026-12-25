@@ -1,47 +1,119 @@
+/* 猫猫详情：视觉规范与喵汪图鉴保持一致（头部 hero 照片、信息区排版、卡片与标签），
+ * 本项目独有的部分（上传照片工具、评分雷达、相似猫推荐）追加在文件末尾。 */
 @import "/pages/public/wxss/tag.wxss";
 @import "/pages/public/wxss/card.wxss";
 @import "/pages/public/wxss/button.wxss";
 @import "/pages/public/wxss/formControls.wxss";
 page {
   height: 100%;
-  overflow: hidden;
   background-color: var(--color-gray-light);
+  /* 不能写 overflow: hidden：page 是渲染根，它一裁，导航栏里 backdrop-filter
+   * 的采样区也跟着失效，滚动时磨砂层看起来像没生效。页面本身不溢出，靠 scroll-view 自己滚。 */
 }
-#bg-yellow {
-  width: 750rpx;
-  height: 1000rpx;
-  background-color: var(--color-primary);
+/* 自定义导航栏：透明时只露出照片上的返回按钮，实底时显示猫名；不挡照片上的点击 */
+.detail-nav {
   position: fixed;
-  z-index: -1;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  height: var(--nav-bottom, 176rpx);
+  pointer-events: none;
 }
-#bg-yellow.hide {
-  background-color: transparent;
+/* 滚过头图后：淡入滚动边缘材质（app.wxss .bar-material），不再是单独的米色实底 + 硬底线 */
+.detail-nav.solid .bar-material {
+  opacity: 1;
+}
+.nav-back {
+  position: absolute;
+  top: var(--cap-top, 48rpx);
+  left: var(--space-md);
+  width: var(--cap-h, 64rpx);
+  height: var(--cap-h, 64rpx);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  background: var(--glass-dark-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1rpx solid var(--glass-dark-border);
+  box-sizing: border-box;
+  transition: background-color var(--duration-fast) ease, transform var(--duration-press) var(--ease-out);
+}
+.nav-back:active {
+  transform: scale(0.9);
+  transition-duration: 60ms;
+}
+/* 返回箭头：iconfont 的 chevron-left，居中做法同 components/pageNav；照片上白色、实底时纯黑（同原生胶囊） */
+.nav-back-chevron {
+  display: block;
+  width: 40rpx;
+  height: 40rpx;
+  font-size: var(--font-size-title2);
+  line-height: 40rpx;
+  text-align: center;
+  color: var(--color-text-inverse);
+}
+/* 实底时返回按钮换成小控件玻璃，和其他二级页的返回按钮一致 */
+.detail-nav.solid .nav-back {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+}
+.detail-nav.solid .nav-back-chevron {
+  color: #000000;
+}
+.nav-title {
+  position: absolute;
+  top: var(--cap-top, 48rpx);
+  left: 160rpx;
+  right: 160rpx;
+  height: var(--cap-h, 64rpx);
+  line-height: var(--cap-h, 64rpx);
+  text-align: center;
+  color: var(--color-text-main);
+  font-size: var(--font-size-headline);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity var(--duration-fast) ease;
+}
+.detail-nav.solid .nav-title {
+  opacity: 1;
 }
 #container {
   width: 750rpx;
   height: 100%;
   overflow: hidden;
 }
-#bg-big-circle {
+/* 精选照片铺满顶部（高度和 detailCat.js 的 HERO_HEIGHT_RPX 一致），底部圆角；translateZ 让 iOS 上圆角能裁住 swiper */
+.hero {
+  position: relative;
   width: 750rpx;
-  height: 470rpx;
-  background-color: var(--color-gray-light);
-  position: absolute;
-}
-#big-circle {
-  width: 1250rpx;
-  height: 1250rpx;
-  background-color: var(--color-primary);
-  border-radius: 1250rpx;
-  position: absolute;
-  left: -250rpx;
-  top: -850rpx;
+  height: 600rpx;
+  overflow: hidden;
+  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+  transform: translateZ(0);
 }
 
-swiper {
+.hero-swiper {
   width: 750rpx;
-  height: 470rpx;
-  margin-top: 20rpx;
+  height: 600rpx;
+}
+
+/* 顶部压一层浅暗渐变，亮色照片上状态栏和返回按钮也看得清 */
+.hero::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 240rpx;
+  background: linear-gradient(rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0));
+  pointer-events: none;
 }
 
 .best-photo {
@@ -52,9 +124,8 @@ swiper {
 }
 
 swiper-item image {
-  width: 600rpx;
-  height: 450rpx;
-  border-radius: 15rpx;
+  width: 750rpx;
+  height: 600rpx;
 }
 /* 缺少封面图，显示占位图 */
 .cover-default {
@@ -66,15 +137,14 @@ swiper-item image {
 }
 /* 占位容器尺寸对齐真实图片 */
 .best-photo .cover-default {
-  width: 600rpx;
-  height: 450rpx;
-  border-radius: 15rpx;
+  width: 750rpx;
+  height: 600rpx;
 }
 
 .info {
   width: 750rpx;
   box-sizing: border-box;
-  padding: 30rpx var(--space-lg) 15rpx;
+  padding: var(--space-lg) var(--space-lg) var(--space-sm);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -96,64 +166,52 @@ swiper-item image {
 .info .identity {
   display: flex;
   flex-direction: row;
-  align-items: center;
-  margin-bottom: 30rpx;
+  align-items: flex-end;
+  margin-bottom: var(--space-lg);
 }
 
 /* 以下为信息部分 */
 .info .name {
-  height: 62rpx;
-  font-size: 48rpx;
-  line-height: 62rpx;
+  height: 36rpx;
+  font-size: var(--font-size-title2);
+  line-height: 36rpx;
 
   font-weight: 450;
   letter-spacing: 4rpx;
-  margin-left: 8rpx;
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  margin-left: var(--space-xs);
+  padding-bottom: var(--space-sm);
+  display: flex;
+  align-items: center;
 }
 
 .info image.gender {
-  margin-left: 10rpx;
-  height: 36rpx;
-  width: 36rpx;
+  margin-left: var(--space-xs);
+  height: 34rpx;
+  width: 34rpx;
+  padding-bottom: var(--space-sm);
 }
 
 .info .count {
-  margin-left: 8rpx;
-  padding: 8rpx 16rpx;
-  min-width: 64rpx;
-  box-sizing: border-box;
+  margin-left: var(--space-md);
   order: 2;
   flex-direction: column;
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: 24rpx;
+  font-size: var(--font-size-caption1);
   font-weight: bold;
   letter-spacing: 1rpx;
-  line-height: 24rpx;
   color: var(--color-black-light);
 }
 
 .identity .iconfont {
-  font-size: 40rpx;
-  line-height: 40rpx;
-  height: 40rpx;
+  font-size: 30rpx;
   color: var(--color-primary);
-}
-
-.identity .count text {
-  margin-top: 8rpx;
-  line-height: 24rpx;
 }
 
 .count image {
   height: 20rpx;
   width: 35rpx;
-  margin: 0 3rpx 0 5rpx;
+  margin: 0 3rpx 0 var(--space-xxs);
 }
 
 .comment image {
@@ -165,29 +223,36 @@ swiper-item image {
   margin-left: auto;
 }
 
-/* 关注：心形图标，关注后变红 */
-.identity .follow.followed .iconfont {
-  color: #E64340;
-}
-
 .tags {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
 }
 
+.tags .mpcode {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 64rpx;
+  min-height: 64rpx;
+  font-size: var(--font-size-title2);
+  color: var(--color-primary-text);
+}
+
 .badge-all {
   float: right;
-  font-size: 20rpx;
+  font-size: var(--font-size-caption2);
   font-weight: 500;
   height: 40rpx;
   line-height: 40rpx;
-  padding: 0 20rpx;
+  padding: 0 var(--space-md);
   text-align: center;
   margin-left: auto;
   background-color: var(--color-primary-light);
   color: var(--color-primary-text);
-  border-radius: 20rpx;
+  border-radius: var(--radius-lg);
 }
 
 .badge-btn {
@@ -195,24 +260,11 @@ swiper-item image {
 }
 
 .badge-all + .badge-all {
-  margin-right: 20rpx;
-}
-
-/* 评分区按钮组：原「+」弹窗的「我要评分」+ 展开详情并排靠右 */
-.rating-actions {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 20rpx;
-  flex-shrink: 0;
-}
-.rating-actions .badge-all {
-  float: none;
-  margin-left: 0;
+  margin-right: var(--space-md);
 }
 
 .details {
-  margin-top: 35rpx;
+  margin-top: var(--space-lg);
 
   display: flex;
   justify-content: space-between;
@@ -243,7 +295,7 @@ swiper-item image {
 .card-title .iconfont {
   font-size: 40rpx;
   color: var(--color-primary);
-  margin-right: 10rpx;
+  margin-right: var(--space-xs);
 }
 
 .details .item {
@@ -270,19 +322,19 @@ swiper-item image {
 .details .item .label-block {
   width: 8rpx;
   height: 24rpx;
-  margin-right: 10rpx;
-  border-radius: 4rpx;
+  margin-right: var(--space-xs);
+  border-radius: var(--radius-pill);
   background-color: var(--color-primary);
   display: inline-block;
 }
 .details .small {
-  font-size: 16rpx;
+  font-size: var(--font-size-caption2);
 }
 
 .details .item .label {
   width: 100%;
-  font-size: 22rpx;
-  padding-bottom: 10rpx;
+  font-size: var(--font-size-caption1);
+  padding-bottom: var(--space-xs);
   align-items: center;
   display: flex;
   color: var(--color-black-min);
@@ -290,9 +342,9 @@ swiper-item image {
 
 .details .item .value {
   width: 100%;
-  font-size: 26rpx;
+  font-size: var(--font-size-subhead);
   line-height: 40rpx;
-  padding-bottom: 5rpx;
+  padding-bottom: var(--space-xxs);
   letter-spacing: 2rpx;
 }
 
@@ -305,66 +357,42 @@ swiper-item image {
   flex-direction: row;
 }
 
-/* 上传喵照：原「+」弹窗的「上传喵照」拆到相册标题行 */
-.album-tools {
-  display: flex;
-  align-items: center;
-  margin-right: 10rpx;
-}
-.album-tools .tool {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 84rpx;
-  flex-shrink: 0;
-  padding: 6rpx 0;
-  border-radius: 18rpx;
-}
-.album-tools .tool-icon {
-  width: 40rpx;
-  height: 40rpx;
-}
-.album-tools .tool-text {
-  margin-top: 4rpx;
-  font-size: 20rpx;
-  line-height: 26rpx;
-  color: var(--dk-text-2);
-  white-space: nowrap;
-}
-.album-tools .tool-hover {
-  background-color: rgba(12, 95, 3, 0.06);
-}
-
 .sort-button {
-  flex-shrink: 0;
+  font-size: var(--font-size-subhead);
+  height: 55rpx;
+  box-sizing: border-box;
+  border-radius: var(--radius-md);
+  /* background-color: var(--color-primary); */
+  padding: var(--space-lg) var(--space-lg);
+
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12rpx 24rpx;
-  border-radius: 16rpx;
-  font-size: 28rpx;
-  margin-right: 24rpx;
 }
 
+.sort-button .icon {
+  height: 25rpx;
+  width: 25rpx;
+  margin: 0 0 0 var(--space-xs);
+}
 .sort-button .type {
   font-weight: 400;
-  white-space: nowrap;
+  margin-left: var(--space-xxs);
 }
 
 .sort-button .picker {
   display: flex;
   align-items: center;
   line-height: 28rpx;
-  font-size: 28rpx;
+  font-size: var(--font-size-callout);
 }
 .sort-button .picker .iconfont {
-  margin: 0 5rpx;
+  margin: 0 var(--space-xxs);
 }
 
 /* 下面开始相册 */
 .album {
-  padding: 15rpx 30rpx;
+  padding: var(--space-sm) var(--space-lg);
   box-sizing: border-box;
   display: flex;
   justify-content: flex-start;
@@ -378,10 +406,10 @@ swiper-item image {
   box-sizing: border-box;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10rpx;
+  gap: var(--space-xs);
   justify-content: center;
-  margin-bottom: 25rpx;
-  border-radius: 12rpx;
+  margin-bottom: var(--space-md);
+  border-radius: var(--radius-md);
   overflow: hidden;
 }
 
@@ -389,36 +417,36 @@ swiper-item image {
   display: flex;
   align-items: center;
   width: 100%;
-  padding: 20rpx 0;
+  padding: var(--space-md) 0;
   box-sizing: border-box;
   grid-column: 1 / -1; /* 让header横跨所有列 */
 }
 
 .album-block .header .icon-clock {
   font-size: 35rpx;
-  margin-right: 10rpx;
+  margin-right: var(--space-xs);
   color: var(--color-primary);
 }
 
 .album-block .header .time {
   height: 35rpx;
-  font-size: 35rpx;
+  font-size: var(--font-size-title3);
   line-height: 35rpx;
   display: inline-block;
-  margin-right: 10rpx;
+  margin-right: var(--space-xs);
   color: var(--color-black-min);
 }
 .album-block .header .age {
   height: 28rpx;
-  font-size: 28rpx;
+  font-size: var(--font-size-callout);
   line-height: 28rpx;
   display: inline-block;
   color: var(--color-gray-max);
-  margin-right: 10rpx;
+  margin-right: var(--space-xs);
 }
 
 .album-block .header .birthday {
-  font-size: 28rpx;
+  font-size: var(--font-size-callout);
 }
 
 .album-block .album-image {
@@ -427,7 +455,7 @@ swiper-item image {
   box-sizing: border-box;
   background-color: var(--color-gray-light);
   position: relative;
-  border-radius: 8rpx;
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 
@@ -442,10 +470,60 @@ swiper-item image {
   text-align: center;
   background-color: var(--color-surface);
   color: var(--color-gray);
-  font-size: 28rpx;
-  margin-top: 10rpx;
+  font-size: var(--font-size-callout);
+  margin-top: var(--space-xs);
   padding-bottom: constant(safe-area-inset-bottom);
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/*弹出层*/
+.plus {
+  width: 100rpx;
+  height: 100rpx;
+  position: fixed;
+  bottom: 150rpx;
+  right: 50rpx;
+  filter: drop-shadow(0px 12rpx 12rpx rgba(0, 0, 0, 0.15));
+  display: block;
+  justify-content: center;
+  align-items: center;
+  z-index: 1;
+}
+.plus .icon {
+  width: 100%;
+  height: 100%;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  /* 顶部让出弹层抓手的位置 */
+  padding-top: var(--space-section);
+  /* 行距放在行与行之间，最后一行下方只留弹窗统一的底部留白 */
+  row-gap: 50rpx;
+}
+.button {
+  filter: drop-shadow(0px 12rpx 12rpx rgba(0, 0, 0, 0.15));
+  width: 33.33%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+.button .icon {
+  width: 100rpx;
+  height: 100rpx;
+}
+.button .icon.gray {
+  filter: grayscale(100);
+}
+.button-text {
+  width: 100%;
+  font-size: var(--font-size-subhead);
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
 
 /* 下面开始悬浮标题 */
@@ -463,15 +541,16 @@ swiper-item image {
 }
 
 .card .big-header {
-  border-top-left-radius: 20rpx;
-  border-top-right-radius: 20rpx;
+  /* 和所在卡片的圆角一致 */
+  border-top-left-radius: var(--radius-xl);
+  border-top-right-radius: var(--radius-xl);
 }
 
 .big-header .avatar {
   width: 70rpx;
   height: 70rpx;
-  border-radius: 70rpx;
-  margin: 30rpx;
+  border-radius: 50%;
+  margin: var(--space-lg);
 }
 .big-header .name-and-count {
   display: inline-block;
@@ -480,9 +559,9 @@ swiper-item image {
 .big-header .name-and-count .name {
   height: 36rpx;
   line-height: 36rpx;
-  font-size: 36rpx;
+  font-size: var(--font-size-title3);
   font-weight: 450;
-  margin: 30rpx 0 10rpx 0;
+  margin: var(--space-lg) 0 var(--space-xs) 0;
   width: 380rpx;
   white-space: nowrap;
   overflow: hidden;
@@ -491,26 +570,35 @@ swiper-item image {
 .big-header .name-and-count .count {
   height: 28rpx;
   line-height: 28rpx;
-  font-size: 28rpx;
+  font-size: var(--font-size-callout);
   color: var(--color-black-min);
   font-weight: 400;
-  margin-bottom: 30rpx;
+  margin-bottom: var(--space-lg);
 }
 
+/* 点赞数：照片右下角的深色玻璃胶囊，避开底部圆角和指示点 */
 .best-photo .like-count {
   position: absolute;
-  bottom: 30rpx;
-  left: 50rpx;
-  color: var(--color-gray-light);
+  right: var(--space-lg);
+  bottom: 56rpx;
+  height: 56rpx;
+  padding: 0 var(--space-md);
+  border-radius: var(--radius-pill);
+  background: var(--glass-dark-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1rpx solid var(--glass-dark-border);
+  color: var(--color-text-inverse);
   display: flex;
   align-items: center;
-  font-size: 26rpx;
+  font-size: var(--font-size-subhead);
+  font-weight: 600;
 }
 
 .like-logo {
   width: 30rpx;
   height: 30rpx;
-  margin-right: 5rpx;
+  margin-right: var(--space-xxs);
 }
 
 .album-image .like-count {
@@ -520,13 +608,13 @@ swiper-item image {
   color: var(--color-gray-light);
   display: flex;
   align-items: center;
-  font-size: 22rpx;
+  font-size: var(--font-size-caption1);
 }
 
 .like-logo.small {
   width: 20rpx;
   height: 20rpx;
-  margin-right: 5rpx;
+  margin-right: var(--space-xxs);
 }
 
 /* 猫猫关系 */
@@ -551,8 +639,8 @@ swiper-item image {
   display: inline-flex;
   flex-direction: column;
   align-items: center;
-  padding: 10rpx 0;
-  border-radius: 20rpx;
+  padding: var(--space-xs) 0;
+  border-radius: var(--radius-lg);
 }
 .relation-block.tap,
 .badge-item.tap {
@@ -570,10 +658,10 @@ swiper-item image {
 .user-badge-item-count {
   max-width: 100rpx;
   margin-top: -20rpx;
-  font-size: 20rpx;
+  font-size: var(--font-size-caption2);
   background-color: var(--color-primary-light);
-  padding: 5rpx 10rpx;
-  border-radius: 10rpx;
+  padding: var(--space-xxs) var(--space-xs);
+  border-radius: var(--radius-sm);
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -581,7 +669,7 @@ swiper-item image {
 .relation-cat-name,
 .badge-item-name {
   max-width: 150rpx;
-  font-size: 24rpx;
+  font-size: var(--font-size-footnote);
   color: var(--color-primary-text);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -603,13 +691,13 @@ swiper-item image {
 
 .user-badge-item {
   width: 20%;
-  padding: 10rpx;
+  padding: var(--space-xs);
   display: flex;
   flex-direction: column;
   align-items: center;
   border: 4rpx solid transparent;
-  border-radius: 20rpx;
-  margin: 6rpx 2.5%;
+  border-radius: var(--radius-lg);
+  margin: var(--space-xs) 2.5%;
   box-sizing: border-box;
   height: 180rpx;
 }
@@ -628,7 +716,7 @@ swiper-item image {
 }
 
 .user-badge-item-name {
-  font-size: 20rpx;
+  font-size: var(--font-size-caption2);
 }
 
 .badge-level-A.active .user-badge-item-avatar {
@@ -694,10 +782,10 @@ swiper-item image {
 }
 
 .user-badge-item-count {
-  font-size: 18rpx;
+  font-size: var(--font-size-caption2);
   background-color: var(--color-gray-light);
   opacity: 0.7;
-  padding: 3rpx 6rpx;
+  padding: 3rpx var(--space-xs);
 }
 
 /* 「添加」格不显示小标，只留透明占位，让下面的文字和其他格对齐 */
@@ -719,22 +807,9 @@ swiper-item image {
   border-bottom: 1rpx solid var(--color-gray-light);
 }
 
-/* 五维评分雷达图 */
-.rating-radar {
-  width: 100%;
-  height: 440rpx;
-}
-
-.rating-radar-empty {
-  text-align: center;
-  font-size: 24rpx;
-  color: var(--dk-text-2);
-  margin-top: 16rpx;
-}
-
 .one-rating .title,
 one-rating-title {
-  font-size: 24rpx;
+  font-size: var(--font-size-footnote);
   text-align: right;
 }
 
@@ -763,7 +838,7 @@ one-rating-title {
 }
 
 .score {
-  margin-left: 20rpx;
+  margin-left: var(--space-md);
   width: 50rpx;
   text-align: center;
   color: var(--color-primary);
@@ -774,7 +849,7 @@ one-rating-title {
 .medical-card-actions {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: var(--space-sm);
   margin-left: auto;
 }
 
@@ -792,18 +867,18 @@ one-rating-title {
 .timeline-meta {
   display: flex;
   align-items: center;
-  gap: 12rpx;
+  gap: var(--space-sm);
 }
 
 .medical-type-tag.recent {
-  background-color: var(--color-vaccine);
+  background-color: var(--color-medical);
   color: var(--color-black-min);
 }
 
 .medical-summary-check {
   flex: none;
-  color: var(--color-vaccine);
-  font-size: 40rpx;
+  color: var(--color-medical);
+  font-size: var(--font-size-title2);
 }
 
 .medical-summary-title,
@@ -818,7 +893,7 @@ one-rating-title {
 }
 
 .medical-summary-title {
-  font-size: 28rpx;
+  font-size: var(--font-size-callout);
 }
 
 .medical-summary-date,
@@ -826,25 +901,31 @@ one-rating-title {
   flex: none;
   margin-left: auto;
   color: var(--color-gray-max);
-  font-size: 22rpx;
+  font-size: var(--font-size-caption1);
   white-space: nowrap;
 }
 
-.medical-empty {
+.medical-empty,
+.medical-timeline-empty {
   color: var(--color-gray-max);
-  font-size: 26rpx;
+  font-size: var(--font-size-subhead);
+}
+
+.medical-timeline-empty {
+  padding: var(--space-section) 0;
+  text-align: center;
 }
 
 .medical-timeline {
   /* 时间轴节点以左侧 26rpx 为中心：最近一条的节点（半径 20rpx + 6rpx 光圈）左沿正好落在外层内边距上，不再探出 */
-  padding: 0 0 0 26rpx;
+  padding: 0 0 0 var(--space-md);
   position: relative;
 }
 
 .timeline-item {
   position: relative;
   display: flex;
-  margin-bottom: 20rpx;
+  margin-bottom: var(--space-md);
 }
 .timeline-item:last-child {
   margin-bottom: 0;
@@ -870,12 +951,12 @@ one-rating-title {
   height: 40rpx;
   border: none;
   border-radius: 50%;
-  background-color: var(--color-vaccine-light);
-  color: var(--color-vaccine);
-  font-size: 26rpx;
+  background-color: var(--color-medical-light);
+  color: var(--color-medical-text);
+  font-size: var(--font-size-subhead);
   line-height: 40rpx;
   text-align: center;
-  box-shadow: 0 0 0 6rpx rgba(255, 192, 67, 0.12);
+  box-shadow: 0 0 0 6rpx var(--color-medical-ring);
 }
 
 .timeline-connector {
@@ -898,8 +979,8 @@ one-rating-title {
   z-index: 1;
   flex: 1;
   min-width: 0;
-  margin-left: 28rpx;
-  padding: 22rpx 24rpx;
+  margin-left: var(--space-lg);
+  padding: var(--space-md) var(--space-md);
   border: 1rpx solid var(--color-gray-normal);
   border-radius: var(--radius-xl);
   background-color: var(--color-surface);
@@ -907,12 +988,12 @@ one-rating-title {
 }
 
 .timeline-item:first-child .timeline-content {
-  border-color: var(--color-vaccine);
-  background-color: var(--color-primary-bg);
+  border-color: var(--color-medical);
+  background-color: var(--color-medical-light);
 }
 
 .timeline-title {
-  font-size: 26rpx;
+  font-size: var(--font-size-subhead);
 }
 
 .timeline-chevron {
@@ -927,17 +1008,17 @@ one-rating-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6rpx 20rpx;
-  margin-top: 10rpx;
+  gap: var(--space-xs) var(--space-md);
+  margin-top: var(--space-xs);
   color: var(--color-gray-max);
-  font-size: 24rpx;
+  font-size: var(--font-size-footnote);
   line-height: 1.5;
 }
 
 .timeline-info {
   display: flex;
   align-items: center;
-  gap: 6rpx;
+  gap: var(--space-xs);
   min-width: 0;
   word-break: break-all;
 }
@@ -961,3 +1042,205 @@ one-rating-title {
   color: var(--color-primary-text);
 }
 
+/* ═══ 本项目独有：上传工具 / 评分雷达 / 相似猫 ═══ */
+/* 评分区按钮组：原「+」弹窗的「我要评分」+ 展开详情并排靠右 */
+.rating-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  flex-shrink: 0;
+}
+
+.rating-actions .badge-all {
+  float: none;
+  margin-left: 0;
+}
+
+/* 右下角工具岛：关注 / 便利贴 / 上传，一行三格。
+ * 详情页不是 tabBar 页，底部只避让安全区；材质沿用导航返回钮那一套浅色磨砂 + 浮起阴影。
+ * z-index 60：压在自绘导航(40)之上，但低于相册预览(1000)和弹层，看大图时会自动被盖住。
+ *
+ * 三条视觉规则，缺一条就会散：
+ *   1) 岛自身 padding 为 0、overflow 裁切 —— 绿段贴死右边缘，圆角由岛裁出来，
+ *      否则绿段会缩成「岛里的一颗球」，看着歪；
+ *   2) 三段共用同一个磨砂底，只有分隔线，不要各自铺底色 —— 三段三色会零碎；
+ *   3) 关注态只换图标和字色，不铺淡红底 —— 红色块和绿段撞色，很脏。 */
+.tool-island {
+  position: fixed;
+  right: var(--space-lg);
+  /* 老基础库不认 env()，先给一条不含安全区的兜底，再覆盖带安全区的 */
+  bottom: var(--space-xl);
+  bottom: calc(var(--space-xl) + env(safe-area-inset-bottom));
+  z-index: 60;
+  display: flex;
+  align-items: stretch;
+  height: 96rpx;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  /* 比 --glass-bg 实一点：详情页底下多是白卡片，太透会糊成一片、看不出浮起 */
+  background: rgba(252, 251, 249, 0.92);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border: 1rpx solid rgba(43, 33, 28, 0.06);
+  box-shadow: 0 12rpx 32rpx -14rpx rgba(40, 25, 10, 0.30), 0 2rpx 8rpx rgba(40, 25, 10, 0.05);
+}
+
+.island-seg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  height: 100%;
+  padding: 0 22rpx;
+  color: var(--color-text-main);
+  transition: background-color var(--duration-press) var(--ease-out), color var(--duration-fast) ease;
+}
+
+.island-seg-hover {
+  background-color: rgba(12, 95, 3, 0.06);
+}
+
+/* 关注段锁死宽度：内容宽 = 36+8+24n，「关注」2 字 140rpx、「已关注」3 字 164rpx，
+ * 用 min-width 挡不住被三字撑开、整条岛左右跳；固定 168rpx 两态一样宽（内容区 124，余 8） */
+.island-seg-follow {
+  width: 168rpx;
+  box-sizing: border-box;
+}
+
+/* 已关注：只换颜色，不铺底 —— 心变实心红、字变红，面积小才不抢主色 */
+.island-seg.followed {
+  color: #d93a37;
+}
+
+.island-ico {
+  font-size: 36rpx;
+  line-height: 1;
+}
+
+.island-t {
+  font-size: 24rpx;
+  line-height: 1;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* 分隔线：只占中间一小段，不顶满，看起来才像「分段」而不是「切断」 */
+.island-sep {
+  width: 1rpx;
+  height: 36rpx;
+  flex: 0 0 auto;
+  align-self: center;
+  background-color: rgba(43, 33, 28, 0.10);
+}
+
+/* 上传是主行动：绿底白字，贴死右边缘（右圆角由岛裁），像岛的右端而不是岛里的按钮 */
+.island-seg.primary {
+  padding: 0 30rpx;
+  background-color: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+.island-seg.primary .island-t {
+  font-weight: 600;
+}
+
+/* 绿底上按下：加深。不能复用 .island-seg-hover 的浅绿，那会把绿底换成半透明、白字变糊 */
+.island-seg.primary.island-seg-hover {
+  background-color: var(--color-primary-dark);
+}
+
+/* 上传段在绿底上按下：加深而不是变浅，否则看着像被擦掉 */
+.island-seg.primary.island-seg-hover {
+  background-color: var(--color-primary-dark);
+}
+
+/* 相册卡片末尾的留白：高度 = 岛 104rpx + 底距 40rpx + 一点余量，底色跟卡片一致 */
+.tool-island-tail {
+  height: 160rpx;
+  height: calc(env(safe-area-inset-bottom) + 160rpx);
+  background-color: var(--color-surface);
+  border-bottom-left-radius: var(--radius-xl);
+  border-bottom-right-radius: var(--radius-xl);
+}
+
+/* 五维评分雷达图 */
+.rating-radar {
+  width: 100%;
+  height: 440rpx;
+}
+
+.rating-radar-empty {
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--dk-text-2);
+  margin-top: 16rpx;
+}
+
+/* 相似猫推荐：翻完相册后的顺延入口。四等分卡片，图片固定高度避免加载时跳动 */
+.similar-cats {
+  margin: 12rpx 24rpx 36rpx;
+}
+
+.similar-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 18rpx;
+}
+
+.similar-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: var(--dk-text, #1F2A1F);
+}
+
+.similar-sub {
+  font-size: 22rpx;
+  color: var(--dk-text-weak, #8A948A);
+}
+
+.similar-list {
+  display: flex;
+}
+
+.similar-item {
+  flex: 1;
+  min-width: 0;
+  margin-right: 16rpx;
+  border-radius: 24rpx;
+  overflow: hidden;
+  background: var(--dk-card, #FFFFFF);
+  border: 1rpx solid rgba(20, 128, 31, 0.12);
+}
+
+.similar-item:last-child {
+  margin-right: 0;
+}
+
+.similar-pic {
+  display: block;
+  width: 100%;
+  height: 150rpx;
+  background: rgba(20, 128, 31, 0.06);
+}
+
+.similar-name {
+  padding: 12rpx 14rpx 2rpx;
+  font-size: 26rpx;
+  color: var(--dk-text, #1F2A1F);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.similar-meta {
+  padding: 0 14rpx 14rpx;
+  font-size: 21rpx;
+  color: var(--dk-text-weak, #8A948A);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

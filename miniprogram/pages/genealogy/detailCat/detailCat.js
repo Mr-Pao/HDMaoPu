@@ -10,6 +10,9 @@ import {
 import {
   checkCanUpload,
   checkCanComment,
+  checkCanFeedback,
+  checkCanRating,
+  checkCanAdopt,
   isManagerAsync,
   getUser
 } from "../../../utils/user";
@@ -19,13 +22,12 @@ import {
 import {
   setVisitedDate,
   getAvatar,
-  getCatItem,
   getCatItemMulti
 } from "../../../utils/cat";
 import {
   getGlobalSettings
 } from "../../../utils/page";
-import { convertRatingList, genDefaultRating } from "../../../utils/rating";
+import { convertRatingList } from "../../../utils/rating";
 import { showMpcode } from "../../../utils/mpcode";
 import { signCosUrl } from "../../../utils/common";
 import api from "../../../utils/cloudApi";
@@ -34,8 +36,12 @@ import { trackViewCat, refreshAchievements } from "../../../utils/achievement";
 
 const app = getApp();
 
+// 精选照片区高度（rpx），与 detailCat.wxss 的 .hero 一致
+const HERO_HEIGHT_RPX = 600;
+
 import { loadUserBadge, loadBadgeDefMap, loadCatBadge, mergeAndSortBadges, } from "../../../utils/badge";
 import { toTime } from "../../../utils/dateQuery";
+import hotScore from "../../../utils/hotScore";
 
 const max_follow_cats = 30; // 最大的猫猫关注数量
 
@@ -82,12 +88,20 @@ Page({
    */
   data: {
     cat: {},
+    // 照片是否按显示尺寸取 COS 缩略图（wxs 用，值来自 config，桶关了公开读就自动失效）
+    thumbOn: config.cos_thumb_public_read,
     album: [], // 所有照片
     bottomText: config.text.detail_cat.bottom_text_loading,
     showHoverHeader: false, // 显示浮动的相册标题
     hideBgBlock: false, // 隐藏背景黄块
+    // 自绘导航：navStyle 把尺寸变量挂到 page 上；navSolid = 已滚过照片区，导航栏实底化
+    navStyle: '',
+    navSolid: false,
     canvas: {}, // 画布的宽高
     canUpload: false, // 是否可以上传照片
+    canFeedback: false, // 是否可以反馈
+    canRating: false, // 是否可以评分
+    canAdopt: false, // 是否可以提交领养申请
     showGallery: false,
     galleryPhotos: [],
     currentImg: 0, // 预览组件当前预览的图片
@@ -100,6 +114,9 @@ Page({
     text_cfg: config.text,
 
     activeUserBadge: -1,
+
+    // 相似猫推荐：同校区 + 同花色的其他猫，翻完相册后的顺延浏览入口
+    similarCats: [],
 
     // 是否展开评分详情
     showDetailRating: false,
@@ -116,10 +133,9 @@ Page({
       other: '其他',
     },
 
-    // 热力值照片数权重，默认 10；异步从 setting 读并覆盖。
-    // 必须有默认值：loadCat 与 settings 并行，cat 先渲染时若 photoPopWeight 为 undefined，
-    // wxml 里 photo_count_total * photoPopWeight 会得到 NaN。
-    photoPopWeight: 10,
+    // 热力值：由 utils/hotScore.js 统一计算（人气值 + 内容分 × 时间衰减）。
+    // wxml 里算不了 exp，所以必须在 JS 里算好挂上来；和首页卡片、热力值排序同源。
+    hot: 0,
 
   },
 
@@ -141,6 +157,7 @@ Page({
    * 生命周期函数--监听页面加载
    */
   onLoad: async function (options) {
+    this.initNavMetrics();
     this.jsData.cat_id = options.cat_id;
 
     // 首屏加速：同步读取列表页塞进 globalData 的猫数据，立即渲染基础信息，
@@ -184,6 +201,8 @@ Page({
           const cat = this.data.cat;
           if (cat && typeof cat.popularity === 'number') {
             this.setData({ 'cat.popularity': cat.popularity + 1 });
+            // 人气是热度的加项，+1 之后热度要跟着动，否则数字和实际差一格
+            this.recalcHot();
           }
         };
         Promise.resolve(this.jsData.catLoaded).then(applyBump, applyBump);
@@ -199,9 +218,9 @@ Page({
     // 页面设置（带缓存），与猫数据加载并行
     this.jsData.settingsPromise = getGlobalSettings('detailCat').then(s => {
       this.jsData.page_settings = s || {};
-      this.setData({
-        photoPopWeight: this.jsData.page_settings['photoPopWeight'] || 10
-      });
+      // 权重到位后重算一次：设置和 loadCat 并行，谁先到不确定
+      this.jsData.hotRules = hotScore.resolveRules(this.jsData.page_settings);
+      this.recalcHot();
     }).catch(() => {
       this.jsData.page_settings = this.jsData.page_settings || {};
     });
@@ -209,15 +228,23 @@ Page({
     // 加载猫猫、是否开启上传、便利贴留言功能：全部并行，不再串行等待
     // catLoaded 单独保留，供热度乐观 +1 等 loadCat 落定后再补，避免被旧值覆盖
     this.jsData.catLoaded = this.loadCat();
+    // 相似猫推荐是附加内容，等主数据回来再查；失败静默，不影响详情页
+    this.jsData.catLoaded.then(() => this.loadSimilarCats()).catch(() => {});
     Promise.all([
       this.jsData.catLoaded,
       checkCanUpload(),
       checkCanComment(),
+      checkCanFeedback(),
+      checkCanRating(),
+      checkCanAdopt(),
       this.reloadUserBadge(),
-    ]).then(([_, canUpload, canComment]) => {
+    ]).then(([_, canUpload, canComment, canFeedback, canRating, canAdopt]) => {
       this.setData({
         canUpload: !!canUpload,
-        canComment: !!canComment
+        canComment: !!canComment,
+        canFeedback: !!canFeedback,
+        canRating: !!canRating,
+        canAdopt: !!canAdopt
       });
     });
   },
@@ -262,6 +289,12 @@ Page({
    * 生命周期函数--监听页面显示
    */
   onShow: function () {
+    // 别的页面（如二级页的 pageNav）会把状态栏改成黑字并带走，这里按当前是否已滚过照片区重设一次
+    wx.setNavigationBarColor({
+      frontColor: this.data.navSolid ? '#000000' : '#ffffff',
+      backgroundColor: this.data.navSolid ? '#f7f6f4' : '#0C5F03',
+      animation: { duration: 0 },
+    });
     // 从评分页返回后雷达图要重绘（canvas 2d 在页面隐藏时会清空）
     if (this.data.showDetailRating) {
       this.drawRatingRadar();
@@ -323,19 +356,74 @@ Page({
     }
   },
 
+  // 相似猫推荐：同校区 + 同花色，按人气取前 4 只。
+  // 纯读、不写库；没命中或请求失败就保持空数组，整个区块不渲染。
+  async loadSimilarCats() {
+    const cat = this.data.cat;
+    if (!cat || !cat._id) return;
+    const query = { _id: { $ne: cat._id }, deleted: { $ne: 1 } };
+    // 花色比校区更能代表「长得像」；只有校区、没有花色时退化成同校区推荐，
+    // 总比整块空着好。两个条件都缺失就不推荐（全库随机推荐没有意义）。
+    if (cat.colour) query.colour = cat.colour;
+    if (cat.campus) query.campus = cat.campus;
+    if (!query.colour && !query.campus) return;
+    try {
+      const { result } = await app.cloud.db.collection('cat').find(query, {
+        limit: 8,
+        sort: { popularity: -1 },
+        projection: { name: 1, area: 1, campus: 1 }
+      });
+      const list = (result || []).slice(0, 4);
+      const photos = list.length ? await getAvatar(list.map(c => c._id), { bestOnly: true }) : [];
+      const similarCats = list.map((c, i) => {
+        const p = photos[i];
+        return {
+          _id: c._id,
+          name: c.name,
+          area: c.area || '',
+          campus: c.campus || '',
+          photo: p ? (p.photo_compressed || p.photo_id) : ''
+        };
+      }).filter(c => c.photo);
+      this.setData({ similarCats });
+    } catch (err) {
+      console.warn('[loadSimilarCats] 跳过推荐:', err && err.message);
+    }
+  },
+
+  clickSimilarCat(e) {
+    const cat_id = e.currentTarget.dataset.id;
+    if (!cat_id || cat_id === this.data.cat._id) return;
+    // 用 navigateTo 保留返回栈，用户可以退回原来那只猫
+    wx.navigateTo({ url: `/pages/genealogy/detailCat/detailCat?cat_id=${cat_id}` });
+  },
+
+  // 重算页面显示的热度：人气值 + 内容分 × 时间衰减（公式见 utils/hotScore.js）。
+  // 单独抽出来是因为 cat 和页面设置是两条并行异步，谁先到都要能补算一次。
+  recalcHot() {
+    const cat = this.data.cat;
+    if (!cat) return;
+    const rules = this.jsData.hotRules || hotScore.DEFAULTS;
+    const hot = hotScore.computeHot(cat, rules);
+    if (hot !== this.data.hot) this.setData({ hot });
+  },
+
   async loadCat() {
     let { result: cat } = await app.cloud.db.collection('cat').findOne({
       _id: this.jsData.cat_id,
       deleted: { $ne: 1 }
-    });
-    if (!cat && isDemoMode()) {
+    });    if (!cat && isDemoMode()) {
       cat = getDemoCat(this.jsData.cat_id);
       cat.photo = [];
       cat.characteristics = '';
       cat.habit = '';
       cat.rating = null;
-    } else {
+    } else if (cat) {
       cat.photo = [];
+    }
+    if (!cat) {
+      wx.showToast({ title: '猫咪不存在或已被移除', icon: 'none' });
+      return;
     }
     if (!cat.characteristics) cat.characteristics = '';
     if (cat.characteristics.length) {
@@ -356,11 +444,12 @@ Page({
     this.setData({
       cat: cat
     });
+    // 猫数据到手才算得出热度；设置还没到时用默认权重，设置到了会再算一次
+    this.recalcHot();
 
     await Promise.all([
       this.reloadPhotos(),
       this.loadCommentCount(),
-      this.loadFollowCount(),
       this.loadRelations(),
       this.reloadCatBadge(),
       this.getMedicalTimeline(cat._id),
@@ -424,17 +513,6 @@ Page({
   async loadCommentCount() {
     this.setData({
       "cat.comment_count": await getCatCommentCount(this.jsData.cat_id)
-    });
-  },
-
-  async loadFollowCount() {
-    const { cat_id } = this.jsData;
-    const { result: total } = await app.cloud.db.collection('user').count({
-      followCats: cat_id
-    });
-
-    this.setData({
-      "cat.follow_count": total
     });
   },
 
@@ -716,7 +794,39 @@ Page({
   },
 
   // 处理主容器滑动时的行为
+  // 胶囊位置因机型而异，只能 JS 读；算好后挂到 page 上，导航栏与滚动容器让位都用它
+  initNavMetrics() {
+    const win = wx.getWindowInfo();
+    const capsule = wx.getMenuButtonBoundingClientRect();
+    const statusBar = win.statusBarHeight || 20;
+    const platform = (wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync()).platform;
+    const rowHeight = platform === 'android' ? 48 : 44;
+    const navH = Math.max(statusBar + rowHeight, capsule.bottom + (capsule.top - statusBar));
+    this.jsData.navH = navH;
+    this.setData({
+      navStyle: `--nav-h: ${navH}px; --nav-bottom: ${navH}px; --cap-top: ${capsule.top}px; --cap-h: ${capsule.height}px;`,
+    });
+  },
+
+  // 返回：从分享卡片直接进来时没有上一页，回首页
+  navBack() {
+    if (getCurrentPages().length > 1) wx.navigateBack();
+    else wx.switchTab({ url: '/pages/genealogy/genealogy' });
+  },
+
   bindContainerScroll(e) {
+    // 照片完全滚到导航栏下方时导航栏实底化：此时屏幕顶部已是内容区，状态栏文字转黑才不会看不见
+    const heroPx = HERO_HEIGHT_RPX * (this.jsData.heights.rpx2px || 0.5);
+    const solid = (e.detail.scrollTop || 0) > heroPx - this.jsData.navH;
+    if (solid !== this.data.navSolid) {
+      this.setData({ navSolid: solid });
+      wx.setNavigationBarColor({
+        frontColor: solid ? '#000000' : '#ffffff',
+        backgroundColor: solid ? '#f7f6f4' : '#0C5F03',
+        animation: { duration: 200 },
+      });
+    }
+
     const rpx2px = this.jsData.heights.rpx2px;
     // 先保证这两个数字拿到了，再开始逻辑
     if (rpx2px && this.jsData.infoHeight) {
@@ -1088,7 +1198,8 @@ Page({
     }
 
     // 如果关注过多，禁止再继续新增关注（达到上限就不能再加）
-    let { followCats } = this.data.user;
+    // user 要等 loadUser 回来才有值：关注按钮现在是常驻入口，加载中点一下不能崩
+    let { followCats } = this.data.user || {};
     if (followCats && followCats.length >= max_follow_cats) {
       wx.showModal({
         title: '关注已满',
@@ -1105,10 +1216,8 @@ Page({
         catId: this.data.cat._id,
       })
 
-      await Promise.all([
-        this.loadUser(),
-        this.loadFollowCount(),
-      ]);
+      // 关注数不再展示（详情页去掉那一格），这里只刷自己的关注列表
+      await this.loadUser();
 
       wx.showToast({
         title: `${followedCat ? "取关" : "关注"}${res ? "成功" : "失败"}`,

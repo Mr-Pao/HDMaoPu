@@ -2,7 +2,6 @@ import { checkAuth } from "../../../utils/user";
 import { getAvatar, getCatItem } from "../../../utils/cat";
 import { regReplace } from "../../../utils/utils";
 import config from "../../../config";
-import api from "../../../utils/cloudApi";
 const app = getApp();
 Page({
   /**

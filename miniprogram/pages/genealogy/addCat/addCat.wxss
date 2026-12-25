@@ -1,0 +1,390 @@
+@import "/pages/public/wxss/form.wxss";
+
+/* 图片网格紧跟在说明下面，别和 hint 粘在一起 */
+.image-grid {
+  margin-top: var(--space-md);
+}
+
+/* 选填 picker 还没选时的占位色，和 input 的 placeholder 一致 */
+.field-picker.placeholder {
+  color: var(--color-gray-max);
+}
+
+/* ── 花色图标网格 ──
+   11 个（10 种花色 + 不确定）走 6 列：第一行 6 个，第二行 5 个 + 不确定。
+   列多了格子就窄，间距收到 8rpx、图标 80rpx，名字还能一行放下三个字。
+   选中用边框+浅底，不靠颜色深浅单独区分（色弱也看得出来）。 */
+.colour-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+}
+
+.colour-cell {
+  box-sizing: border-box;
+  width: calc((100% - 40rpx) / 6);
+  padding: 8rpx 2rpx 6rpx;
+  border: 2rpx solid transparent;
+  border-radius: var(--radius-md);
+  background-color: var(--color-gray-light);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.colour-cell-hover {
+  background-color: var(--color-gray-light);
+  opacity: 0.7;
+}
+
+.colour-cell.is-on {
+  border-color: var(--color-primary);
+  background-color: rgba(12, 95, 3, 0.08);
+}
+
+.colour-icon {
+  width: 80rpx;
+  height: 80rpx;
+  display: block;
+}
+
+.colour-name {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  line-height: 1.3;
+  color: var(--color-black-min);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.colour-cell.is-on .colour-name {
+  color: var(--color-primary-text);
+  font-weight: 500;
+}
+
+/* 名字查重的提示：跟着名字输入框走，用错误色把它和普通的灰色说明区分开 */
+.name-dup {
+  margin-top: var(--space-xs);
+  color: var(--color-status-error-line);
+}
+
+/* 名字行：输入框 + 骰子并排，输入框吃掉剩下的宽度 */
+.name-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.name-input {
+  flex: 1;
+  /* 公共样式给的 width:100% 在 flex 行里会和骰子抢位置，这里改回自适应 */
+  width: auto;
+  min-width: 0;
+}
+
+/* 骰子按钮：跟输入框同高（.field-input 是 88rpx），
+   底色比输入框深一档，才不会被当成第二个输入框 */
+.name-dice {
+  flex-shrink: 0;
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: var(--radius-md);
+  background-color: rgba(12, 95, 3, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.name-dice-hover {
+  background-color: rgba(12, 95, 3, 0.16);
+}
+
+/* 骰子图标本身是主题绿（#0C5F03）的线条图，直接铺满按钮内圈 */
+.dice-img {
+  width: 56rpx;
+  height: 56rpx;
+}
+
+/* 摇的时候骰子转一圈半、带一点放大，转完正好落回原位 */
+.name-dice.rolling .dice-img {
+  animation: dice-roll 0.55s cubic-bezier(.3, .8, .25, 1);
+}
+
+@keyframes dice-roll {
+  0% { transform: rotate(0deg) scale(1); }
+  55% { transform: rotate(200deg) scale(1.14); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+/* 说明文字下面留一点，按钮才不会贴着 */
+.form-section .field-hint + .submit-btn {
+  margin-top: var(--space-md);
+}
+
+.submit-btn {
+  width: 100%;
+}
+
+/* ── 识猫建议 ──
+   白底卡片内部用浅底行，和表单其他区块是同一套观感；
+   标题紧贴说明文字，所以比默认的 section-title 收一点间距。 */
+.suggest-panel .section-title {
+  margin-bottom: var(--space-xs);
+}
+
+.suggest-loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body);
+}
+
+/* 一个小圆点呼吸，比整屏 loading 轻，也不挡住下面的表单 */
+.suggest-dot {
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: var(--color-primary);
+  animation: suggest-pulse 1s ease-in-out infinite;
+}
+
+@keyframes suggest-pulse {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+.suggest-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-top: var(--space-sm);
+  padding: var(--space-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-subtle);
+}
+
+.suggest-row-hover {
+  background: var(--color-gray-light);
+}
+
+.suggest-thumb {
+  flex: 0 0 auto;
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: var(--radius-md);
+  background: var(--color-gray-normal);
+}
+
+/* 没有可用精选照时的占位，别留一块空白 */
+.suggest-thumb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-gray-max);
+  font-size: 40rpx;
+}
+
+.suggest-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.suggest-name {
+  overflow: hidden;
+  color: var(--color-text-main);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggest-meta {
+  margin-top: var(--space-xxs);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-footnote);
+}
+
+.suggest-arrow {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: 28rpx;
+}
+
+/* 识别没完时按钮是灰的，给一条能点的出口，不然像卡死了 */
+.skip-recognize {
+  margin-top: var(--space-md);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-footnote);
+  text-align: center;
+  text-decoration: underline;
+  text-decoration-color: var(--color-gray-mid);
+  text-underline-offset: 6rpx;
+}
+
+/* ── 昵称/生日的行内布局 ── */
+.field-inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.field-inline picker {
+  flex: 1;
+  min-width: 0;
+}
+
+.field-clear {
+  flex: 0 0 auto;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-footnote);
+  text-decoration: underline;
+  text-underline-offset: 4rpx;
+}
+
+/* ── 关系 / 医疗记录的行卡片 ── */
+.mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-top: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-subtle);
+}
+
+.mini-row-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.mini-row-name {
+  overflow: hidden;
+  color: var(--color-text-main);
+  font-size: var(--font-size-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-row-tag {
+  flex: 0 0 auto;
+  padding: 2rpx 12rpx;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  font-size: var(--font-size-footnote);
+}
+
+.mini-row-del {
+  flex: 0 0 auto;
+  padding: 4rpx 8rpx;
+  color: var(--color-text-muted);
+  font-size: 26rpx;
+}
+
+/* 虚线「加一条」：比实心按钮轻，不抢提交按钮的注意力 */
+.add-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+  padding: var(--space-sm) 0;
+  border: 1px dashed var(--color-gray-mid);
+  border-radius: var(--radius-lg);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-footnote);
+}
+
+/* ── 评分 ── */
+/* ── 猫友评分：结构照抄详情页评分卡（名称 + 五颗星 + 分数），只是这里可点 ── */
+.rate-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
+.rate-name {
+  width: 100rpx;
+  flex: none;
+  color: var(--color-text-main);
+  font-size: var(--font-size-body);
+  text-align: right;
+}
+
+/* 400rpx / space-between：五颗星 + 分数铺开，星距和详情页一致。
+   比详情页宽 30rpx 是为了放下「未评」两个字（详情页那里只有 0.0 三个字符） */
+.stars {
+  width: 400rpx;
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.one-star {
+  width: 50rpx;
+  height: 50rpx;
+}
+
+/* 没点亮的星：去色 + 压暗，和详情页未评分状态一致 */
+.one-star.gray {
+  filter: grayscale(100%);
+  opacity: 0.3;
+}
+
+.one-star image {
+  width: 100%;
+  height: 100%;
+}
+
+.rate-score {
+  margin-left: var(--space-md);
+  width: 76rpx;
+  flex: none;
+  text-align: right;
+  color: var(--color-primary);
+  font-weight: bold;
+  font-size: var(--font-size-caption1);
+}
+
+.rate-score.placeholder {
+  color: var(--color-gray-max);
+  font-weight: 400;
+}
+
+/* ── 医疗记录 ── */
+.med-item {
+  margin-top: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-subtle);
+}
+
+.med-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.med-type {
+  flex: 1;
+  min-width: 0;
+}
+
+.med-date {
+  flex: 0 0 auto;
+  min-width: 200rpx;
+  text-align: right;
+}
+
+.med-note {
+  margin-top: var(--space-xs);
+}

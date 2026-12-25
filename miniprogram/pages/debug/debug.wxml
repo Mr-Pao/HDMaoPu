@@ -1,3 +1,0 @@
-<view style='width: 750rpx;'>{{res}}</view>
-
-<heart bindclickbtn="click_like"></heart>

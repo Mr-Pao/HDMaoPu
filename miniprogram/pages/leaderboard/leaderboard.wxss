@@ -6,49 +6,76 @@ page {
   background: var(--color-gray-light);
 }
 
-/* 榜单区高度 = 窗口 - 频道栏 - tabBar；swiper 必须给定高度才能滑动 */
-page {
-  --thread-list-height: 84rpx;
-}
-
+/* 榜单铺到屏幕顶部（自定义导航栏浮在上面），swiper 只需让出 tabBar；
+   顶部让位由每个 scroll-view 里的 .nav-inset 负责 */
 .rank-swiper {
-  height: calc(100vh - var(--thread-list-height) - var(--tab-bar-height));
+  height: calc(100vh - var(--tab-bar-height));
 }
 
-.thread-list {
+/* 顶部占位：等高于导航栏（标题行 + 频道切换），内容滚上来才不会被栏盖住 */
+.nav-inset {
+  width: 100%;
+}
+
+/* 频道切换：用 app.wxss 的公共分段控件（.seg / .seg-thumb / .seg-item），这里只管位置 */
+.seg-wrap {
+  height: 100%;
+  padding: var(--space-xxs) var(--space-lg) var(--space-sm);
+}
+
+.nav-inset {
+  width: 100%;
+}
+
+/* 频道切换：导航栏标题下方的分段控件（iOS segmented control）。
+   它落在导航栏渐变的下半段，那里的材质已经很薄；所以轨道自带一层玻璃（模糊 + 半透明暖白 + 细描边），
+   不管下面滚过什么都能读清，导航栏本身的渐变不用动。白色滑块随选中项平移，选中项墨色加粗 */
+.seg-wrap {
+  box-sizing: border-box;
+  height: 100%;
+  padding: var(--space-xxs) var(--space-lg) var(--space-sm);
+}
+
+.seg {
   position: relative;
   display: flex;
-  height: var(--thread-list-height);
-  background-color: var(--color-surface);
-  border-bottom: 1rpx solid var(--color-gray-normal);
+  height: 100%;
+  padding: var(--space-xxs);
   box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  /* 浮动栏材质（与 tabBar 同一档） */
+  background-color: var(--material-chrome);
+  -webkit-backdrop-filter: var(--material-blur);
+  backdrop-filter: var(--material-blur);
+  box-shadow: inset 0 0 0 1rpx var(--material-border), var(--shadow-hairline);
 }
 
-/* 四格平分整行；选中加粗变黑 */
-.thread-item {
+.seg-thumb {
+  position: absolute;
+  top: 4rpx;
+  bottom: 4rpx;
+  left: 4rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-hairline), 0 0 0 1rpx var(--material-border);
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.seg-item {
+  position: relative;
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-gray-max);
-  font-size: 28rpx;
-  transition: color 200ms ease;
-}
-
-.thread-item.active {
+  font-size: var(--font-size-subhead);
   color: var(--color-black-light);
-  font-weight: 600;
+  opacity: 0.62;
+  transition: opacity var(--duration-fast) ease;
 }
 
-/* 共用一根短指示条，切换时滑到对应格 */
-.thread-indicator {
-  position: absolute;
-  bottom: 8rpx;
-  width: 28rpx;
-  height: 6rpx;
-  border-radius: 6rpx;
-  background-color: var(--color-primary-dark);
-  transition: left 300ms cubic-bezier(.3, .7, .2, 1);
+.seg-item.active {
+  opacity: 1;
+  font-weight: 600;
 }
 
 /* 左右滑动的频道内容 */

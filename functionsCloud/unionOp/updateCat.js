@@ -1,5 +1,8 @@
-const { createInternalCtx } = require('./_helper.js')
+const { createInternalCtx, maskOpenid } = require('./_helper.js')
+const { toPyInitials } = require('./_pinyin.js')
 const isManagerHandler = require('./isManager.js')
+// 猫名查重：与用户申请（curdOp）、审批建档（newCatOp）共用一套判定
+const { checkCatName, normName } = require('./_catName.js')
 
 module.exports = async (ctx) => {
 
@@ -53,7 +56,7 @@ module.exports = async (ctx) => {
         });
         if (catRes.result && catRes.result.length > 0) {
           // 执行软删除，将deleted字段设为1
-          const deleteResult = await db.collection('cat').updateOne({
+          await db.collection('cat').updateOne({
             _id: cat_id
           }, {
             $set: {
@@ -63,7 +66,7 @@ module.exports = async (ctx) => {
           });
           
           // 记录删除日志
-          console.log(`[删除操作] 用户 ${ctx.args.openid} 于 ${currentTime.toISOString()} 删除了猫 ${cat_id}`);
+          console.log(`[删除操作] 用户 ${maskOpenid(ctx.args.openid)} 于 ${currentTime.toISOString()} 删除了猫 ${cat_id}`);
           
           return {
             msg: 'delete success',
@@ -87,12 +90,15 @@ module.exports = async (ctx) => {
     }
     
     // 正常更新操作
+    // oldData 提到外面：下面查重要看旧名字判断「是否真的改名」，
+    // 末尾算拼音索引也要用它兜底（原来在 if 块里 const，块外引用到就是 undefined）
+    let oldData = null;
     try {
       const oldCatRes = await db.collection('cat').find({
         _id: cat_id
       });
       if (oldCatRes.result && oldCatRes.result.length > 0) {
-        const oldData = oldCatRes.result[0];
+        oldData = oldCatRes.result[0];
 
         // 记录状态变更时间
         // 领养状态变更
@@ -103,6 +109,9 @@ module.exports = async (ctx) => {
         // 失踪状态变更
         if (cat.missing !== undefined && oldData.missing !== cat.missing) {
           cat.missing_time = cat.missing === true ? currentTime : null;
+          // 人工改回「否」= 这只猫找到了：顺手清掉自动失踪的来源标记，
+          // 否则下次定时任务还会按「超过半年没数据」把它重新标回去
+          if (cat.missing !== true) cat.missing_auto = false;
         }
 
         // 返回喵星状态变更
@@ -118,7 +127,20 @@ module.exports = async (ctx) => {
       cat.update_time = currentTime;
     }
 
+    // 改名查重：只有名字真的变了才查——只改简介/区域也扫一遍全表太亏。
+    // excludeCatId 把自己排除掉，否则「不改名」时名字当然和自己相同
+    if (cat.name !== undefined && cat.name !== null) {
+      const oldName = oldData ? oldData.name : '';
+      if (normName(cat.name) !== normName(oldName)) {
+        const nameDup = await checkCatName(db, cat.name, { excludeCatId: cat_id });
+        if (nameDup) return { result: false, msg: nameDup.msg };
+      }
+    }
+
     var cat_data = deepcopy(cat);
+    // 拼音索引：搜索时同时匹配猫名中文与首字母（mm → 咪咪）。
+    // 更新时可能只改别的字段、不带 name，所以要从旧数据兜底，否则会把已有索引清空。
+    cat_data.name_py = toPyInitials(cat_data.name || (oldData && oldData.name) || '');
     return await db.collection('cat').updateOne({
       _id: cat_id
     }, {
@@ -126,23 +148,13 @@ module.exports = async (ctx) => {
     });
   } else {
     // 是新猫
-    const {
-      result: count
-    } = await db.collection('cat').count({});
-    var _no = 'c' + (count || 0);
-    while (true) {
-      var {
-        result: existNum
-      } = await ctx.cloud.db.collection('cat').count({
-        _no: _no
-      });
-      if (!(existNum > 0)) {
-        break;
-      }
-      // 加上俩随机字符
-      _no += random_string(2);
-    }
-    cat._no = _no;
+    // 建档查重：库里已经有同名猫就拦下，否则列表里会出现两只看起来一样的猫。
+    // 用户申请那条链路在提交时已经查过（curdOp），但管理员可以直接建档，这一侧也得拦
+    const nameDup = await checkCatName(db, cat.name);
+    if (nameDup) return { result: false, msg: nameDup.msg };
+    // 使用随机唯一编号，避免 count+查重+insert 的并发撞号与删除后复用。
+    // 生产环境还应给 cat._no 建唯一索引作为最终兜底。
+    cat._no = 'c' + require('crypto').randomUUID().replace(/-/g, '').slice(0, 16);
     // 添加创建时间和更新时间
     cat.create_time = currentTime;
     cat.update_time = currentTime;
@@ -159,6 +171,11 @@ module.exports = async (ctx) => {
     if (cat.to_star === true) {
       cat.deceased_time = currentTime;
     }
+    // 拼音索引，与更新分支保持一致；历史猫由 backfillCounters 统一回填
+    cat.name_py = toPyInitials(cat.name || '');
+    // 新猫的计数从 0 开始，避免三条排序读到 undefined
+    if (cat.comment_count === undefined) cat.comment_count = 0;
+    if (cat.hot_score === undefined) cat.hot_score = 0;
 
     return await db.collection('cat').insertOne(cat);
   }
@@ -180,10 +197,5 @@ module.exports = async (ctx) => {
       }
     }
     return res;
-  }
-
-  function random_string(len) {
-    var s = Math.random().toString(36);
-    return s.substr(s.length - len);
   }
 }

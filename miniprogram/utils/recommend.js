@@ -1,9 +1,11 @@
 // 猫友圈的「推荐关注」
 // 纯前端实现：数据全部来自 cat / comment 集合现成字段，不依赖云函数。
-// 打分维度：新照片(mphoto) / 新猫(create_time) / 人气(popularity+照片数) / 便利贴(comment 计数) / 亲和(同校区、关系猫)
+// 打分维度：新照片(mphoto) / 新猫(create_time) / 热度(hotScore 统一口径) / 便利贴(comment 计数) / 亲和(同校区、关系猫)
 import { getAvatar } from "./cat";
 import { gte } from "./dateQuery";
 import { getCatCommentCounts } from "./comment";
+import { getGlobalSettings } from "./page";
+import hotScore from "./hotScore";
 
 const app = getApp();
 
@@ -14,7 +16,12 @@ const DORMANT_DAYS = 365;
 const POOL_KEY = "cat-recommend-pool-v3";
 const POOL_TTL = 10 * 60 * 1000;
 const SHOWN_KEY = "cat-recommend-shown";
-const SHOWN_TTL = 24 * 60 * 60 * 1000;
+// 曝光记录只当「最近看过哪些」用，不必留一整天：TTL 太长会让池子很快被占满
+const SHOWN_TTL = 6 * 60 * 60 * 1000;
+const SHOWN_MAX = 24;
+const PICK_KEY = "cat-recommend-pick-v1";
+// 「这一次选中的这几只」缓存 2 小时：期间进进出出都是同一批，只有刷新才换
+const PICK_TTL = 2 * 60 * 60 * 1000;
 
 // 只取打分需要的字段，减少一次查询的返回体积
 const PROJECTION = {
@@ -23,6 +30,10 @@ const PROJECTION = {
   area: 1,
   popularity: 1,
   photo_count_total: 1,
+  // 热度公式还要这几项，少取会导致推荐理由里的数字和卡片上的对不上
+  photo_count_best: 1,
+  comment_count: 1,
+  like_count: 1,
   mphoto: 1,
   create_time: 1,
   to_star: 1,
@@ -36,6 +47,18 @@ const WEIGHTS_WARM = { newCat: 0.20, fresh: 0.28, pop: 0.16, notes: 0.14, affini
 function clamp01(v) {
   if (!Number.isFinite(v)) return 0;
   return v < 0 ? 0 : v > 1 ? 1 : v;
+}
+
+// 热度权重：一次进程内只解析一次，读设置失败就退回默认权重（推荐不该因此整个挂掉）
+let hotRulesCache = null;
+async function loadHotRules() {
+  if (hotRulesCache) return hotRulesCache;
+  try {
+    hotRulesCache = hotScore.resolveRules(await getGlobalSettings(null));
+  } catch (e) {
+    hotRulesCache = hotScore.DEFAULTS;
+  }
+  return hotRulesCache;
 }
 
 // 距今天数，字段缺失返回 null
@@ -123,8 +146,8 @@ function scoreOf(cat, ctx) {
   const fresh = dFresh === null ? 0 : clamp01(1 - Math.max(0, dFresh - 3) / 18);
   // 新来的猫：45 天归零
   const newCat = dNew === null ? 0 : clamp01(1 - dNew / 45);
-  // 人气：人气值 + 照片数×10，与猫谱一致，800 封顶做归一化
-  const pop = clamp01(((cat.popularity || 0) + (cat.photo_count_total || 0) * 10) / 800);
+  // 热度：与首页卡片 / 详情页同一个公式（人气 + 内容分 × 时间衰减），800 封顶做归一化
+  const pop = clamp01(hotScore.computeHot(cat, ctx.hotRules) / 800);
   // 便利贴：15 张封顶
   const notes = clamp01((cat.notes || 0) / 15);
   // 亲和：同校区 > 已关注猫的关系猫 > 基础值
@@ -170,7 +193,7 @@ function reasonOf(cat, scored, ctx) {
     case "notes":
       return { icon: "icon-checklist", text: `${cat.notes || 0}` };
     case "pop":
-      return { icon: "icon-fire", text: `${Math.round((cat.popularity || 0) + (cat.photo_count_total || 0) * 10)}` };
+      return { icon: "icon-fire", text: `${hotScore.computeHot(cat, ctx.hotRules)}` };
     default:
       return campusReason(cat);
   }
@@ -203,24 +226,78 @@ function pickWithDiversity(items, limit) {
   return picked;
 }
 
+// ── 曝光记录：「换一批」要真的换 ─────────────────────────────────────
+// 存成先进先出的数组（旧记录从头部挤出去），而不是打一个布尔标记：
+// 前者能保证连续几次「换一批」出的都是这段时间没见过的；后者在池子里凑不满一屏时
+// 只能整表清空重来，结果第 4 次就把第 1 次那批原样端回来——这正是之前「一直在重复」的手感来源。
 function readShown() {
   const raw = wx.getStorageSync(SHOWN_KEY);
-  if (!raw || !raw.t || Date.now() - raw.t > SHOWN_TTL) return new Set();
-  return new Set(raw.ids || []);
+  if (!raw || !raw.t || Date.now() - raw.t > SHOWN_TTL) return [];
+  return Array.isArray(raw.ids) ? raw.ids : [];
 }
 
 function rememberShown(ids) {
-  const shown = readShown();
-  ids.forEach(id => shown.add(id));
+  const prev = readShown().filter(id => ids.indexOf(id) === -1);
+  const next = prev.concat(ids).slice(-SHOWN_MAX);
   try {
-    wx.setStorageSync(SHOWN_KEY, { t: Date.now(), ids: Array.from(shown) });
+    wx.setStorageSync(SHOWN_KEY, { t: Date.now(), ids: next });
   } catch (err) {
     console.warn("[recommend] 记录曝光失败:", err);
   }
 }
 
-function clearShown() {
-  wx.removeStorageSync(SHOWN_KEY);
+// ── 同一批结果要稳得住 ───────────────────────────────────────────────
+// 每次进页面都重新抽签，会让人觉得「没点刷新它自己就变了」。
+// 所以把本次选中的猫连同签名（关注列表 + 校区 + 条数）缓存起来：
+// 期间进出自如都是同一批，只有点「换一批」或下拉刷新才重新抽。
+function pickSignature(followedIds, campus, limit) {
+  return [limit, campus, Array.from(followedIds).sort().join(",")].join("|");
+}
+
+function readPick(sig) {
+  const raw = wx.getStorageSync(PICK_KEY);
+  if (!raw || !raw.t || Date.now() - raw.t > PICK_TTL || raw.sig !== sig) return null;
+  return Array.isArray(raw.ids) && raw.ids.length ? raw.ids : null;
+}
+
+function savePick(sig, ids) {
+  try {
+    wx.setStorageSync(PICK_KEY, { t: Date.now(), sig, ids });
+  } catch (err) {
+    console.warn("[recommend] 缓存本批推荐失败:", err);
+  }
+}
+
+// 排除最近展示过的猫；剩下的不够一屏时，只把「最早记住的那几条」放回候选，
+// 而不是整表清空——清空会让下一次「换一批」又回到上一次那批
+function excludeRecent(items, limit) {
+  const shown = readShown();
+  if (!shown.length) return items;
+  const fresh = items.filter(item => shown.indexOf(item.cat._id) === -1);
+  if (fresh.length >= limit) return fresh;
+  const recent = shown.slice(-Math.max(limit * 2, 6));
+  const loose = items.filter(item => recent.indexOf(item.cat._id) === -1);
+  return loose.length >= limit ? loose : items;
+}
+
+// 从「够好的前一段」里按权重抽取，而不是永远取分数最高的那几只：
+// 排名越靠前权重越高（第一名比第十名更常出现），但每一只都有机会上场。
+// 只在前 limit*3 名里抽，避免为了新鲜感推出明显不合适的猫。
+function pickWeighted(items, count) {
+  const pool = items.slice();
+  const picked = [];
+  while (picked.length < count && pool.length) {
+    const total = pool.reduce((sum, item, i) => sum + Math.pow(0.82, i), 0);
+    let r = Math.random() * total;
+    let hit = pool.length - 1;
+    for (let i = 0; i < pool.length; i++) {
+      r -= Math.pow(0.82, i);
+      if (r <= 0) { hit = i; break; }
+    }
+    picked.push(pool[hit]);
+    pool.splice(hit, 1);
+  }
+  return picked;
 }
 
 // 候选池缓存 10 分钟：进去一次查 4 次 cat + 若干批 comment，
@@ -252,8 +329,8 @@ async function loadPool(force) {
  * @param {string} options.campus 用户主要活动校区（取自已关注猫）
  * @param {string[]} options.relationIds 已关注猫的关系猫 id
  * @param {number} options.limit 返回条数，默认 6
- * @param {boolean} options.rotate 「换一批」，排除近 24 小时展示过的
- * @param {boolean} options.force 忽略缓存重新拉取
+ * @param {boolean} options.rotate 「换一批」：排除最近展示过的，重新抽一批
+ * @param {boolean} options.force 忽略候选池缓存重新拉取（下拉刷新）
  * @returns {Promise<Array>} [{_id,name,campus,area,to_star,avatar,reasonIcon,reasonText,followed}]
  */
 async function getRecommendedCats(options = {}) {
@@ -264,40 +341,53 @@ async function getRecommendedCats(options = {}) {
     campus: options.campus || "",
     relationIds,
     weights: followedIds.size === 0 ? WEIGHTS_COLD : WEIGHTS_WARM,
+    // 热度权重跟首页/详情页同源，管理端改过才需要单独读一次（getGlobalSettings 自带缓存）
+    hotRules: await loadHotRules(),
   };
 
   const pool = await loadPool(!!options.force);
+  const sig = pickSignature(followedIds, ctx.campus, limit);
 
-  let scored = pool
+  const ranked = pool
     // 兜底再过滤一次：旧缓存或边界数据里可能还留着超一年没新照片的猫
     .filter(cat => !followedIds.has(cat._id) && !isDormant(cat))
     .map(cat => ({ cat, ...scoreOf(cat, ctx) }))
     .sort((a, b) => b.score - a.score);
 
-  if (options.rotate) {
-    const shown = readShown();
-    if (shown.size) {
-      const left = scored.filter(item => !shown.has(item.cat._id));
-      // 剩下的不够凑一屏就重置曝光记录，避免「换一批」变空白
-      if (left.length >= limit) {
-        scored = left;
-      } else {
-        clearShown();
-      }
+  if (!ranked.length) return [];
+
+  // 被动进入页面：优先复用上一次抽到的这一批
+  let picked = null;
+  if (!options.force && !options.rotate) {
+    const ids = readPick(sig);
+    if (ids) {
+      const byId = new Map(ranked.map(item => [item.cat._id, item]));
+      const hit = ids.map(id => byId.get(id)).filter(Boolean);
+      // 缓存的猫可能刚被关注、或已掉出候选池，凑不满就当作没有缓存
+      if (hit.length === ids.length) picked = hit;
     }
   }
 
-  const normal = scored.filter(item => !item.cat.to_star);
-  const star = scored.filter(item => item.cat.to_star);
-  // 已去喵星的猫给 1 个位置、永远排在最后
-  const starSlot = star.length ? 1 : 0;
-  const picked = pickWithDiversity(normal, Math.max(0, limit - starSlot))
-    .concat(star.slice(0, starSlot));
+  if (!picked) {
+    const candidates = (options.force || options.rotate) ? excludeRecent(ranked, limit) : ranked;
+    // 已去喵星的猫固定 1 个位置、永远排在最后
+    const normal = candidates.filter(item => !item.cat.to_star);
+    const star = candidates.filter(item => item.cat.to_star);
+    const starSlot = star.length ? 1 : 0;
+    const wantNormal = Math.max(limit - starSlot, 0);
+    // 只在前 wantNormal*3 名里抽签：池子小时按实际条数收窄
+    const windowSize = Math.min(normal.length, Math.max(wantNormal, 1) * 3);
+    const shuffled = pickWeighted(normal.slice(0, windowSize), windowSize);
+    // 抽完再按校区分档收敛（每校区先最多 2 只），保持原先的多样性口径
+    picked = pickWithDiversity(shuffled, wantNormal).concat(star.slice(0, starSlot));
+    if (!picked.length) return [];
+    savePick(sig, picked.map(item => item.cat._id));
+  }
 
-  if (!picked.length) return [];
+  rememberShown(picked.map(item => item.cat._id));
 
   const avatars = await getAvatar(picked.map(item => item.cat._id));
-  const list = picked.map((item, index) => {
+  return picked.map((item, index) => {
     const cat = item.cat;
     const reason = reasonOf(cat, item, ctx);
     return {
@@ -312,9 +402,6 @@ async function getRecommendedCats(options = {}) {
       followed: false,
     };
   });
-
-  rememberShown(list.map(cat => cat._id));
-  return list;
 }
 
 // 从已关注的猫里取主要校区（同校区出现次数最多的那个）

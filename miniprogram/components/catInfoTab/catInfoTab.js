@@ -1,5 +1,5 @@
 import { text as text_cfg, cat_status_adopt } from "../../config";
-import { checkAuth, fillUserInfo, isManagerAsync } from "../../utils/user";
+import { fillUserInfo, isManagerAsync } from "../../utils/user";
 import { loadFilter } from "../../utils/page";
 import { getCatItemMulti } from "../../utils/cat";
 import { signCosUrl } from "../../utils/common";
@@ -333,14 +333,15 @@ Component({
         await fillUserInfo(newPhotos, "_openid", "userInfo");
 
         console.log("[loadMorePhotos] -", newPhotos);
-        for (var photos of newPhotos) {
+        // 并行签名：一批最多 photoStep 张，逐张 await 会按张数串行叠加网络往返
+        await Promise.all(newPhotos.map(async (photos) => {
           if (photos.photo_id) {
             photos.photo_id = await signCosUrl(photos.photo_id);
           }
           if (photos.photo_compressed) {
             photos.photo_compressed = await signCosUrl(photos.photo_compressed);
           }
-        }
+        }));
         if (!this.isPhotoRequestCurrent(generation, qf)) return;
         // 按 _id 去重：mdate 相同的照片在分页时会漂移，兜底防止重复渲染
         const seen = {};
@@ -488,12 +489,15 @@ Component({
         title: '更新中...',
       });
       try {
-        const { sterilized, sterilized_time, ...editableCat } = this.data.cat;
+        const { sterilized: _sterilized, sterilized_time: _sterilizedTime, ...editableCat } = this.data.cat;
         var res = await api.updateCat({
           cat: editableCat,
           cat_id: this.jsData.cat_id
         });
         if (!res) throw new Error('updateCat 返回空');
+        // 服务端明确拒绝了（比如猫名重复）：必须在这里抛出，
+        // 否则下面会跳过 insertedId、照常提示「操作成功」，用户以为存上了
+        if (res.result === false) throw new Error(res.msg || '保存失败');
         console.log("updateCat res:", res);
         if (res.insertedId) {
           this.jsData.cat_id = res.insertedId;
@@ -514,7 +518,12 @@ Component({
         return true;
       } catch (err) {
         console.error('保存猫信息失败:', err);
-        wx.showToast({ title: '保存失败，请重试', icon: 'none' });
+        // 用 modal 而不是 toast：猫名重复这类原因的提示有十几个字，toast 会被截断
+        wx.showModal({
+          title: '保存失败',
+          content: (err && err.message) || '稍后再试一次',
+          showCancel: false,
+        });
         return false;
       } finally {
         this.saving = false;
@@ -541,10 +550,11 @@ Component({
       }
 
       console.log('开始删除');
-      await api.managePhoto({
-        type: "delete",
-        photo: photo
-      });
+      const res = await api.managePhoto({ type: 'delete', photo });
+      if (!res || res.result === false || typeof res === 'string') {
+        wx.showToast({ title: typeof res === 'string' ? res : '删除失败', icon: 'none' });
+        return;
+      }
 
       console.log("删除照片记录：" + photo._id);
       wx.showToast({
@@ -558,11 +568,11 @@ Component({
       const photo = e.currentTarget.dataset.photo;
       const index = e.currentTarget.dataset.index;
       const set_best = !photo.best;
-      await api.managePhoto({
-        type: "setBest",
-        photo: photo,
-        best: set_best
-      });
+      const res = await api.managePhoto({ type: 'setBest', photo, best: set_best });
+      if (!res || res.result === false || typeof res === 'string') {
+        wx.showToast({ title: typeof res === 'string' ? res : '设置失败', icon: 'none' });
+        return;
+      }
 
       await wx.showModal({
         title: '完成',
@@ -590,11 +600,11 @@ Component({
       const index = e.currentTarget.dataset.index;
       const pid = photo._id;
       const photographer = this.jsData.phers[pid];
-      await api.managePhoto({
-        type: "setPher",
-        photo: photo,
-        photographer: photographer
-      });
+      const res = await api.managePhoto({ type: 'setPher', photo, photographer });
+      if (!res || res.result === false || typeof res === 'string') {
+        wx.showToast({ title: typeof res === 'string' ? res : '设置失败', icon: 'none' });
+        return;
+      }
       await wx.showModal({
         title: '完成',
         content: '设置成功',
@@ -629,12 +639,11 @@ Component({
         return;
       }
 
-      await api.curdOp({
-        operation: "update",
-        collection: "photo",
-        item_id: photo._id,
-        data: { cat_id: cat._id },
-      });
+      const res = await api.managePhoto({ type: 'transfer', photo, target_cat_id: cat._id });
+      if (!res || res.result === false || typeof res === 'string') {
+        wx.showToast({ title: typeof res === 'string' ? res : '移动失败', icon: 'none' });
+        return;
+      }
 
       wx.showToast({
         title: '移动完成',

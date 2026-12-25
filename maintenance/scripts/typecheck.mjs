@@ -8,9 +8,9 @@
 // 退出码 0 = 无混类型；1 = 发现混类型（CI / 导入后校验用）
 import { createClient } from '../test-cloud/lib/cloud.mjs'
 
-const { unionOp } = createClient()
+const { runner } = createClient()
 
-// dbOp 白名单内的集合可以用一条聚合扫全字段；其余集合前端读不到，跳过
+// 通过受密钥保护的 testRunner 扫描全部集合，避免 dbOp 白名单造成静默漏扫。
 const COLLECTIONS = [
   'achievement', 'adoption', 'badge', 'badge_def', 'cat', 'comment', 'feedback',
   'inter', 'news', 'photo', 'rating', 'reward', 'setting', 'user',
@@ -21,20 +21,17 @@ const EMPTY = new Set(['missing', 'undefined', 'null'])
 const NUMERIC = new Set(['int', 'long', 'double', 'decimal'])
 
 async function scan(collection) {
-  const r = await unionOp('dbOp', {
-    tasks: [{
-      collection, op: 'aggregate',
-      pipeline: [
-        { $project: { kv: { $objectToArray: '$$ROOT' } } },
-        { $unwind: '$kv' },
-        { $group: { _id: { k: '$kv.k', t: { $type: '$kv.v' } }, n: { $sum: 1 } } },
-      ],
-    }],
+  const res = await runner({
+    action: 'db', op: 'aggregate', collection,
+    pipeline: [
+      { $project: { kv: { $objectToArray: '$$ROOT' } } },
+      { $unwind: '$kv' },
+      { $group: { _id: { k: '$kv.k', t: { $type: '$kv.v' } }, n: { $sum: 1 } } },
+    ],
   }, 120000)
-  const res = r && r.results && r.results[0]
-  if (!res || !res.ok) return { error: (res && res.errMsg) || 'unknown' }
+  if (!res || !Array.isArray(res.rows)) return { error: (res && res.errMsg) || 'unknown' }
   const fields = {}
-  for (const row of res.result || []) {
+  for (const row of res.rows) {
     const { k, t } = row._id || {}
     ;(fields[k] = fields[k] || {})[t] = row.n
   }
@@ -61,9 +58,10 @@ const KNOWN = {
 
 let problems = 0
 let known = 0
+let scanErrors = 0
 for (const c of COLLECTIONS) {
   const { fields, error } = await scan(c)
-  if (error) { console.log(`⚠ ${c}  扫描失败: ${error}`); continue }
+  if (error) { scanErrors++; console.log(`⚠ ${c}  扫描失败: ${error}`); continue }
   const mixed = Object.entries(fields)
     .map(([k, d]) => ({ k, d, types: realTypes(d) }))
     .filter((x) => x.types.length > 1)
@@ -82,9 +80,9 @@ for (const c of COLLECTIONS) {
   }
 }
 
-if (problems) {
-  console.log(`\n发现 ${problems} 个混类型字段需修：日期必须统一写 Date 对象，不能混 ISO 字符串；` +
-    `外键必须统一写字符串，不能混 ObjectId。`)
+if (problems || scanErrors) {
+  if (problems) console.log(`\n发现 ${problems} 个混类型字段需修：日期必须统一写 Date 对象，不能混 ISO 字符串；外键必须统一写字符串，不能混 ObjectId。`)
+  if (scanErrors) console.log(`\n${scanErrors} 个集合未能完成扫描，类型检查不得视为通过。`)
   process.exit(1)
 }
 console.log(`\n没有需要修的类型问题${known ? `（另有 ${known} 个已知业务字段混写，见上）` : ''}`)

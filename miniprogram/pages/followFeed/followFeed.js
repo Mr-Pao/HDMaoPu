@@ -11,11 +11,12 @@ import {
 } from "../../utils/user";
 import {
   getCatItemMulti,
-  getAvatar
+  getAvatar,
+  getCatBrief,
+  catIdsOf
 } from "../../utils/cat";
-import {
-  showTab
-} from "../../utils/page";
+import { showTab, tabBarOnScroll } from "../../utils/page";
+import { signCosUrl } from "../../utils/common";
 
 import api from "../../utils/cloudApi";
 import { likeCheck, likeAdd } from "../../utils/inter";
@@ -38,8 +39,8 @@ const maxFollowCats = 30;
 // 推荐关注：还没关注时在页面主体放整块两列；关注了 1 到 recommendThreshold-1 只时放在头像栏下面横滑；
 // 达到阈值就不再推荐（下次进入或刷新时生效，当场不收起，免得页面跳动）
 const recommendThreshold = 10;
-// 一次推荐几只
-const recommendCount = 6;
+// 一次推荐几只：横滑条一屏差不多正好放满 4 个（名字长时可以横滑），两列整块时就是两行
+const recommendCount = 4;
 
 
 // 头像渐变边框
@@ -60,15 +61,59 @@ Page({
     likingLock: false,
     recommendLock: false,
     followingFromRecommend: false,
+    // 两段内容各自的滚动位置（切换分段时用来还原）
+    segScroll: [0, 0],
+    segFlip: false,
+    newsLoaded: false,
+    newsAt: 0,
+    newsLock: false,
   },
   data: {
     navVars: '',
+    // scroll-view 滚过阈值后，导航栏淡入磨砂材质
+    navScrolled: false,
     feed: [],
     loadnomore: false,
     currentCatId: null,
     recommendCats: [],
     recommendLoading: false,
     recommendCold: false,
+
+    // ── 第二段：公告（原猫抓板页合并进来） ──
+    activeSeg: 0,
+    feedScrollTop: 0,
+    newsScrollTop: 0,
+    newsList: [],
+    newsList_show: [],
+    newsLoading: false,
+    newsRefreshing: false,
+    showNewsClassTag: true,
+    newsButtons: [{
+      id: -1,
+      name: '全部',
+      checked: true,
+      logo: '/pages/public/images/news/all.png'
+    }, {
+      id: 0,
+      name: '领养',
+      checked: false,
+      logo: '/pages/public/images/news/adopt.png'
+    }, {
+      id: 1,
+      name: '救助',
+      checked: false,
+      logo: '/pages/public/images/news/help.png'
+    }, {
+      id: 2,
+      name: '活动',
+      checked: false,
+      logo: '/pages/public/images/news/activity.png'
+    }, {
+      id: 3,
+      name: '其他',
+      checked: false,
+      logo: '/pages/public/images/news/other.png'
+    }],
   },
 
   /**
@@ -76,6 +121,11 @@ Page({
    */
   async onLoad(options) {
     this.initNavMetrics();
+    // 猫抓板旧链接（/pages/news/news 已改成一进来就 reLaunch 到 ?seg=1）
+    if (options && String(options.seg) === '1') {
+      this.setData({ activeSeg: 1 });
+      this.getNews();
+    }
     // 标记是否需要重新加载Feed数据
     let needRefreshFeed = true;
     let needIncrementalUpdate = false;
@@ -157,6 +207,7 @@ Page({
   },
 
   // 胶囊位置因机型而异，只能在 JS 里读；算好后以 CSS 变量挂到根节点，供自绘导航栏使用
+  // --nav-bar-h = 胶囊行高 + 大标题额外占的 24rpx：栏底边要让过大标题，标题才不会贴到内容上
   initNavMetrics() {
     const win = wx.getWindowInfo();
     const capsule = wx.getMenuButtonBoundingClientRect();
@@ -164,14 +215,138 @@ Page({
     const platform = (wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync()).platform;
     const rowHeight = platform === 'android' ? 48 : 44;
     const navBottom = Math.max(statusBar + rowHeight, capsule.bottom + (capsule.top - statusBar));
+    const navBarH = navBottom + 12;
     this.setData({
-      navVars: `--cap-top: ${capsule.top}px; --cap-h: ${capsule.height}px; --nav-bottom: ${navBottom}px;`,
+      navVars: `--cap-top: ${capsule.top}px; --cap-h: ${capsule.height}px; --nav-bottom: ${navBottom}px; --nav-bar-h: ${navBarH}px;`,
     });
   },
 
   /**
    * 生命周期函数--监听页面显示
    */
+  // 只在跨阈值时 setData，避免滚动中频繁派发
+  onNavScroll(e) {
+    const top = e.detail.scrollTop || 0;
+    const scrolled = top > 2;
+    if (scrolled !== this.data.navScrolled) this.setData({ navScrolled: scrolled });
+    tabBarOnScroll(this, top);
+    // 记下当前分段滚到哪儿，切回来时还原（只在 jsData 里记，不 setData，免得打断滚动）
+    const id = e.currentTarget.id;
+    if (id === 'comment-list') this.jsData.segScroll[0] = top;
+    else if (id === 'news-list') this.jsData.segScroll[1] = top;
+  },
+
+  // 切换分段：动态 / 公告
+  switchSeg(e) {
+    const index = Number(e.currentTarget.dataset.index);
+    if (index === this.data.activeSeg) {
+      return;
+    }
+    // 两个 scroll-view 同时存在，切走时不会自动滚回顶部。先切段让它显示出来，
+    // 下一帧再把各自记住的位置还回去（隐藏状态下设 scroll-top 不生效）
+    const key = index === 0 ? 'feedScrollTop' : 'newsScrollTop';
+    const top = this.jsData.segScroll[index] || 0;
+    this.setData({ activeSeg: index }, () => {
+      if (top <= 0) {
+        return;
+      }
+      // 交错半个像素：值必须和上次不同，scroll-top 才会被重新应用
+      this.jsData.segFlip = !this.jsData.segFlip;
+      this.setData({ [key]: top + (this.jsData.segFlip ? 0.5 : 0) });
+    });
+    // 公告段首次进入才拉数据；之后 1 分钟内不重复拉
+    if (index === 1 && (!this.jsData.newsLoaded || Date.now() - this.jsData.newsAt > 60 * 1000)) {
+      this.getNews();
+    }
+  },
+
+  // 下拉刷新公告段
+  async onNewsRefresh() {
+    this.setData({ newsRefreshing: true });
+    await this.getNews();
+    this.setData({ newsRefreshing: false });
+  },
+
+  // 公告列表
+  async getNews() {
+    if (this.jsData.newsLock) {
+      return;
+    }
+    this.jsData.newsLock = true;
+    if (!this.data.newsList.length) {
+      this.setData({ newsLoading: true });
+    }
+    try {
+      const { result } = await app.cloud.db.collection('news').find({}, { sort: { date: -1 }, limit: 200 });
+      const list = Array.isArray(result) ? result : [];
+      await Promise.all(list.map(async item => {
+        if (!item) return;
+        if (item.coverPath) item.coverPath = await signCosUrl(item.coverPath).catch(() => '');
+        item.sdate = formatShortDate(item.date);
+      }));
+      await this.attachNewsCatInfo(list);
+      this.jsData.newsLoaded = true;
+      this.jsData.newsAt = Date.now();
+      this.setData({ newsList: list });
+      this.filterNews();
+    } catch (err) {
+      console.error('公告加载失败', err);
+      wx.showToast({ title: '公告加载失败，请重试', icon: 'none' });
+    } finally {
+      this.jsData.newsLock = false;
+      this.setData({ newsLoading: false });
+    }
+  },
+
+  // 关联猫猫：批量补全名字和头像；读取失败时 getCatBrief 返回空，公告列表照常显示
+  async attachNewsCatInfo(list) {
+    if (!Array.isArray(list) || !list.length) {
+      return list;
+    }
+    const briefs = await getCatBrief([].concat(...list.map(catIdsOf)));
+    for (const item of list) {
+      if (item) {
+        item.cats = catIdsOf(item).map(id => briefs[id]).filter(Boolean);
+      }
+    }
+    return list;
+  },
+
+  // 按分类筛选（全部时卡片上才显示分类标签，避免重复）
+  filterNews() {
+    let button_chosen = '全部';
+    const buttons = this.data.newsButtons;
+    for (let i = 0; i < buttons.length; i++) {
+      if (buttons[i].checked) {
+        button_chosen = buttons[i].name;
+      }
+    }
+    this.setData({ showNewsClassTag: button_chosen === '全部' });
+    if (button_chosen === '全部') {
+      this.setData({ newsList_show: this.data.newsList });
+      return;
+    }
+    const newsList_show = this.data.newsList.filter(item => item.class === button_chosen);
+    this.setData({ newsList_show });
+  },
+
+  radioButtonTap(e) {
+    const id = e.currentTarget.dataset.id;
+    const buttons = this.data.newsButtons.map(item => ({
+      ...item,
+      checked: item.id == id,
+    }));
+    this.setData({ newsButtons: buttons });
+    this.filterNews();
+  },
+
+  clickNews(e) {
+    const news_id = e.currentTarget.dataset.news_id;
+    wx.navigateTo({
+      url: '/pages/news/detailNews/detailNews?news_id=' + news_id,
+    });
+  },
+
   onShow() {
     // 切换自定义tab
     showTab(this);
@@ -200,6 +375,9 @@ Page({
     // 清除缓存数据
     wx.removeStorageSync('followFeedCache');
 
+    // scroll-view 原生下拉刷新：用 refresher-triggered 绑定的 refreshing 状态复位
+    this.setData({ refreshing: true });
+
     // 重置队列与计数，统一交给 onLoad 走一次全新加载；
     // 不能在这里调 resetFeedData()——它会自己触发一次 loadMoreFeed 并抢占 loadingLock，
     // 与 onLoad 里的加载相撞，反而可能刷成空白
@@ -210,7 +388,7 @@ Page({
     try {
       await this.onLoad({ forceRecommend: true });
     } finally {
-      wx.stopPullDownRefresh();
+      this.setData({ refreshing: false });
     }
   },
 
@@ -244,13 +422,10 @@ Page({
   async loadFollowCats() {
     let { openid } = this.data.user;
     // 获取用户的关注列表
-    const followCats = (await app.cloud.db.collection('user').findOne({
+    const userRecord = (await app.cloud.db.collection('user').findOne({
       openid: openid
-    }, {
-      projection: {
-        followCats: 1
-      }
-    })).result.followCats;
+    }, { projection: { followCats: 1 } })).result;
+    const followCats = Array.isArray(userRecord && userRecord.followCats) ? userRecord.followCats : [];
 
     console.log(followCats);
     // 重置一下，便于下拉刷新用
@@ -275,7 +450,7 @@ Page({
     }
 
     // 加载关注列表，用于顶部展示
-    const followCatsList = await getCatItemMulti(followCats);
+    const followCatsList = (await getCatItemMulti(followCats)).filter(cat => cat && cat._id);
 
     // 获取当前时间和 maxNDaysAgo 天前的时间
     const maxCreateDate = getDateWithDiffHours(-1 * maxNDaysAgo * 24);

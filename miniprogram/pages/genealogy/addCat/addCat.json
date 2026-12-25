@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "添加新猫",
+  "usingComponents": {
+    "profile-prompt": "/components/profilePrompt/profilePrompt",
+    "modifyUserInfo": "/components/modifyUserInfo/modifyUserInfo",
+    "searchCat": "/components/searchCat/searchCat"
+  }
+}

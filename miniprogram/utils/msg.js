@@ -1,6 +1,12 @@
-import { formatDate, arrayResort } from "./utils";
+import { formatDate } from "./utils";
 import { getGlobalSettings } from "./page";
 import api from "./cloudApi";
+
+// 说明：以前这里还有 sendNotifyVertifyNotice / sendNotifyChkFeeedback /
+// sendNotifyVertifyCommentNotice 三个「提醒管理员」的函数，它们客户端直调 sendMsgV2
+// 发给别的 openid，而云函数要求 manager>=2 —— 普通用户提交后必然被拒，等于一直没生效。
+// 现在统一走 api.notifyManagers(kind)，收件人由服务端查（见 functionsCloud/unionOp/notifyManagers.js）。
+
 const app = getApp();
 async function _getMsgConfig() {
   let subscribe = await getGlobalSettings("subscribe");
@@ -103,14 +109,17 @@ async function requestNotice(template) {
 
     if (res[cfg.ID] == 'accept') {
       await wx.showToast({
-        title: '结果能通知你啦',
+        title: '有结果会通知你',
         icon: 'success',
         duration: 800,
       })
       return true;
     } else {
+      // 拒收不是错误，只是收不到微信通知，小程序里照样能看到结果。
+      // 这句提示是全站通用的（照片/便利贴审核、反馈回复、新猫审核、管理员提醒都走这里），
+      // 所以别写具体业务，也别用「QAQ」这种语气，容易让人觉得是操作失败了。
       await wx.showToast({
-        title: '你拒收了通知QAQ',
+        title: '没授权也能看结果',
         icon: 'none',
         duration: 800,
       })
@@ -202,120 +211,6 @@ async function sendReplyNotice(openid, fb_id) {
   return res;
 }
 
-// 发送提醒审核照片消息
-async function sendNotifyVertifyNotice(numUnchkPhotos) {
-
-  const { result: subMsgSettings } = await app.cloud.db.collection('setting').findOne({ _id: 'subscribeMsg' });
-
-  const maxReceiverNum = (subMsgSettings && subMsgSettings.verifyPhoto && subMsgSettings.verifyPhoto.receiverNum) || 3; // 最多推送给几位管理员
-  var receiverCounter = 0;
-  const verifyPhotoLevel = 2; // 所需最小管理员等级
-
-  const { result: managerList } = await app.cloud.db.collection('user').find({
-    manager: { $gte: verifyPhotoLevel }
-  });
-  var resortedML = await arrayResort(managerList || []);
-  // console.log('resortML:', resortedML);
-
-  //最早一条未审核照片的提交时间
-  const { result: uploadTimeList } = await app.cloud.db.collection('photo').find({ verified: false }, { sort: { mdate: 1 } });
-  // console.log("earliestUnverifyTime:", uploadTimeList);
-  if (!uploadTimeList || !uploadTimeList.length) {
-    return false;
-  }
-  var earliestTime = formatDate(uploadTimeList[0].mdate, 'MM月dd日 hh:mm:ss');
-  const cfg = msgConfig && msgConfig.notifyVerify;
-  if (!cfg) {
-    console.warn('[sendNotifyVertifyNotice] 订阅消息模板未配置，跳过');
-    return false;
-  }
-  for (var manager of resortedML) {
-    var data = {
-      [cfg.title]: {
-        value: '又有几张新的照片啦，有空看看猫猫吧'
-      },
-      [cfg.number]: {
-        value: numUnchkPhotos
-      },
-      [cfg.time]: {
-        value: earliestTime
-      },
-    }
-
-    var res = await api.sendMsgV2({
-      touser: manager['openid'],
-      data: data,
-      templateId: cfg.ID,
-      page: 'pages/manage/checkPhotos/checkPhotos',
-    });
-
-    if (res && res.errCode === 0) {
-      receiverCounter += 1;
-      if (receiverCounter >= maxReceiverNum) {
-        break;
-      }
-    }
-  }
-}
-
-// 发送提醒处理反馈的订阅消息
-async function sendNotifyChkFeeedback() {
-  const dealFeedbackLevel = 1;
-  const { result: subMsgSettings } = await app.cloud.db.collection('setting').findOne({ _id: 'subscribeMsg' });
-  const maxReceiverNum = (subMsgSettings && subMsgSettings.chkFeedback && subMsgSettings.chkFeedback.receiverNum) || 3; // 最多推送给几位管理员
-  var receiverCounter = 0;
-  const { result: managerList } = await app.cloud.db.collection('user').find({
-    manager: { $gte: dealFeedbackLevel }
-  });
-  var resortedML = await arrayResort(managerList || []);
-
-  // 最早一条未回复反馈的提交时间
-  const { result: uploadTimeList } = await app.cloud.db.collection('feedback').find({
-    dealed: false,
-    replyInfo: { $exists: false }
-  }, { sort: { openDate: 1 } });
-  console.log("unreplyFeedback:", uploadTimeList);
-
-  if (!uploadTimeList || uploadTimeList.length === 0) {
-    return false;
-  }
-
-  var earliestTime = formatDate(uploadTimeList[0].openDate, 'MM月dd日 hh:mm')
-  const cfg = msgConfig && msgConfig.notifyChkFeedback;
-  if (!cfg) {
-    console.warn('[sendNotifyChkFeeedback] 订阅消息模板未配置，跳过');
-    return false;
-  }
-
-  for (var manager of resortedML) {
-    var data = {
-      [cfg.title]: {
-        value: '还有同学的反馈没被处理哦'
-      },
-      [cfg.number]: {
-        value: uploadTimeList.length
-      },
-      [cfg.time]: {
-        value: earliestTime
-      },
-    }
-
-    var res = await api.sendMsgV2({
-      touser: manager['openid'],
-      data: data,
-      templateId: cfg.ID,
-      page: 'pages/manage/checkFeedbacks/checkFeedbacks',
-    });
-
-    if (res && res.errCode === 0) {
-      receiverCounter += 1;
-      if (receiverCounter >= maxReceiverNum) {
-        break;
-      }
-    }
-  }
-}
-
 
 // 发送审核便利贴留言消息
 function sendVerifyCommentNotice(notice_list) {
@@ -356,71 +251,64 @@ function sendVerifyCommentNotice(notice_list) {
 
 
 
-// 发送提醒审核便利贴留言消息
-async function sendNotifyVertifyCommentNotice(numUnchkComment) {
-  // findOne 直接返回对象；之前用 find 拿到的是数组，读 .data.verifyPhoto 必然 undefined
-  const { result: subMsgSettings } = await app.cloud.db.collection('setting').findOne({ _id: 'subscribeMsg' });
+// thing 类字段有 20 字上限，超了微信会整条退回，所有 thing 值统一裁一刀
+const THING_MAX = 20;
+function clipThing(s) {
+  const t = String(s === undefined || s === null ? '' : s).trim();
+  return t.length > THING_MAX ? (t.slice(0, THING_MAX - 1) + '…') : t;
+}
 
-  // 借用一下照片的设置
-  const maxReceiverNum = (subMsgSettings && subMsgSettings.verifyPhoto && subMsgSettings.verifyPhoto.receiverNum) || 3; // 最多推送给几位管理员
-  var receiverCounter = 0;
-  const verifyPhotoLevel = 2; // 所需最小管理员等级
-
-  const { result: managerList } = await app.cloud.db.collection('user').find({
-    manager: { $gte: verifyPhotoLevel }
-  });
-  var resortedML = await arrayResort(managerList || []);
-  // console.log('resortML:', resortedML);
-
- 
-  //最早一条未审核照片的提交时间
-  const { result: uploadTimeList } = await app.cloud.db.collection('comment').find({ verified: false }, { sort: { create_date: 1 } });
-  // console.log("earliestUnverifyTime:", uploadTimeList);
-  if (!uploadTimeList || !uploadTimeList.length) {
+// 新猫申请结果通知：直接借用照片审核的 verify 模板（title / content / note），
+// 后台不用再申请新模板、也不用改配置——填过照片审核那三项就够用。
+// 由审核人（manager>=2）在小程序端调用，sendMsgV2 允许管理员发给其他人。
+async function sendNewCatNotice({ openid, name, passed, reason }) {
+  if (!openid) {
     return false;
   }
-  var earliestTime = formatDate(uploadTimeList[0].create_date, 'MM月dd日 hh:mm:ss');
-  const cfg = msgConfig && msgConfig.notifyVerify;
-  if (!cfg) {
-    console.warn('[sendNotifyVertifyCommentNotice] 订阅消息模板未配置，跳过');
+  if (!msgConfig) {
+    await loadMsgConfig();
+  }
+  const cfg = msgConfig && msgConfig.verify;
+  if (!cfg || !cfg.ID || cfg.ID === 'your_template_id') {
+    // 模板没填就静默跳过：审核本身已经成功了，不值得因为通知失败去打扰管理员
+    console.warn('[sendNewCatNotice] 审核结果模板未配置，跳过');
     return false;
   }
-  for (var manager of resortedML) {
-    var data = {
-      [cfg.title]: {
-        value: '又有几张新便利贴啦，有空看看吧'
-      },
-      [cfg.number]: {
-        value: numUnchkComment
-      },
-      [cfg.time]: {
-        value: earliestTime
-      },
-    }
 
-    var res = await api.sendMsgV2({
-      touser: manager['openid'],
-      data: data,
+  const catName = String(name || '').trim() || '这只猫';
+  const data = {
+    [cfg.title]: {
+      value: passed ? '你提交的新猫入谱啦' : '你提交的新猫没通过',
+    },
+    // 名字本身可能很长，拼接后整体再裁一次，保证不超过 thing 的 20 字
+    [cfg.content]: {
+      value: clipThing(passed ? (catName + ' 已经有档案了') : (catName + ' 暂时没能收录')),
+    },
+    [cfg.note]: {
+      value: passed ? '点开看看它的专属档案' : clipThing(reason ? ('原因：' + reason) : '补张清楚的照片再来试试'),
+    },
+  };
+
+  try {
+    return await api.sendMsgV2({
+      touser: openid,
+      data,
       templateId: cfg.ID,
-      page: 'pages/manage/checkPhotos/checkPhotos',
+      page: 'pages/info/myNewCats/myNewCats',
     });
-
-    if (res && res.errCode === 0) {
-      receiverCounter += 1;
-      if (receiverCounter >= maxReceiverNum) {
-        break;
-      }
-    }
+  } catch (err) {
+    // 用户没授权 / 一次性订阅额度用完，微信会直接报错，这属于正常情况
+    console.log('[sendNewCatNotice] 发送失败，跳过', err && err.message);
+    return false;
   }
 }
+
 
 module.exports = {
   requestNotice,
   sendVerifyNotice,
   sendReplyNotice,
-  sendNotifyVertifyNotice,
-  sendNotifyChkFeeedback,
   getMsgTplId,
   sendVerifyCommentNotice,
-  sendNotifyVertifyCommentNotice,
+  sendNewCatNotice,
 }

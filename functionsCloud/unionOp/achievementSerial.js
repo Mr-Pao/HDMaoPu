@@ -21,8 +21,8 @@ async function state(db, key) {
 // 一次读出全部计数器（list/activateAll 用）；还没搬过来的徽章先看旧文档。
 async function states(db) {
   const map = new Map(Object.entries(await counters(db)));
-  for (let skip = 0; ; skip += 100) {
-    const { result } = await settings(db).find({ _id: { $regex: '^achievement_serial:' } }, { skip, limit: 100 });
+  for (let skip = 0; skip < 100000; skip += 100) {
+    const { result } = await settings(db).find({ _id: { $regex: '^achievement_serial:' } }, { skip, limit: 100, sort: { _id: 1 } });
     for (const row of result || []) {
       const key = row._id.slice('achievement_serial:'.length);
       if (!map.has(key)) map.set(key, { seq: row.seq || 0, ready: !!row.ready });

@@ -180,6 +180,7 @@ Page({
     try {
       const photos = [];
       let batch;
+      let reachedBatchLimit = false;
       // 限定批次上限，避免照片量很大时无限翻页
       for (let i = 0; i < STAT_MAX_BATCHES; i++) {
         const response = await app.cloud.db.collection('photo').find(
@@ -189,6 +190,7 @@ Page({
         batch = response.result || [];
         photos.push(...batch);
         if (batch.length < STAT_BATCH_SIZE) break;
+        if (i === STAT_MAX_BATCHES - 1) reachedBatchLimit = true;
       }
       const catIds = [...new Set(photos.map(p => p.cat_id).filter(Boolean))];
 
@@ -211,7 +213,7 @@ Page({
       // 按我拍的照片数降序
       cats.sort((a, b) => b.my_photo_count - a.my_photo_count);
 
-      this.setData({ cats, displayCats: cats, catsLoading: false });
+      this.setData({ cats, displayCats: cats, catsLoading: false, catsTruncated: reachedBatchLimit });
     } catch (err) {
       console.error('[loadCats] - 加载拍过的猫咪失败:', err);
       wx.showToast({ title: '加载失败', icon: 'none' });

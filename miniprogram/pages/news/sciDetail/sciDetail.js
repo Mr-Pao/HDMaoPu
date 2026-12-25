@@ -1,38 +1,20 @@
-import {
-  text as text_cfg,
-  science_imgs
-} from "../../../config";
+import { text as text_cfg } from "../../../config";
 import api from "../../../utils/cloudApi";
-import { signCosUrl } from "../../../utils/common";
 const cates = ['猫咪救助', '撸猫指南', '猫咪领养', '猫咪喂养', '猫咪健康'];
 const share_text = text_cfg.app_name + ' - ' + text_cfg.science.share_tip;
 
-const app = getApp();
 Page({
 
   /**
    * 页面的初始数据
    */
   data: {
-    cate_current: -1,
+    // 五个分类的问答，一次全渲染在同一页：每项 { name, items: [] }
+    groups: [],
+    loading: true,
   },
 
-  /**
-   * 生命周期函数--监听页面加载
-   */
-  onLoad: async function (options) {
-    // 切换到该分类
-    const cate_current = options.cate;
-    this.setData({
-      cate_current: cate_current,
-      cate_active: cates[cate_current]
-    });
-
-    let images = await Promise.all(science_imgs.map(val => signCosUrl(val)));
-    this.setData({
-      images: images
-    })
-
+  onLoad: async function () {
     await this.getSci();
   },
 
@@ -45,35 +27,44 @@ Page({
     }
   },
 
+  // 拉全部问答，按固定分类顺序分组；后台新增的分类排到最后，不丢数据
   async getSci() {
-    wx.showLoading({
-      title: '加载中...'
-    })
+    try {
+      const res = await api.getAllSci({});
+      if (!Array.isArray(res)) throw new Error('科普数据格式错误');
 
-    const res = await api.getAllSci({});
+      const groups = cates.map(name => ({ name, items: [] }));
+      const extra = new Map();
+      for (const item of res) {
+        if (!item) continue;
+        item.active = false;
+        const name = item.cate || '其他';
+        let g = groups.find(x => x.name === name);
+        if (!g) {
+          if (!extra.has(name)) {
+            g = { name, items: [] };
+            extra.set(name, g);
+            groups.push(g);
+          } else {
+            g = extra.get(name);
+          }
+        }
+        g.items.push(item);
+      }
 
-    console.log("getAllSci:", res);
-    const data = res;
-    this.setData({
-      qnas: data
-    });
-    wx.hideLoading();
+      this.setData({ groups: groups.filter(g => g.items.length) });
+    } catch (e) {
+      console.error('科普加载失败', e);
+      wx.showToast({ title: '科普加载失败，请重试', icon: 'none' });
+    } finally {
+      this.setData({ loading: false });
+    }
   },
 
-  changeCate(e) {
-    // 这个cate是0~n范围内的
-    const cate = e.detail.current;
-    console.log("ChangeCate", cate);
-    this.setData({
-      cate_active: cates[cate]
-    });
-  },
-
+  // 展开 / 收起一条问答
   activateQna(e) {
-    const index = e.currentTarget.dataset.index;
-    const setAct = !this.data.qnas[index].active;
-    this.setData({
-      ["qnas[" + index + "].active"]: setAct
-    })
+    const { gi, ii } = e.currentTarget.dataset;
+    const active = !this.data.groups[gi].items[ii].active;
+    this.setData({ [`groups[${gi}].items[${ii}].active`]: active });
   }
 })

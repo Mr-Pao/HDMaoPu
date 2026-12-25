@@ -1,10 +1,20 @@
 <!--miniprogram/custom-tab-bar/index.wxml-->
 
-<view class="tab-bar {{showTabBar ? '' : 'hidden'}}">
-  <view class="tab-bar-inner">
-    <view wx:for="{{list}}" wx:key="index" class="tab-bar-item {{activePath === item.pagePath ? 'active' : ''}}" data-path="{{item.pagePath}}" bindtap="switchTab">
-      <image class="tab-bar-img" src="{{activePath === item.pagePath ? item.selectedIconPath : item.iconPath}}"></image>
+<!-- 底部：左边一颗可收起的导航胶囊，右边一颗固定的「拍照识猫」圆钮。
+     整组靠右对齐，所以收起时胶囊从左边往右缩，圆钮原地不动。 -->
+<view class="tab-bar {{showTabBar ? '' : 'hidden'}} {{collapsed ? 'collapsed' : ''}} {{showCam ? '' : 'no-cam'}}">
+  <view class="tab-pill">
+    <view wx:for="{{list}}" wx:key="pagePath" class="tab-bar-item {{activePath === item.pagePath ? 'active' : ''}}" data-path="{{item.pagePath}}" bindtap="switchTab">
+      <!-- 两张图标叠放、切透明度：换 src 会重新加载图片，切 tab 时图标会空一帧 -->
+      <view class="tab-bar-icon">
+        <image class="tab-bar-img default" src="{{item.iconPath}}"></image>
+        <image class="tab-bar-img selected" src="{{item.selectedIconPath}}"></image>
+      </view>
       <view class="tab-bar-title">{{item.text}}</view>
     </view>
+  </view>
+
+  <view wx:if="{{showCam}}" class="tab-cam" hover-class="tab-cam-hover" bindtap="toRecognize" aria-role="button" aria-label="拍照识猫">
+    <view class="iconfont icon-camera tab-cam-ico"></view>
   </view>
 </view>

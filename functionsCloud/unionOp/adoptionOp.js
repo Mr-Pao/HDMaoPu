@@ -251,8 +251,36 @@ module.exports = async (ctx) => {
       operator: openid
     })
 
+    // 猫的领养状态是跨文档条件更新，adoption 写失败时要按领养前快照回滚；
+    // 回滚条件带上 adopt_time 时间戳，避免误改掉别人刚写入的状态。
+    const rollbackCat = async () => {
+      try {
+        await db.collection('cat').updateOne(
+          { _id: adoption.cat_id, adopt_time: now },
+          { $set: { adopt: previousCat && previousCat.adopt != null ? previousCat.adopt : 0, adopt_time: previousCat ? (previousCat.adopt_time || null) : null } }
+        )
+      } catch (err) {
+        console.error('[adoptionOp] 回滚猫领养状态失败:', adoption.cat_id, err)
+      }
+    }
+
+    let previousCat = null
+    let catClaimed = false
+    let adoptionClaimed = false
     try {
-      await db.collection('adoption').updateOne({ _id: adoption_id }, {
+      if (action === 'approve') {
+        const { result: beforeCat } = await db.collection('cat').findOne({ _id: adoption.cat_id })
+        previousCat = beforeCat
+        const { result: catClaim } = await db.collection('cat').updateOne(
+          { _id: adoption.cat_id, $or: [{ adopt: { $ne: 1 } }, { adopt: null }] },
+          { $set: { adopt: 1, adopt_time: now } }
+        )
+        if (!catClaim || !catClaim.matchedCount) return { msg: '该猫已被其他申请领养', result: false }
+        catClaimed = true
+      }
+      const { result: claim } = await db.collection('adoption').updateOne(
+        { _id: adoption_id, ...(action === 'processing' ? { status: 'pending' } : { status: { $in: ['pending', 'reviewing'] } }) },
+        {
         $set: {
           status: newStatus,
           review_time: now,
@@ -262,13 +290,14 @@ module.exports = async (ctx) => {
           updated_at: now
         }
       })
+      if (!claim || !claim.matchedCount) {
+        if (catClaimed) await rollbackCat()
+        return { msg: '申请状态已变化，请刷新后重试', result: false }
+      }
+      adoptionClaimed = true
 
-      // 审核通过：猫咪标记为已领养，同猫其他待审核申请自动拒绝
+      // 审核通过：猫咪已原子认领，同猫其他待审核申请自动拒绝
       if (action === 'approve') {
-        await db.collection('cat').updateOne({ _id: adoption.cat_id }, {
-          $set: { adopt: 1, adopt_time: now }
-        })
-
         const { result: others } = await db.collection('adoption').find({
           cat_id: adoption.cat_id,
           status: { $in: ['pending', 'reviewing'] },
@@ -297,7 +326,11 @@ module.exports = async (ctx) => {
 
       return { msg: action === 'approve' ? '已通过，猫咪标记为已领养' : (action === 'processing' ? '已标记为审核中' : '已拒绝'), result: true }
     } catch (error) {
-      return { msg: '审核操作失败', error, result: false }
+      // 只回滚「猫已认领但申请单没写成功」的半成品状态；
+      // 申请单已落库后再异常（例如同猫其他申请批量拒绝失败）不回滚，避免把通过的审核又撤销掉。
+      if (catClaimed && !adoptionClaimed) await rollbackCat()
+      console.error('[adoptionOp] 审核操作异常:', adoption_id, error)
+      return { msg: '审核操作失败', result: false }
     }
   }
 

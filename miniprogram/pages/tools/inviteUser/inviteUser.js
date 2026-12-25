@@ -106,6 +106,10 @@ Page({
     var role = parseInt(options.inviteRole);
     var expire = new Date(options.expire);
     console.log("expire at", expire);
+    if (role !== 1 || !Number.isFinite(expire.getTime())) {
+      await wx.showModal({ title: '邀请无效', content: '邀请参数不完整或已失效', showCancel: false });
+      return;
+    }
     // 过期了
     if (new Date() > expire) {
       console.log(`invite ${role} expired.`);
@@ -127,7 +131,11 @@ Page({
       });
       return;
     }
-    await setUserRole(user.openid, role);
+    const result = await setUserRole(user.openid, role);
+    if (!result || result.ok === false) {
+      await wx.showModal({ title: '设置失败', content: '当前账号没有邀请权限，请联系管理员', showCancel: false });
+      return;
+    }
     await wx.showModal({
       title: text_cfg.inviteUser.success_title,
       content: text_cfg.inviteUser.success_tip,

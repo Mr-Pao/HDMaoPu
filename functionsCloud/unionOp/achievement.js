@@ -5,6 +5,7 @@ const { createHash } = require('crypto');
 const serials = require('./achievementSerial');
 const rules = require('./achievementRules');
 const { METRICS, findAll, metricsMeta, sameRule, windowStatus, createCounter, describeRule } = rules;
+const { maskOpenid } = require('./_helper.js');
 
 const MAX_MIGRATE_CATS = 500;
 
@@ -121,7 +122,7 @@ async function awardMetric(db, openid, metric) {
     const { result: user } = await db.collection('user').findOne({ openid });
     return (await award(db, openid, user, { metric })).awarded;
   } catch (error) {
-    console.error('[achievement] event award failed', metric, openid, error);
+    console.error('[achievement] event award failed', metric, maskOpenid(openid), error);
     return [];
   }
 }

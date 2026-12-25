@@ -1,9 +1,15 @@
 import { checkUpdateVersion, getDateWithDiffHours } from './utils/utils';
 import { app_version, alipay_cloud } from './config';
-import { ensureCos } from './utils/common';
 import eventBus from './utils/eventBus';
 import { createMockCloud } from './utils/demo';
 import { createCloud } from './utils/cloud/index';
+
+// 生产环境（release）关闭调试日志：console.log 静默，保留 console.error / console.warn
+// 便于线上排查异常，同时避免调试日志泄漏信息、拖慢真机。
+// 开发版 / 体验版（develop / trial）仍保留全部日志。
+if (typeof __wxConfig !== 'undefined' && __wxConfig.envVersion === 'release') {
+  console.log = function () {};
+}
 
 let cloud;
 let demoMode = false;
@@ -55,14 +61,6 @@ App({
       });
     }
 
-    if (!demoMode) {
-      try {
-        this.cos = await ensureCos();
-      } catch (e) {
-        console.warn('COS 初始化失败:', e.message);
-      }
-    }
-
     checkUpdateVersion();
     this.clearCache();
   },
@@ -70,13 +68,16 @@ App({
   clearCache() {
     let clearDay = wx.getStorageSync('clear-all-cache');
     if (!clearDay || (new Date(clearDay)) < (new Date())) {
-      console.log("清理所有缓存数据");
-      wx.clearStorageSync();
+      console.log("清理过期展示缓存");
+      const preserve = new Set(['clear-all-cache', 'session', 'token', 'user', 'cosTemp', 'alipay-cloud-session']);
+      const keys = (wx.getStorageInfoSync().keys || []).filter(key => !preserve.has(key));
+      for (const key of keys) {
+        if (/^(cat-|photo-|comment-|setting-|cache-|cos-sign-|catAvatar-|like-item-)/.test(key)) wx.removeStorageSync(key);
+      }
       wx.setStorageSync('clear-all-cache', getDateWithDiffHours(48));
     } else {
       console.log("缓存仍然有效，过期时间", new Date(clearDay));
     }
   },
   cloud: cloud,
-  cos: null,
 });

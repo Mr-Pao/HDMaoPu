@@ -10,21 +10,24 @@
 //
 // 权限分档：
 //   匿名（未登录）：只能读公开集合；user 仅允许 count（猫详情页未登录要数关注数）；
-//                   aggregate 仅限公开聚合集合（cat/photo/comment/rating/badge_def/achievement_def）；setting 强制剥离 hubConfig。
+//                   aggregate 仅限公开聚合集合（cat/photo/comment/rating/badge_def/achievement_def）；
+//                   setting 强制剥离 hubConfig，并额外剥离 accessCtrl.whiteList / ctrlUser。
 //   登录：公开集合 + 登录集合可读；user 只能 find/findOne/count（禁止 aggregate）；
-//         aggregate 同样仅限上述公开集合；setting 任何身份都禁 aggregate 且剥离 hubConfig。
+//         aggregate 同样仅限上述公开集合；setting 任何身份都禁 aggregate 且剥离 hubConfig；
+//         accessCtrl.whiteList / ctrlUser 仅 manager>=99 或服务端内部通道可见。
 //   session / cache 永不进白名单。
 // ============================================================
 
 const crypto = require('crypto')
 const { DEFAULT_LIMIT, MAX_LIMIT } = require('./_adapter.js')
+const isManagerHandler = require('./isManager.js')
+const { createInternalCtx } = require('./_helper.js')
 
 // 匿名可读的公开集合（比登录态更严格，但不含含用户 openid/uid 的 feedback / inter）
 const ANON_READ_COLLECTIONS = new Set([
   'achievement',
   'achievement_def',
   'achievement_material',
-  'adoption',
   'badge',
   'badge_def',
   'badge_rank',
@@ -52,6 +55,7 @@ const AUTH_READ_COLLECTIONS = new Set([
   'feedback',
   'inter',
   'news',
+  'newCatApply',
   'photo',
   'photo_rank',
   'rating',
@@ -115,22 +119,36 @@ function normalizeLimit(options) {
 }
 
 // setting 的隐藏字段剥离：递归删 hubConfig / recognize 整块与任何 apiKey 字段。
-function stripSetting(doc) {
+// 非超管（未命中 canSeeAccessCtrl）额外剥掉 accessCtrl.whiteList / accessCtrl.ctrlUser
+// （管理员 openid 与人群配置）；manager>=99 或内部通道保留原值，保证管理端白名单选择器照常读写。
+function stripSetting(doc, canSeeAccessCtrl) {
   if (doc === null || typeof doc !== 'object') return doc
   if (doc instanceof Date) return doc
-  if (Array.isArray(doc)) return doc.map(stripSetting)
+  if (Array.isArray(doc)) return doc.map(item => stripSetting(item, canSeeAccessCtrl))
   const out = {}
   for (const key of Object.keys(doc)) {
     const lower = key.toLowerCase()
-    if (SETTING_HIDDEN_FIELDS.has(lower) || lower.includes('apikey')) continue
-    out[key] = stripSetting(doc[key])
+    if (SETTING_HIDDEN_FIELDS.has(lower) || lower.includes('apikey') || lower.includes('secret')) continue
+    if (!canSeeAccessCtrl && lower === 'accessctrl' && doc[key] && typeof doc[key] === 'object' && !Array.isArray(doc[key])) {
+      const accessCtrl = {}
+      for (const field of Object.keys(doc[key])) {
+        const fieldLower = field.toLowerCase()
+        if (fieldLower === 'whitelist' || fieldLower === 'ctrluser') continue
+        accessCtrl[field] = stripSetting(doc[key][field], canSeeAccessCtrl)
+      }
+      out[key] = accessCtrl
+      continue
+    }
+    out[key] = stripSetting(doc[key], canSeeAccessCtrl)
   }
   return out
 }
 
-function stripHiddenFields(collection, result) {
+function stripHiddenFields(collection, result, loggedIn, canSeeAccessCtrl) {
   if (collection !== 'setting' || result === null || result === undefined) return result
-  return Array.isArray(result) ? result.map(stripSetting) : stripSetting(result)
+  return Array.isArray(result)
+    ? result.map(item => stripSetting(item, canSeeAccessCtrl))
+    : stripSetting(result, canSeeAccessCtrl)
 }
 
 function maskOpenid(value) {
@@ -164,10 +182,45 @@ function maskOpenidFields(collection, result) {
   return walk(result)
 }
 
-// 统一结果层脱敏：setting 隐藏字段所有身份都剥离；openid 字段仅匿名剥离。
-function sanitizeResult(collection, result, loggedIn) {
-  const stripped = stripHiddenFields(collection, result)
+// 统一结果层脱敏：setting 隐藏字段所有身份都剥离；
+// accessCtrl.whiteList/ctrlUser 仅 canSeeAccessCtrl（manager>=99 或内部通道）可见，
+// openid 字段脱敏仍只按 loggedIn 判定。
+function sanitizeResult(collection, result, loggedIn, canSeeAccessCtrl) {
+  const stripped = stripHiddenFields(collection, result, loggedIn, canSeeAccessCtrl)
   return loggedIn ? stripped : maskOpenidFields(collection, stripped)
+}
+
+function withLimit(pipeline) {
+  if (pipeline.some(stage => stage && Object.prototype.hasOwnProperty.call(stage, '$limit'))) return pipeline
+  return [...pipeline, { $limit: MAX_LIMIT }]
+}
+
+async function authorizeQuery(ctx, collection, input) {
+  const query = input && typeof input === 'object' && !Array.isArray(input) ? { ...input } : {}
+  const openid = ctx.openid
+  let requiredLevel = 0
+  let owner
+  if (collection === 'user') { requiredLevel = 99 }
+  if (collection === 'feedback') { requiredLevel = 1; owner = { _openid: openid } }
+  // 新猫申请：管理员能看全部（审核页），普通用户只能看自己提交的那些
+  if (collection === 'newCatApply') { requiredLevel = 2; owner = { _openid: openid } }
+  if (collection === 'inter') { requiredLevel = 0; owner = { $or: [{ _openid: openid }, { uid: openid }] } }
+  if (collection === 'adoption') { requiredLevel = 2; owner = { $or: [{ applicant_openid: openid }, { reviewer_openid: openid }] } }
+  if (collection === 'user') {
+    if (await isManagerHandler(createInternalCtx(ctx, { openid, req: 99 }))) { ctx._dbUserManager = true; return query }
+    // 非超管：允许按任意条件查（关注数统计、管理员列表、好友信息填充都依赖），
+    // 但结果统一压成公开投影 { openid, userInfo }，且 user 的 aggregate 在下面被禁止，
+    // 看不到手机号等私有字段，也不能用聚合拼出全表画像。
+    return query
+  }
+  if (!owner) return query
+  if (requiredLevel > 0 && await isManagerHandler(createInternalCtx(ctx, { openid, req: requiredLevel }))) return query
+  return { $and: [query, owner] }
+}
+
+function publicOptions(options, collection, ctx) {
+  if (collection !== 'user' || ctx._dbUserManager) return options
+  return { ...(options || {}), projection: { openid: 1, userInfo: 1 } }
 }
 
 async function runOne(ctx, task) {
@@ -212,24 +265,31 @@ async function runOne(ctx, task) {
     }
   }
 
+  // setting.accessCtrl.whiteList / ctrlUser 仅超管（manager>=99）或服务端内部通道可见；
+  // 只在 setting 查询上做这次权限判定，避免其他集合每次多查一次 user 表。
+  const canSeeAccessCtrl = collection === 'setting'
+    ? !!(loggedIn && (ctx.isInternal || await isManagerHandler(createInternalCtx(ctx, { openid: ctx.openid, req: 99 }))))
+    : false
+
   try {
     const col = ctx.cloud.db.collection(collection)
+    const query = await authorizeQuery(ctx, collection, task.query || {})
 
     if (op === 'find') {
-      assertSafe(task.query, 0)
-      const result = (await col.find(task.query || {}, normalizeLimit(task.options))).result
-      return { ok: true, result: sanitizeResult(collection, result, loggedIn) }
+      assertSafe(query, 0)
+      const result = (await col.find(query, publicOptions(normalizeLimit(task.options), collection, ctx))).result
+      return { ok: true, result: sanitizeResult(collection, result, loggedIn, canSeeAccessCtrl) }
     }
 
     if (op === 'findOne') {
-      assertSafe(task.query, 0)
-      const result = (await col.findOne(task.query || {}, task.options)).result
-      return { ok: true, result: sanitizeResult(collection, result, loggedIn) }
+      assertSafe(query, 0)
+      const result = (await col.findOne(query, publicOptions(task.options, collection, ctx))).result
+      return { ok: true, result: sanitizeResult(collection, result, loggedIn, canSeeAccessCtrl) }
     }
 
     if (op === 'count') {
-      assertSafe(task.query, 0)
-      return { ok: true, result: (await col.count(task.query || {})).result }
+      assertSafe(query, 0)
+      return { ok: true, result: (await col.count(query)).result }
     }
 
     // aggregate
@@ -237,7 +297,13 @@ async function runOne(ctx, task) {
       return { ok: false, errMsg: 'pipeline must be an array' }
     }
     assertSafe(task.pipeline, 0)
-    return { ok: true, result: (await col.aggregate(task.pipeline)).result }
+    // 私有集合的 aggregate 仍须受对象级授权约束；公开集合强制结果上限并统一脱敏。
+    if (['user', 'feedback', 'inter', 'adoption'].includes(collection)) {
+      const authorized = await authorizeQuery(ctx, collection, {})
+      const pipeline = [{ $match: authorized }, ...task.pipeline]
+      return { ok: true, result: sanitizeResult(collection, (await col.aggregate(withLimit(pipeline))).result, loggedIn, canSeeAccessCtrl) }
+    }
+    return { ok: true, result: sanitizeResult(collection, (await col.aggregate(withLimit(task.pipeline))).result, loggedIn, canSeeAccessCtrl) }
   } catch (e) {
     console.log(`[dbOp] ${collection}.${op} failed:`, e && e.message)
     return { ok: false, errMsg: (e && e.message) || 'query failed' }

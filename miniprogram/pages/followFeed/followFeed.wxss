@@ -1,15 +1,24 @@
 /* 喵友圈 */
 @import "../public/wxss/hFilter.wxss";
 @import "../public/wxss/button.wxss";
+/* 公告段沿用猫抓板的卡片与元信息行 */
+@import "../public/wxss/card.wxss";
+@import "../public/wxss/tag.wxss";
 
 page {
   height: 100%;
-  overflow: hidden;
   background-color: var(--dk-bg);
+  /* 不能写 overflow: hidden：page 是渲染根，它一裁，导航栏里 backdrop-filter
+   * 的采样区也跟着失效，滚动时磨砂层看起来像没生效（首页没有这条，所以正常）。
+   * 页面本身不溢出，靠下面的 scroll-view 自己滚。 */
 }
 
 .follow-root {
   height: 100%;
+  /* 合并公告段后，头部多一条分段控件（动态 / 公告）。
+   * 导航栏和它的占位都按这个总高算，两段内容才都从材质层下方开始。 */
+  --nav-extra: 92rpx;
+  --nav-total-h: calc(var(--nav-bar-h, calc(var(--nav-bottom, 176rpx) + 24rpx)) + var(--nav-extra));
 }
 
 /* 自绘导航栏（navigationStyle: custom）：状态栏 + 胶囊行，与猫谱首页同一套 */
@@ -19,14 +28,17 @@ page {
   left: 0;
   right: 0;
   z-index: 61;
-  height: var(--nav-bottom, 176rpx);
-  background-color: var(--dk-bg);
+  /* 栏底边要比胶囊行再低 12px：大标题（52rpx）会溢到胶囊行下方，
+   * 栏底边让过去，材质层才能把标题完整盖住，标题也不会贴到首屏内容上。 */
+  height: var(--nav-total-h);
+  /* 底色由 .bar-material 提供：静态时完全透明（和页面底色融为一体），
+   * 内容滚到栏下才淡入磨砂；--bar-fade 是栏外渐隐段长度，太长会糊住首行内容。 */
+  --bar-fade: 80rpx;
 }
 
 .nav-l {
   position: absolute;
   top: var(--cap-top, 48rpx);
-  height: var(--cap-h, 64rpx);
   left: var(--space-lg);
   display: flex;
   flex-direction: column;
@@ -50,6 +62,29 @@ page {
   margin-top: 10rpx;
 }
 
+/* 顶部占位：等高于自绘导航栏（含分段控件那条），随滚动移出屏幕，内容就能升到磨砂层下面 */
+.nav-spacer {
+  width: 100%;
+  height: var(--nav-total-h);
+  flex-shrink: 0;
+}
+
+/* 分段控件：贴在导航栏底部，两段（动态 / 公告）共用同一条磨砂 */
+.nav-seg {
+  position: absolute;
+  left: var(--space-lg);
+  right: var(--space-lg);
+  bottom: 14rpx;
+  height: 64rpx;
+}
+
+/* 两段只显示一段。这里不能用 hidden 属性：#comment-list 上有 display: flex，
+ * 那是 id 选择器，权重高于微信内置的 [hidden]{display:none}，hidden 会被压掉，
+ * 结果就是点了「公告」看着没反应（动态段还盖在上面）。 */
+.seg-off {
+  display: none !important;
+}
+
 .iconfont {
   color: var(--color-gray-max);
   animation: rotate 0.3s ease;
@@ -58,13 +93,20 @@ page {
 #comment-list {
   width: 750rpx;
   height: 100%;
+  /* 给滚动容器一个不透明底色：磨砂采样的是它背后的像素，
+   * 底色透明时采样到的就是页面底色，模糊前后一模一样，看不出磨砂 */
+  background-color: var(--dk-bg);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   position: relative;
   box-sizing: border-box;
-  padding-top: var(--nav-bottom, 176rpx);
+  /* 不能用 padding-top 给导航栏让位：scroll-view 的 padding 不参与滚动，
+   * 内容永远滚不到导航栏底下，磨砂层就永远采样不到东西（首屏图顶部还会被硬切）。
+   * 改为在内容最前面放一个 .nav-spacer 占位，它会随滚动移出屏幕。 */
 }
+
+/* 顶部占位见文件上方 .nav-spacer（高度取 --nav-bar-h，别在这里覆盖） */
 
 .comment {
   width: 600rpx;
@@ -422,11 +464,16 @@ image {
   height: 100rpx;
 }
 
-/* 底部加载 */
+/* 底部加载：用 margin auto 居中，不再按 750rpx 宽度硬算左右边距——新闻页那份在带内边距的
+   容器里，硬算的 292rpx 左右边距会顶出容器、看起来贴边偏左 */
+.loading {
+  width: 100%;
+}
 .loading image {
+  display: block;
   width: 165.9rpx;
   height: 90.3rpx;
-  margin: 10rpx 292rpx 200rpx 292rpx;
+  margin: 10rpx auto 200rpx;
 }
 .loadnomore image {
   width: 750rpx;
@@ -801,3 +848,200 @@ image {
   font-size: 24rpx;
   color: var(--color-text-muted);
 }
+
+/* ═══ 公告段（原猫抓板页）：版式照搬 news.wxss，选择器收在 #news-list 里，
+ * 免得 .content-card/.news 这些通用名字串到上面的动态流 ═══ */
+#news-list {
+  width: 750rpx;
+  height: 100%;
+  /* 同 #comment-list：滚动容器要有不透明底色，导航栏的磨砂才有可采样内容 */
+  background-color: var(--dk-bg);
+  box-sizing: border-box;
+}
+
+.news-pad {
+  padding-left: var(--space-lg);
+  padding-right: var(--space-lg);
+  box-sizing: border-box;
+}
+
+#news-list .news-box {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-lg);
+  overflow: hidden;
+}
+
+#news-list .news-box-hover {
+  opacity: 0.86;
+}
+
+#news-list .news.infoBox {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+#news-list .news.title {
+  font-size: var(--font-size-section);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+#news-list .news-meta {
+  margin-top: var(--space-xxs);
+}
+
+/* 猫名过长时先省略猫名 */
+#news-list .news-meta-cats {
+  display: flex;
+  min-width: 0;
+}
+
+#news-list .news.content {
+  margin-top: var(--space-xs);
+  font-size: var(--font-size-body);
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--color-gray-max);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+#news-list .cover-image {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: var(--radius-md);
+  flex-shrink: 0;
+}
+
+/* 分类：图标 + 名字，五个均分一行 */
+#news-list .button_container {
+  display: flex;
+  flex-direction: row;
+  margin: var(--space-md) 0;
+  width: 100%;
+  height: 130rpx;
+}
+
+#news-list .normal_button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  border-bottom: 5rpx solid transparent;
+  background: transparent;
+  padding: 8rpx 5rpx;
+  box-sizing: border-box;
+  transition: background-color 500ms ease,
+              border-color 500ms ease,
+              color 500ms ease,
+              font-weight 500ms ease;
+}
+
+#news-list .checked_button {
+  border-color: var(--color-primary-dark);
+  color: var(--color-primary-text);
+  font-weight: bold;
+}
+
+#news-list .tab-logo {
+  width: 80rpx;
+  height: 86rpx;
+  padding: 8rpx 10rpx;
+  transition: background-color 500ms ease,
+              border-color 500ms ease,
+              color 500ms ease,
+              font-weight 500ms ease;
+}
+
+#news-list .checked_button .tab-logo {
+  background-color: var(--color-primary-light);
+  border-radius: var(--radius-sm);
+}
+
+#news-list .tab-text {
+  font-size: var(--font-size-footnote);
+  text-align: center;
+}
+
+#news-list .checked_button .tab-text {
+  color: var(--color-primary-text);
+  font-weight: 500;
+}
+
+#news-list .emptyImg {
+  width: 100%;
+  height: 100rpx;
+  margin: 30rpx 0;
+}
+
+/* ═══ 「可能也想关注」压缩成迷你横滑条 ═══
+ * 竖卡（头像 104 + 名字 + 理由 + 关注按钮）整块 460rpx ≈ 230px，比游戏入口还高一倍，
+ * 而它只承载「谁 + 要不要关注」。这里压成 88rpx 高的横排胶囊：头像 + 名字 + 关注，
+ * 理由那行（◎ 其它 / ◎ 校外）直接去掉 —— 认猫靠脸，理由文字价值最低。
+ * 只作用于头像条下面这一条；新用户还没关注时的那块两列推荐（.rec-section .rec-grid）仍是竖卡。 */
+.rec-strip {
+  padding: 10rpx 0 16rpx;
+  /* 同上：外层 scroll-view 开了 enable-flex，别让它被当 flex item 压扁 */
+  flex-shrink: 0;
+}
+
+.rec-strip .rec-head {
+  margin-bottom: 10rpx;
+}
+
+.rec-strip .rec-row {
+  align-items: center;
+  padding: 0 var(--space-lg);
+}
+
+.rec-strip .rec-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 10rpx;
+  width: auto;
+  height: 88rpx;
+  /* 右边留够 20rpx：箭头去掉后，名字后面紧贴胶囊边缘会显得被裁掉一截 */
+  padding: 6rpx 20rpx 6rpx 8rpx;
+  border-radius: 999rpx;
+}
+
+.rec-strip .rec-card:first-child {
+  margin-left: 0;
+}
+
+.rec-strip .rec-card:last-child {
+  margin-right: 0;
+}
+
+.rec-strip .rec-avatar {
+  flex-shrink: 0;
+  width: 64rpx;
+  height: 64rpx;
+}
+
+.rec-strip .rec-name {
+  margin-top: 0;
+  max-width: 220rpx;
+  font-size: 26rpx;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rec-strip .rec-reason {
+  display: none;
+}
+
+/* 这条横滑里不放关注按钮：整张胶囊点开就是猫咪详情（模板传 action='view'，按钮由 wx:if 摘掉）。
+ * 右侧不再挂箭头——箭头挤在名字后面像列表项，也不好看；胶囊本身可点就够了。 */

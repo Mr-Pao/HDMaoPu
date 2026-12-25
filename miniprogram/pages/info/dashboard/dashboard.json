@@ -1,9 +1,14 @@
 {
   "usingComponents": {
     "popup": "/components/popup/popup",
-    "popup-header": "/components/popupHeader/popupHeader"
+    "popup-header": "/components/popupHeader/popupHeader",
+    "page-nav": "/components/pageNav/pageNav"
   },
   "navigationBarTitleText": "数据看板",
-  "backgroundColor": "#f7f7f7",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "backgroundColor": "#f7f6f4",
+  "backgroundColorTop": "#f7f6f4",
+  "backgroundColorBottom": "#f7f6f4",
+  "navigationStyle": "custom"
 }

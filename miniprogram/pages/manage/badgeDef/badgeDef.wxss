@@ -266,3 +266,15 @@ page {
 .tile-asset-error { font-size: 20rpx; line-height: 1.5; overflow-wrap: anywhere; }
 
 .thickness-preview { display: flex; justify-content: center; margin-top: var(--space-md); }
+
+/* 抽取概率：沿用徽章管理页灰底卡片，输入框用卡面色（锁定项透明），比例条分段按等级上色 */
+.weight-setting .count-field { background: var(--color-surface); }
+.weight-setting .count-field.locked { background: transparent; }
+.weight-bar { display: flex; height: 12rpx; margin-top: var(--space-md); border-radius: 6rpx; }
+.weight-bar .level-S { background: var(--color-primary); }
+.weight-bar .level-A { background: var(--color-badge-A); }
+.weight-bar .level-B { background: var(--color-badge-B); }
+.weight-bar .level-C { background: var(--color-badge-C); }
+.weight-setting .form-error { margin-top: 12rpx; padding: 0; }
+.setting-actions { display: flex; align-items: center; gap: var(--space-sm); margin-top: var(--space-md); }
+.setting-actions .setting-save { margin-left: auto; }

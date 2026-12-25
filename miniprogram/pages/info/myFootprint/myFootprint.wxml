@@ -40,6 +40,7 @@
   <view class="footprint-section" wx:if="{{viewMode === 'cats'}}">
     <view class="page-state" wx:if="{{catsLoading && cats.length === 0}}">加载中...</view>
     <view class="page-state" wx:if="{{!catsLoading && cats.length === 0}}">还没有拍过猫咪</view>
+    <view class="page-state" wx:if="{{catsTruncated}}">照片较多，当前仅统计最近扫描的前 5000 张</view>
     <view class="footprint-list" wx:if="{{displayCats.length > 0}}">
       <view class="cat-card" wx:for="{{displayCats}}" wx:key="_id" bindtap="toCatDetail" data-cat_id="{{item._id}}">
         <image class="cat-avatar" src="{{item.avatar.photo_compressed || item.avatar.photo_id}}" mode="aspectFill" wx:if="{{item.avatar}}" />

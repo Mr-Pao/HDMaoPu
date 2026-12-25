@@ -59,6 +59,10 @@ data-migration/
 # 发版说明只在本地与 GitHub/Gitee Release 正文里，不入库
 release-notes-*.md
 
+# 本地 UI 原型 / 设计草稿，不入库
+preview-*.html
+*.miora
+
 # 测试辅助函数（由 maintenance/test-cloud 的 --deploy 同步，勿手改）
 functionsCloud/testRunner/
 functionsCloud/migrate/secret.js

@@ -15,6 +15,47 @@ const HISTORY_ACTIONS = {
   best: { text: '精选' },
 };
 
+// ── managePhoto 返回值判读 ───────────────────────────────────────────────
+// 服务端的返回契约历史上有三套，必须同时认，否则会把成功判成失败：
+//   成功（旧版）      → 什么都不返回，即 undefined / null
+//   失败（旧版）      → 纯字符串，如 'photo not found'
+//   失败（新版）      → { result: false } / 路由层兜底 { ok: false, errMsg }
+//   成功（新版 v1.41）→ { ok: true, result: true }
+// 之前这里写的是 `res.result !== true`，把「成功」全判成了失败：照片已经写库，
+// 前端却把它塞回待审列表，最后还弹「审核通过」—— 用户看到的就是「审核没反应」。
+function photoOpOk(res) {
+  if (res === undefined || res === null) return true; // 旧版服务端成功时无返回值
+  if (typeof res === 'string') return false;          // 旧版服务端失败时返回原因字符串
+  if (typeof res !== 'object') return true;
+  if (res.ok === false) return false;                 // 路由层兜底异常
+  if (res.result === false) return false;             // 无权限 / 业务失败
+  return true;
+}
+
+// 从失败返回值里抠出原因，拼进提示里，省得只能靠猜
+function photoOpReason(res) {
+  if (typeof res === 'string') return res;
+  if (res && typeof res === 'object') return res.errMsg || res.msg || '';
+  return '';
+}
+
+// 固定并发的批处理：几十上百张照片全并行容易撞上 wx.request 并发上限，
+// 串行又太慢，这里折成 5 条并发
+async function runWithLimit(items, limit, worker) {
+  let cursor = 0;
+  const runners = [];
+  const size = Math.min(limit, items.length);
+  for (let i = 0; i < size; i++) {
+    runners.push((async () => {
+      while (cursor < items.length) {
+        const current = items[cursor++];
+        await worker(current);
+      }
+    })());
+  }
+  await Promise.all(runners);
+}
+
 Page({
 
   /**
@@ -37,6 +78,7 @@ Page({
     historyNoMore: false,
     // 图片默认不加载，勾选后才批量签名；未勾选时可点击单张加载
     showHistoryImages: false,
+    processing: false,
   },
 
   jsData: {
@@ -438,6 +480,7 @@ Page({
 
   // 确定处理
   async bindCheckMulti(e) {
+    if (this.data.processing) return;
     var active_campus = this.data.active_campus;
     var photos = this.data.campus_list[active_campus];
     var nums = {}, total_num = 0;
@@ -459,6 +502,8 @@ Page({
     }
 
     if (total_num == 0) {
+      // 原来这里直接 return false，点了按钮什么都不弹，看起来就是「审核没反应」
+      wx.showToast({ title: '还没有标记照片', icon: 'none' });
       return false;
     }
 
@@ -484,6 +529,7 @@ Page({
 
   // 选择转移目标猫
   async onTransferTargetSelect(e) {
+    if (this.data.processing) return;
     const targetCat = e.detail;
     this.setData({ showTransferSelect: false });
     if (!targetCat || !targetCat._id) {
@@ -491,7 +537,7 @@ Page({
     }
 
     var active_campus = this.data.active_campus;
-    var photos = this.data.campus_list[active_campus];
+    var photos = this.data.campus_list[active_campus] || [];
     var nums = {};
     for (const photo of photos) {
       if (!photo.mark || photo.mark == "") continue;
@@ -518,98 +564,97 @@ Page({
 
   // 开始批量处理
   async doCheckMulti(transfer_cat_id) {
-    wx.showLoading({
-      title: '处理中...',
-    })
+    if (this.data.processing) return;
+
     var active_campus = this.data.active_campus;
-    var photos = this.data.campus_list[active_campus];
+    var photos = this.data.campus_list[active_campus] || [];
     const mask2type = {
       "delete": "delete",
       "pass": "check",
       "best": "check",
+    };
+
+    // 只处理已标记的；未标记的原样留在列表
+    const marked = photos.filter(p => p.mark && p.mark != "");
+    const kept = photos.filter(p => !p.mark || p.mark == ""); // 未标记，必定保留
+    const failures = [];
+    let doneCount = 0;
+
+    if (marked.length === 0) {
+      wx.showToast({ title: '先标记照片再提交', icon: 'none' });
+      return;
     }
-    var all_queries = [], new_photos = [];
-    var transferFailCount = 0;
-    try {
-      for (const photo of photos) {
-        if (!photo.mark || photo.mark == "") {
-          new_photos.push(photo);
-          continue;
-        }
 
-        // 转移：审核通过并移到目标猫名下
-        if (photo.mark == "transfer") {
-          if (!transfer_cat_id) {
-            console.error('[doCheckMulti] - 缺少转移目标猫');
-            new_photos.push(photo);
-            continue;
-          }
+    this.setData({ processing: true });
+    wx.showLoading({ title: '处理中...', mask: true });
+
+    const handleOne = async (photo) => {
+      try {
+        if (photo.mark === 'transfer') {
+          if (!transfer_cat_id) throw new Error('没有选择转移目标猫');
           // 先通过审核，再转移归属；读库校验转移结果（旧版云函数会静默失败）
-          all_queries.push((async () => {
-            await api.managePhoto({
-              type: "check",
-              photo: photo,
-              best: false,
-            });
-            await api.managePhoto({
-              type: "transfer",
-              photo: photo,
-              target_cat_id: transfer_cat_id,
-            });
-            const { result: latest } = await app.cloud.db.collection('photo').findOne({
-              _id: photo._id
-            });
-            if (!latest || latest.cat_id !== transfer_cat_id) {
-              throw new Error('transfer not applied: ' + photo._id);
-            }
-          })().then(() => {
-            this.addNotice(photo, true);
-          }).catch(err => {
-            console.error('[doCheckMulti] - 转移失败:', err);
-            new_photos.push(photo); // 转移失败的留在待审列表，不丢失
-            transferFailCount++;
-          }));
-          continue;
+          const checked = await api.managePhoto({ type: 'check', photo, best: false });
+          if (!photoOpOk(checked)) throw new Error('审核未生效' + (photoOpReason(checked) ? '：' + photoOpReason(checked) : ''));
+          const transferred = await api.managePhoto({ type: 'transfer', photo, target_cat_id: transfer_cat_id });
+          if (!photoOpOk(transferred)) throw new Error('转移未生效' + (photoOpReason(transferred) ? '：' + photoOpReason(transferred) : ''));
+          const { result: latest } = await app.cloud.db.collection('photo').findOne({ _id: photo._id });
+          if (!latest || latest.cat_id !== transfer_cat_id) throw new Error('转移未生效：库中归属未变更');
+        } else {
+          const opType = mask2type[photo.mark];
+          if (!opType) throw new Error('未知的标记类型：' + photo.mark);
+          const res = await api.managePhoto({ type: opType, photo, best: photo.mark === 'best' });
+          if (!photoOpOk(res)) throw new Error('审核未生效' + (photoOpReason(res) ? '：' + photoOpReason(res) : ''));
         }
 
-        // 准备数据
-        var data = {
-          type: mask2type[photo.mark],
-          photo: photo,
-          best: photo.mark == "best",
-        }
-
-        all_queries.push(api.managePhoto(data))
-        this.addNotice(photo, (photo.mark != "delete"));
+        doneCount++;
+        this.addNotice(photo, photo.mark !== 'delete');
+      } catch (err) {
+        console.error('[doCheckMulti] - 单张处理失败:', photo && photo._id, photo && photo.mark, err);
+        failures.push({ photo, reason: (err && err.message) || '未知错误' });
+        kept.push(photo); // 失败的留在待审列表，允许重试
       }
-      // 阻塞一下
-      await Promise.all(all_queries);
+    };
 
-      // 更新校区照片列表和计数
-      var newCount = new_photos.length;
+    try {
+      await runWithLimit(marked, 5, handleOne);
+
+      // 先关 loading 再弹提示，否则提示框可能被 mask 挡住点不动
+      wx.hideLoading();
+
+      // 更新校区照片列表和计数：kept 里含未标记 + 处理失败的
       this.setData({
-        [`campus_list.${active_campus}`]: new_photos,
-        [`campus_counts.${active_campus}`]: newCount,
-        pendingCount: Math.max(0, this.data.pendingCount - (this.data.campus_counts[active_campus] - newCount)),
+        [`campus_list.${active_campus}`]: kept,
+        [`campus_counts.${active_campus}`]: kept.length,
+        pendingCount: Math.max(0, this.data.pendingCount - doneCount),
       });
 
-      if (transferFailCount > 0) {
+      if (failures.length > 0) {
+        // 同一种原因只列一次，避免 20 条一样的文案糊满屏幕
+        const allReasons = [...new Set(failures.map(f => f.reason))];
+        const reasons = allReasons.slice(0, 3);
         wx.showModal({
-          title: '部分转移失败',
-          content: transferFailCount + ' 张照片转移未生效（云函数可能未更新，请重新部署后重试），已保留在待审列表中',
+          title: '部分照片未处理成功',
+          content: doneCount + ' 张已完成，' + failures.length + ' 张失败并留在待审列表。\n原因：'
+            + reasons.join('；') + (allReasons.length > reasons.length ? ' 等' : ''),
           showCancel: false,
         });
+      } else if (doneCount > 0) {
+        wx.showToast({ title: '已处理 ' + doneCount + ' 张', icon: 'none' });
       } else {
-        wx.showToast({
-          title: '审核通过',
-        });
+        wx.showToast({ title: '没有可处理的照片', icon: 'none' });
       }
     } catch (err) {
       console.error('[doCheckMulti] - 批量审核失败:', err);
-      wx.showToast({ title: '审核失败，请重试', icon: 'none' });
-    } finally {
-      // 请求抛错也要关掉「处理中」，否则页面会被 loading 永久遮住
       wx.hideLoading();
+      wx.showModal({
+        title: '审核失败',
+        content: (err && err.message) || '请重试',
+        showCancel: false,
+      });
+    } finally {
+      // 中途抛错也要关掉「处理中」，否则页面会被遮罩永久盖住
+      wx.hideLoading();
+      this.setData({ processing: false });
     }
   },
 })

@@ -38,10 +38,16 @@ function animateTo(ins, state, target) {
   state.target = target;
   // 告诉页面搜索栏最终收起与否：筛选卡片、点卡片后的定位据此直接算位置，不必等动画或量位置
   ins.callMethod('onNavState', { collapsed: target === 1 });
-  // 导航栏下沿投影（样式见 .nav-bar.collapsed）随目标切换，自带 transition
+  // 导航栏下沿投影（样式见 .nav-bar.collapsed）随目标切换，自带 transition；
+  // 磨砂材质层（.bar-material）在 .scrolled 时淡入，同样在渲染层加类，不走 setData
   var bar = ins.selectComponent('.nav-bar');
-  if (target === 1) bar.addClass('collapsed');
-  else bar.removeClass('collapsed');
+  if (target === 1) {
+    bar.addClass('collapsed');
+    bar.addClass('scrolled');
+  } else {
+    bar.removeClass('collapsed');
+    bar.removeClass('scrolled');
+  }
   if (state.animating) return;
   state.animating = true;
   var last = now();
@@ -79,6 +85,29 @@ function watchSettle(ins, state) {
   ins.requestAnimationFrame(tick);
 }
 
+
+// tabBar 随滚动方向收起 / 展开（阈值与 utils/page.js 的 tabBarOnScroll 一致）；只在状态翻转时通知页面
+var TAB_START = 80;
+var TAB_DELTA = 8;
+
+function tabBarFollow(ins, state, y) {
+  var collapsed = state.tabCollapsed || false;
+  if (y < TAB_START) {
+    state.tabLast = y;
+    collapsed = false;
+  } else {
+    var dy = y - (state.tabLast || 0);
+    if (dy >= TAB_DELTA || dy <= -TAB_DELTA) {
+      state.tabLast = y;
+      collapsed = dy > 0;
+    }
+  }
+  if (collapsed !== (state.tabCollapsed || false)) {
+    state.tabCollapsed = collapsed;
+    ins.callMethod('onTabBarCollapse', { collapsed: collapsed });
+  }
+}
+
 function onScroll(e, ins) {
   var m = e.currentTarget.dataset.m;
   if (!m || !m.rise) return;
@@ -87,6 +116,7 @@ function onScroll(e, ins) {
   var y = e.detail.scrollTop;
   if (state.target !== 1 && y > m.on) animateTo(ins, state, 1);
   else if (state.target === 1 && y < m.off) animateTo(ins, state, 0);
+  tabBarFollow(ins, state, y);
   watchSettle(ins, state);
 }
 
@@ -97,6 +127,7 @@ function onTop(e, ins) {
   var state = ins.getState();
   state.m = m;
   if (state.target === 1) animateTo(ins, state, 0);
+  tabBarFollow(ins, state, 0);
   watchSettle(ins, state);
 }
 

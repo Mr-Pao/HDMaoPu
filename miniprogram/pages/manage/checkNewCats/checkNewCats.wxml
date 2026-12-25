@@ -1,0 +1,107 @@
+<!--miniprogram/pages/manage/checkNewCats/checkNewCats.wxml-->
+<block wx:if="{{auth}}">
+  <view class="admin-segments">
+    <view class="admin-segment {{!checkHistory ? 'active' : ''}}" data-history="{{false}}" bindtap="switchHistory">待审核<text class="segment-count" wx:if="{{pendingCount}}">{{pendingCount}}</text></view>
+    <view class="admin-segment {{checkHistory ? 'active' : ''}}" data-history="{{true}}" bindtap="switchHistory">已处理</view>
+  </view>
+
+  <view class="admin-page-hint">通过时会把申请里的照片一起转成这只猫的正式照片。</view>
+  <view class="admin-page-hint" wx:if="{{loading && !list.length}}">加载中…</view>
+  <view class="admin-page-hint" wx:if="{{loadError}}">{{loadError}}</view>
+  <view class="admin-page-hint" wx:if="{{!loading && !list.length && !loadError}}">{{checkHistory ? '还没有处理过的申请' : '暂时没有待审核的新猫'}}</view>
+
+  <view class="form-section apply-card" wx:for="{{list}}" wx:key="_id">
+    <view class="apply-photos" bindtap="previewPhotos" data-index="{{index}}" aria-role="button" aria-label="查看大图">
+      <image class="apply-photo" src="{{item.thumb}}" mode="aspectFill" lazy-load="true" />
+      <text class="apply-photo-count" wx:if="{{item.photos.length > 1}}">{{item.photos.length}} 张</text>
+    </view>
+
+    <view class="review-heading">
+      <view class="apply-title">{{item.name}}</view>
+      <text class="tag {{item.stateClass}}">{{item.stateText}}</text>
+    </view>
+
+    <view class="apply-meta">
+      <text>{{item.campus || '校区未填'}}</text>
+      <text wx:if="{{item.area}}"> / {{item.area}}</text>
+      <text class="apply-dot">·</text>
+      <text>{{item.colour || '花色未填'}}</text>
+      <text class="apply-dot">·</text>
+      <text>{{item.gender || '未知'}}</text>
+    </view>
+
+    <view class="apply-line" wx:if="{{item.locationText}}">常在 <text class="apply-strong">{{item.locationText}}</text></view>
+    <!-- 申请人填的状态：建档时原样带进 cat 文档（审核页不编辑这三项） -->
+    <view class="apply-line" wx:if="{{item.adoptText}}">
+      <text class="apply-strong">{{item.adoptText}}</text>
+      <text class="apply-dot">·</text>
+      <text>{{item.sterilized ? '已绝育' : '待绝育'}}</text>
+    </view>
+    <view class="review-bubble user-bubble" wx:if="{{item.characteristics}}"><text class="apply-desc" selectable="{{true}}">{{item.characteristics}}</text></view>
+    <view class="review-bubble user-bubble" wx:if="{{item.tutorial}}"><text class="apply-desc" selectable="{{true}}">撸猫指南：{{item.tutorial}}</text></view>
+
+    <!-- 申请人填的选填项：建档时由 newCatOp 原样带进 cat / rating / medical。
+         这些审核页不编辑（入谱后到猫猫管理里改），但要让人看得见 -->
+    <view class="apply-line" wx:if="{{item.nicknameText}}">昵称 <text class="apply-strong">{{item.nicknameText}}</text></view>
+    <view class="apply-line" wx:if="{{item.birthdayText}}">生日 <text class="apply-strong">{{item.birthdayText}}</text></view>
+    <view class="review-bubble user-bubble" wx:if="{{item.relationText.length}}">
+      <view class="apply-desc" wx:for="{{item.relationText}}" wx:for-item="line" wx:key="*this">{{line}}</view>
+    </view>
+    <view class="apply-line" wx:if="{{item.ratingText}}">申请人的评分 <text class="apply-strong">{{item.ratingText}}</text></view>
+    <view class="review-bubble user-bubble" wx:if="{{item.medicalText.length}}">
+      <view class="apply-desc" wx:for="{{item.medicalText}}" wx:for-item="line" wx:key="*this">医疗：{{line}}</view>
+    </view>
+
+    <view class="apply-user">{{item.userInfo.nickName || '猫友'}} · {{item.dateStr}}</view>
+    <view class="apply-line apply-reject" wx:if="{{item.reject_reason}}">驳回理由：{{item.reject_reason}}</view>
+
+    <view class="card-actions" wx:if="{{!checkHistory}}">
+      <button class="form-button compact" bindtap="tapReject" data-index="{{index}}" disabled="{{processing}}">驳回</button>
+      <button class="form-button compact primary" bindtap="tapPass" data-index="{{index}}" disabled="{{processing}}">通过并建档</button>
+    </view>
+    <view class="card-actions" wx:else>
+      <view class="apply-line" wx:if="{{item.cat_id}}">档案 id：{{item.cat_id}}</view>
+    </view>
+  </view>
+</block>
+
+<no-auth wx:else tip-text="{{tipText}}" tip-btn="{{tipBtn}}" />
+
+<!-- 建档确认：管理员可以先改掉用户填错的字段再落库 -->
+<popup style="--popup-background: var(--color-surface);" show="{{draftShow}}" footer="{{true}}" bind:close="closeDraft">
+  <popup-header slot="header" title="确认建档" bind:close="closeDraft" />
+  <view wx:if="{{draft}}">
+    <image class="draft-cover" src="{{draft.thumb}}" mode="aspectFill" />
+    <view class="field-hint">照片 {{draft.photos.length}} 张，会一起转成正式照片。</view>
+    <view class="field-hint" wx:if="{{draftExtrasText}}">还会一并建档：{{draftExtrasText}}</view>
+
+    <view class="field-label field-required spaced-label">名字</view>
+    <input class="field-input" type="text" maxlength="30" value="{{draftName}}" bindinput="inputDraftName" />
+
+    <view class="field-label spaced-label field-required">校区</view>
+    <picker mode="selector" range="{{campusList}}" value="{{campusIndex}}" bindchange="pickCampus">
+      <view class="field-picker">{{campusList[campusIndex] || '选择校区'}}<view class="picker-arrow"></view></view>
+    </picker>
+
+    <block wx:if="{{areaList.length > 1}}">
+      <view class="field-label spaced-label">区域</view>
+      <picker mode="selector" range="{{areaList}}" value="{{areaIndex}}" bindchange="pickArea">
+        <view class="field-picker {{areaIndex === 0 ? 'placeholder' : ''}}">{{areaList[areaIndex]}}<view class="picker-arrow"></view></view>
+      </picker>
+    </block>
+
+    <view class="field-label spaced-label">花色</view>
+    <picker mode="selector" range="{{colourList}}" value="{{colourIndex}}" bindchange="pickColour">
+      <view class="field-picker {{colourIndex === 0 ? 'placeholder' : ''}}">{{colourList[colourIndex]}}<view class="picker-arrow"></view></view>
+    </picker>
+
+    <view class="field-label spaced-label">性别</view>
+    <picker mode="selector" range="{{genderList}}" value="{{genderIndex}}" bindchange="pickGender">
+      <view class="field-picker">{{genderList[genderIndex]}}<view class="picker-arrow"></view></view>
+    </picker>
+
+    <view class="field-label spaced-label">特征</view>
+    <textarea class="description-input" maxlength="300" value="{{draftDesc}}" bindinput="inputDraftDesc" />
+  </view>
+  <button slot="footer" class="form-button primary" bindtap="confirmApprove" disabled="{{processing}}" loading="{{processing}}">确认建档</button>
+</popup>

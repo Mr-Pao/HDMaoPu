@@ -1,0 +1,87 @@
+.pn-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.pn-bar.scrolled .bar-material {
+  opacity: 1;
+}
+
+/* 返回按钮：和微信胶囊同款——白色半透明底、细描边、同高，左右对称 */
+.pn-back {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: 50%;
+  /* 小控件玻璃（app.wxss --glass-*） */
+  border: 1rpx solid var(--glass-border, rgba(var(--rgb-ink), 0.08));
+  background-color: var(--glass-bg, rgba(var(--rgb-glass), 0.72));
+  -webkit-backdrop-filter: var(--glass-blur, blur(20rpx) saturate(1.6));
+  backdrop-filter: var(--glass-blur, blur(20rpx) saturate(1.6));
+  pointer-events: auto;
+  transition: transform var(--duration-press, 160ms) var(--ease-out, ease-out);
+}
+
+.pn-back:active {
+  transform: scale(0.9);
+  transition-duration: 60ms;
+}
+
+/* 返回箭头：iconfont 的 chevron-left。固定成 40rpx 见方的块、行高等于字号，字形才在圆里垂直居中；
+   水平方向保持字形默认位置，不做偏移。颜色用纯黑，和右侧原生胶囊的图标一致。
+   不挂通用的 .iconfont 类、字体直接写在这里：组件开了 addGlobalClass，页面里泛写的 .iconfont { margin / color }
+   会渗进来把箭头推偏（如个人主页），用组件自己的类名就不受影响 */
+.pn-chevron {
+  display: block;
+  margin: 0;
+  padding: 0;
+  font-family: "iconfont" !important;
+  font-style: normal;
+  -webkit-font-smoothing: antialiased;
+  width: 40rpx;
+  height: 40rpx;
+  font-size: var(--font-size-title2);
+  line-height: 40rpx;
+  text-align: center;
+  color: #000000;
+}
+
+.pn-title {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--color-text-main, #2b211c);
+  font-size: var(--font-size-headline, 30rpx);
+  font-weight: 600;
+  opacity: 0;
+  transform: translateY(8rpx);
+  transition: opacity var(--duration-fast, 200ms) var(--ease-out, ease-out), transform var(--duration-fast, 200ms) var(--ease-out, ease-out);
+}
+
+.pn-title.show {
+  opacity: 1;
+  transform: none;
+}
+
+.pn-spacer {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.pn-sentinel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 4px;
+  pointer-events: none;
+}

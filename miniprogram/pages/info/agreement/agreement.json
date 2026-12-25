@@ -1,4 +1,7 @@
 {
   "navigationBarTitleText": "用户与隐私协议",
-  "usingComponents": {}
+  "usingComponents": {
+    "page-nav": "/components/pageNav/pageNav"
+  },
+  "navigationStyle": "custom"
 }

@@ -46,10 +46,10 @@ export async function run({ client, report, fixture }) {
 
   // ── 主用例：一次全量触发 ────────────────────────────────────
   await report.check('timeTrigger 全量执行（含榜单强制刷新）', async () => {
-    const res = await client.call('timeTrigger', { force_rank: true }, 75000)
+    const res = await client.call('timeTrigger', { force_rank: true, __serverKey: process.env.OSS_SECRET_KEY }, 75000)
     if (res && res.__platformError) throw new Error('平台报错: ' + res.__platformError)
     isArray(res, '应返回各子任务的数组')
-    eq(res.length, 4, '应有 4 个子任务结果（countPhoto / getTempCOS / photoProcess / rank）')
+    eq(res.length, 5, '应有 5 个子任务结果（countPhoto / getTempCOS / photoProcess / hubReport / rank）')
     firstRun = res
     return res.length + ' 个子任务'
   })
@@ -103,16 +103,15 @@ export async function run({ client, report, fixture }) {
     throw new Error('处理失败: ' + mine.map((x) => x.error || 'unknown').join(' / '))
   })
 
-  await report.check('处理结果回写 photo_compressed / photo_watermark', async () => {
+  await report.check('处理结果回写 photo_compressed（不再生成水印）', async () => {
     const hit = okProbes()[0]
     if (!hit) return 'SKIP 没有成功样本'
     const row = await client.db.findOne('photo', { _id: hit._id })
     truthy(row, '测试照片不见了')
     truthy(row.photo_compressed, 'photo_compressed 未回写')
-    truthy(row.photo_watermark, 'photo_watermark 未回写')
     includes(row.photo_compressed, '/compressed/', 'photo_compressed 路径不对')
-    includes(row.photo_watermark, '/watermark/', 'photo_watermark 路径不对')
-    return String(row.photo_watermark).split('/').pop()
+    expect(!row.photo_watermark, '不应再写入 photo_watermark')
+    return String(row.photo_compressed).split('/').pop()
   })
 
   // ── 榜单与守门 ─────────────────────────────────────────────

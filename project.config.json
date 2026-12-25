@@ -86,12 +86,6 @@
           "scene": null
         },
         {
-          "name": "调试debug",
-          "pathName": "pages/debug/debug",
-          "query": "",
-          "scene": null
-        },
-        {
           "name": "图片处理",
           "pathName": "pages/manage/imProcess/imProcess",
           "query": "",

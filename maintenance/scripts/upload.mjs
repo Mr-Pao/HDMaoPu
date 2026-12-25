@@ -29,6 +29,28 @@ if (!version) {
   process.exit(1);
 }
 
+// 版本号只有 config.js 的 app_version 一个真源：关于页那一行、设置页「受限版本」的下拉
+// 选项、这次上传的版本号，全都读它，改一处就同步。这里顺手核对两处最容易漏改的地方，
+// 只提醒、不拦截 —— 真正拦下来会让紧急发版也发不出去。
+if (fromConfig) {
+  const bare = fromConfig.replace(/^v/, '');
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    if (String(pkg.version || '').replace(/^v/, '') !== bare) {
+      console.warn(`[warn] package.json 是 ${pkg.version}，config.js 是 v${bare}，两边对不上`);
+    }
+  } catch (e) {
+    console.warn(`[warn] 读取 package.json 失败: ${e.message}`);
+  }
+  const logPath = path.join(ROOT, 'miniprogram/pages/info/versionLog/versionLog.js');
+  if (fs.existsSync(logPath)) {
+    const newest = (fs.readFileSync(logPath, 'utf8').match(/version:\s*"v?([\d.]+)"/) || [])[1];
+    if (newest && newest !== bare) {
+      console.warn(`[warn] 版本记录页最新一条是 v${newest}，不是 v${bare}，记得补一条记录`);
+    }
+  }
+}
+
 // 备注优先级：命令行（显式传空字符串则不填备注） > release-notes-<版本>.md 的一级标题 > 「v<版本> 更新」
 function defaultDesc() {
   const notes = path.join(ROOT, `release-notes-v${version}.md`);

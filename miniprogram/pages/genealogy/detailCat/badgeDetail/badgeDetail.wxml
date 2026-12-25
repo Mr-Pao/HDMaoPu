@@ -1,3 +1,6 @@
+<!-- 二级页导航栏：返回按钮 + 标题，滚动后淡入磨砂（组件自带占位） -->
+<page-nav title="徽章排名" />
+
 <view class="content-page">
 <!--pages/genealogy/detailCat/badgeDetail/badgeDetail.wxml-->
 <view class="content-card bd-block">

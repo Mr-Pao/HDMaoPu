@@ -10,11 +10,17 @@ module.exports = async (ctx) => {
   const results = []
 
   for (const url of photoUrls) {
-    if (!url.includes(endpoint)) continue
-
-    const fileName = decodeURIComponent(new URL(url).pathname.slice(1))
-    const result = { url, fileName, success: false, error: null }
+    const result = { url, fileName: '', success: false, error: null }
     try {
+      if (typeof url !== 'string') throw new Error('invalid url')
+      const parsed = new URL(url)
+      const host = String(endpoint || '').replace(/^https?:\/\//, '').split('/')[0]
+      const allowedHosts = new Set([host, `${bucket}.cos.${region}.myqcloud.com`, `cos.${region}.myqcloud.com`].filter(Boolean))
+      if (parsed.protocol !== 'https:' || !allowedHosts.has(parsed.hostname)) continue
+      let fileName = decodeURIComponent(parsed.pathname.slice(1))
+      if (parsed.hostname === `cos.${region}.myqcloud.com`) fileName = fileName.slice(bucket.length + 1)
+      if (!fileName || fileName.indexOf('..') !== -1 || fileName.startsWith('/')) throw new Error('invalid key')
+      result.fileName = fileName
       result.response = await new Promise((resolve, reject) => {
         cos.deleteObject({ Bucket: bucket, Region: region, Key: fileName }, (err, data) => {
           if (err) reject(err)

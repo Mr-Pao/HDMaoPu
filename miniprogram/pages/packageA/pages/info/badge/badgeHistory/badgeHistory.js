@@ -57,23 +57,19 @@ Page({
       return;
     }
     this.jsData.loading = true;
-    let {badges} = this.data;
-    let { result: tmp } = await app.cloud.db.collection('badge').find({
-      _openid: this.data.user.openid,
-      catId: { $ne: null }
-    }, { skip: badges.length, limit: 20 })
-
-    for (let b of tmp) {
-      b.dispTime = formatDate(new Date(b.givenTime), "yyyy-MM-dd hh:mm")
+    try {
+      const { badges } = this.data;
+      const { result: tmp } = await app.cloud.db.collection('badge').find({
+        _openid: this.data.user.openid, catId: { $ne: null },
+      }, { skip: badges.length, limit: 20 });
+      for (const b of tmp || []) b.dispTime = formatDate(new Date(b.givenTime), 'yyyy-MM-dd hh:mm');
+      this.setData({ badges: badges.concat(tmp || []) });
+      await this.loadCatInfo(tmp || []);
+    } catch (e) {
+      wx.showToast({ title: '徽章历史加载失败', icon: 'none' });
+    } finally {
+      this.jsData.loading = false;
     }
-
-    this.setData({
-      badges: badges.concat(tmp),
-    });
-
-    await this.loadCatInfo(tmp);
-
-    this.jsData.loading = false;
   },
 
   async loadCatInfo(badges) {
@@ -89,13 +85,10 @@ Page({
 
     const catInfo = await getCatItemMulti(unkCat);
     console.log(catInfo);
-    for (const ci of catInfo) {
-      catInfoMap[ci._id] = ci;
-    }
-
+    const validCats = (catInfo || []).filter(ci => ci && ci._id);
+    for (const ci of validCats) catInfoMap[ci._id] = ci;
     this.setData({catInfoMap});
-
-    await this.loadAvatarMap(catInfo);
+    await this.loadAvatarMap(validCats);
   },
 
     async loadAvatarMap(catInfo) {

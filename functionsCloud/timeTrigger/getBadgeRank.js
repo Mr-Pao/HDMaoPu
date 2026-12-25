@@ -23,14 +23,14 @@ module.exports = async (ctx) => {
     const {
       result: count
     } = (await ctx.cloud.db.collection(coll).count(cond));
-    while (result.length < count) {
-      const {
-        result: tmp
-      } = await ctx.cloud.db.collection(coll).find(cond, {
-        skip: result.length,
-        projection
+    let rounds = 0;
+    while (result.length < count && rounds < 1000) {
+      const { result: tmp } = await ctx.cloud.db.collection(coll).find(cond, {
+        skip: result.length, limit: 100, sort: { _id: 1 }, projection,
       })
+      if (!Array.isArray(tmp) || tmp.length === 0) break;
       result = result.concat(tmp);
+      rounds++;
     }
     return result;
   }

@@ -1,6 +1,8 @@
 {
   "navigationBarTitleText": "投喂记录管理",
   "usingComponents": {
-    "no-auth": "/components/noAuth/noAuth"
-  }
+    "no-auth": "/components/noAuth/noAuth",
+    "page-nav": "/components/pageNav/pageNav"
+  },
+  "navigationStyle": "custom"
 }

@@ -15,9 +15,17 @@ function getTabBarList() {
 Component({
   data: {
     list: getTabBarList(),
-    activePath: null
+    activePath: null,
+    // 显示占位：首次进入时设置还没回来前先不显示，避免闪一下默认顺序
+    showTabBar: false,
+    // 往下滚时收成只剩当前项的小胶囊，由页面通过 utils/page.js 的 tabBarOnScroll 控制
+    collapsed: false,
+    // 右侧固定的「拍照识猫」圆钮，后台开关关掉时整个不显示，胶囊自动占满
+    showCam: false,
   },
   async created() {
+    // 识猫开关和 tab 配置互不依赖，并行去拉，别让圆钮晚一拍才出现
+    this.loadCam();
     try {
       const currentPath = getCurrentPath();
       if (!currentPath) {
@@ -92,6 +100,10 @@ Component({
     async switchTab(e) {
       const {path} = e.currentTarget.dataset;
       if (path == this.data.activePath) {
+        // 收起时只剩当前项，点它展开
+        if (this.data.collapsed) {
+          this.setData({ collapsed: false });
+        }
         return;
       }
 
@@ -109,6 +121,20 @@ Component({
         await sleep(300);
       }
       return res;
+    },
+
+    // 拍照识猫入口的开关，口径与首页一致：后台没开就不显示
+    async loadCam() {
+      try {
+        const settings = await getGlobalSettings("recognize");
+        this.setData({ showCam: !!(settings && settings.showRecognizeBtn === true) });
+      } catch (err) {
+        console.error("[custom-tab-bar] 读取识猫开关失败", err);
+      }
+    },
+
+    toRecognize() {
+      wx.navigateTo({ url: '/pages/packageA/pages/recognize/recognize' });
     },
   }
 })

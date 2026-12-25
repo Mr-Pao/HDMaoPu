@@ -21,7 +21,7 @@ module.exports = async (ctx) => {
     });
     return result.data;
   } catch (err) {
-    console.log("Error:", err);
-    return err;
+    console.error('content security check failed:', err && err.message);
+    return { ok: false, errMsg: '内容安全检查暂时不可用，请稍后重试' };
   }
 }

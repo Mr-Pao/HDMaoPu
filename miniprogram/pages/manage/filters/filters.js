@@ -23,10 +23,23 @@ Page({
 
   // 加载数据库里的filters，应该只有一个
   async reloadFilter() {
-    wx.showLoading({
-      title: '加载中...',
-    });
-    var filterRes = await loadFilter({ nocache: true });
+    wx.showLoading({ title: '加载中...', mask: true });
+    try {
+      const filterRes = await loadFilter({ nocache: true });
+      if (!filterRes || !Array.isArray(filterRes.campuses) || !Array.isArray(filterRes.area) || !Array.isArray(filterRes.colour)) {
+        throw new Error('筛选配置格式无效');
+      }
+      this.renderFilters(filterRes);
+    } catch (err) {
+      wx.showToast({ title: '筛选配置加载失败', icon: 'none' });
+      return false;
+    } finally {
+      wx.hideLoading();
+    }
+    return true;
+  },
+
+  renderFilters(filterRes) {
     var filters = [];
     var area_item = {
       key: 'area',
@@ -44,7 +57,8 @@ Page({
       };
     }
     for (let k = 0, len = filterRes.area.length; k < len; ++k) {
-      classifier[filterRes.area[k].campus].items.push(filterRes.area[k]);
+      const area = filterRes.area[k];
+      if (area && classifier[area.campus]) classifier[area.campus].items.push(area);
     }
     for (let i = 0, len = filterRes.campuses.length; i < len; ++i) {
       area_item.category.push(classifier[filterRes.campuses[i]]);
@@ -64,10 +78,7 @@ Page({
     }
     filters.push(colour_item);
     console.log("[reloadFilter] -", filters);
-    this.setData({
-      filters: filters,
-    })
-    wx.hideLoading();
+    this.setData({ filters });
   },
 
   // ==================== 校区管理 ====================
@@ -175,81 +186,59 @@ Page({
 
   async deleteOption(e) {
     if (this.data.campusSaving) return;
-    wx.showLoading({
-      title: '检查中...',
-      mask: true
-    });
-    var filters = this.data.filters;
-
     const filters_sub = e.currentTarget.dataset.filterssub;
     const cateindex = e.currentTarget.dataset.cateindex;
     const index = e.currentTarget.dataset.innerindex;
-
-    const mainF = filters[filters_sub];
-    const category = mainF.category[cateindex];
-    const delete_value = category.items[index];
-
-    // 检查一下数据库里这个地址有没有猫，如果有就不能删
-    var qf = { [mainF.key]: category.items[index].name, deleted: { $ne: 1 } };
-    if (mainF.cateKey) {
-      qf[mainF.cateKey] = category.name;
+    const mainF = this.data.filters[filters_sub];
+    const category = mainF && mainF.category[cateindex];
+    if (!category || !category.items[index]) return;
+    const deleteValue = category.items[index];
+    wx.showLoading({ title: '检查中...', mask: true });
+    try {
+      const query = { [mainF.key]: deleteValue.name, deleted: { $ne: 1 } };
+      if (mainF.cateKey) query[mainF.cateKey] = category.name;
+      const { result: catCountRes } = await app.cloud.db.collection('cat').count(query);
+      if (catCountRes) {
+        wx.showToast({ title: '无法删除有猫猫的选项', icon: 'none' });
+        return;
+      }
+    } catch (err) {
+      wx.showToast({ title: '检查失败，请重试', icon: 'none' });
+      return;
+    } finally {
+      wx.hideLoading();
     }
-    var { result: catCountRes } = await app.cloud.db.collection('cat').count(qf)
-    console.log("[deleteOption] -", catCountRes);
-    if (catCountRes) {
-      wx.showToast({
-        title: '无法删除有猫猫的选项',
-        icon: 'none',
-      });
-      return false;
-    }
-    // 执行删除
-    category.items = category.items.filter(val => val != delete_value);
-    this.setData({ filters: filters }, () => {
-      wx.showToast({
-        title: '删除成功',
-      });
-    });
-
-    await this.uploadFilters();
+    category.items = category.items.filter(item => item !== deleteValue);
+    this.setData({ filters: this.data.filters });
+    if (await this.uploadFilters()) wx.showToast({ title: '删除成功' });
   },
 
   // 把选项写回数据库；新增、删除、排序选项后都会调用它（页面没有单独的「确定上传」按钮，每一步都即时保存）
   async uploadFilters() {
-    if (this.data.campusSaving) return;
-    var filters = this.data.filters;
-    // 开始上传
-    wx.showLoading({
-      title: '正在上传...',
-    });
-    console.log("[uploadFilters] -", filters);
-    // 处理回数据库中的原始格式
-    var area = [];
-    var colour = [];
-    for (const mainF of filters) {
-      for (const category of mainF.category) {
-        for (const item of category.items) {
-          if (mainF.key == 'area') {
-            area.push({
-              name: item.name,
-              campus: item.campus,
-            });
-          } else if (mainF.key == 'colour') {
-            colour.push(item.name);
+    if (this.data.campusSaving) return false;
+    this.setData({ campusSaving: true });
+    wx.showLoading({ title: '正在上传...', mask: true });
+    try {
+      const area = [];
+      const colour = [];
+      for (const mainF of this.data.filters) {
+        for (const category of mainF.category) {
+          for (const item of category.items) {
+            if (mainF.key == 'area') area.push({ name: item.name, campus: item.campus });
+            else if (mainF.key == 'colour') colour.push(item.name);
           }
         }
       }
+      const res = await api.curdOp({ operation: 'update', collection: 'setting', item_id: 'filter', data: { area, colour } });
+      if (!res || res.ok === false) throw new Error((res && res.errMsg) || '保存失败');
+      return await this.reloadFilter();
+    } catch (err) {
+      wx.showToast({ title: '筛选配置保存失败', icon: 'none' });
+      return false;
+    } finally {
+      this.setData({ campusSaving: false });
+      wx.hideLoading();
     }
-    await api.curdOp({
-      operation: "update",
-      collection: "setting",
-      item_id: "filter",
-      data: {
-        area: area,
-        colour: colour
-      }
-    });
-    await this.reloadFilter();
   },
 
   async addCampus() {
@@ -287,12 +276,7 @@ Page({
     }
     uploadCampus.push(name);
 
-    // 直接上传
-    await this.doUploadCampus(uploadCampus);
-
-    this.setData({
-      addingCampus: false,
-    });
+    if (await this.doUploadCampus(uploadCampus)) this.setData({ addingCampus: false });
   },
 
   async deleteCampus(e) {
@@ -324,24 +308,18 @@ console.log("删除", cateindex);
   },
 
   async doUploadCampus(data) {
-    wx.showLoading({
-      title: '更新中...',
-    });
+    if (this.data.campusSaving) return false;
+    this.setData({ campusSaving: true });
+    wx.showLoading({ title: '更新中...', mask: true });
     try {
-      await api.curdOp({
-        operation: "update",
-        collection: "setting",
-        item_id: "filter",
-        data: {
-          campuses: data,
-        }
-      });
-      await this.reloadFilter();
+      const res = await api.curdOp({ operation: 'update', collection: 'setting', item_id: 'filter', data: { campuses: data } });
+      if (!res || res.ok === false) throw new Error((res && res.errMsg) || '保存失败');
+      return await this.reloadFilter();
     } catch (err) {
-      console.error('[doUploadCampus] 保存校区失败:', err);
       wx.showToast({ title: '保存失败，请重试', icon: 'none' });
+      return false;
     } finally {
-      // 失败也要关掉「更新中」，否则页面被 loading 永久遮住
+      this.setData({ campusSaving: false });
       wx.hideLoading();
     }
   }

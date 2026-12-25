@@ -32,8 +32,8 @@
   </view>
 </view>
 
-<!-- 成就展示位 -->
-<view class="showcase">
+<!-- 成就展示位（审核模式打开时整块收掉） -->
+<view class="showcase" wx:if="{{canAchievement}}">
   <view class="showcase-header">
     <view class="showcase-title">我的成就</view>
     <view class="showcase-actions">
@@ -60,7 +60,7 @@
   <view wx:for="{{menu}}" wx:key="type" wx:for-index="typeIndex">
     <!-- 如果不是第一个type，则添加分割线 -->
     <view wx:if="{{typeIndex > 0}}" class="type-separator"></view>
-      <view class="menu-item" wx:for="{{item.items}}" wx:key="label" bindtap="clickbtn" data-to="{{item.action}}">
+      <view class="menu-item" wx:for="{{item.items}}" wx:key="label" wx:if="{{!item.needFeedback || canFeedback}}" bindtap="clickbtn" data-to="{{item.action}}">
         <button wx:if="{{item.btnAble}}" open-type="{{item.btnType}}" style="width: 100%; height: 100%; position: absolute; top: 0; left: 0; opacity: 0;" data-to="{{item.action}}"></button>
         <view class="icon-and-text">
           <image wx:if="{{item.img}}" class="menu-icon-img" src="{{item.img}}" mode="aspectFit"></image>
@@ -72,7 +72,7 @@
   </view>
 </view>
 
-<modifyUserInfo bind:userInfoUpdated="onUserInfoUpdated" show="{{showEdit}}" bind:close="closeEdit"></modifyUserInfo>
+<modifyUserInfo show="{{showEdit}}" bind:close="closeEdit"></modifyUserInfo>
 
 <!-- 成就展示位选择器 -->
 <popup style="--popup-background: var(--color-surface);" show="{{showAchvPicker}}" position="center" max-height="70vh" bind:close="closeAchvPicker">

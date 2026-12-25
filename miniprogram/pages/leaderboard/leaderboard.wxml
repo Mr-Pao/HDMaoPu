@@ -1,21 +1,20 @@
-<!-- 频道切换：四格平分，共用一根滑动指示条 -->
-<view class="thread-list">
-  <view class='thread-item {{threadsActive == index? "active": ""}}' bindtap='fClickThread' data-index='{{index}}' wx:for="{{threads}}" wx:key="*this" aria-role="tab" aria-selected="{{threadsActive == index}}">{{item}}</view>
-  <view class="thread-indicator" style="left: calc({{(threadsActive + 0.5) * 100 / threads.length}}% - 14rpx);"></view>
-</view>
+<!-- 频道切换是导航栏的一部分：标题下方一条分段控件，和标题行共用一层材质浮在榜单上方；
+     榜单铺到屏幕顶部，各自在顶部留出 headerH 高度 -->
+<nav-title title="榜单" scrolled="{{navScrolled}}" overlay="{{true}}" accessory-height="{{84}}" bind:metrics="onNavMetrics">
+  <view slot="accessory" class="seg-wrap">
+    <view class="seg" aria-role="tablist">
+      <view class="seg-thumb" style="width: calc((100% - 8rpx) / {{threads.length}}); transform: translateX({{threadsActive * 100}}%);"></view>
+      <view class='seg-item {{threadsActive == index? "active": ""}}' bindtap='fClickThread' data-index='{{index}}' wx:for="{{threads}}" wx:key="*this" aria-role="tab" aria-selected="{{threadsActive == index}}">{{item}}</view>
+    </view>
+  </view>
+</nav-title>
 
 <swiper class="rank-swiper" current="{{threadsActive}}" indicator-dots="{{false}}" bindchange="onSwiperChange">
-  <!-- 徽章榜 -->
-  <swiper-item>
-    <scroll-view scroll-y="1" style="height: 100%;">
-      <badgeRank id="badge-rank"></badgeRank>
-    </scroll-view>
-  </swiper-item><!-- 徽章榜 end -->
-
   <!-- 照片点赞榜 -->
   <swiper-item>
     <!-- 照片的滑动框 -->
-    <scroll-view scroll-y="1" style="height: 100%;" bindscrolltolower="onReachBottom">
+    <scroll-view scroll-y="1" style="height: 100%;" bindscroll="onListScroll" bindscrolltolower="onReachBottom">
+      <view class="nav-inset" style="height: {{headerH}}px;"></view>
       <!-- 外显筛选 -->
       <view class="h-filter-list" wx:if="{{filters.length > 1}}">
         <view class='h-filter-item long {{item.active? "active": ""}}' bindtap='fClickTime' data-index='{{index}}' wx:for="{{filters}}" wx:key="name">
@@ -67,14 +66,16 @@
 
   <!-- 拍照月榜 -->
   <swiper-item>
-    <scroll-view scroll-y="1" style="height: 100%;">
+    <scroll-view scroll-y="1" style="height: 100%;" bindscroll="onListScroll">
+      <view class="nav-inset" style="height: {{headerH}}px;"></view>
       <photoRank id="photo-rank" bind:editprofile="openProfileEditor"></photoRank>
     </scroll-view>
   </swiper-item><!-- 拍照月榜 end -->
 
   <!-- 成就榜 -->
   <swiper-item>
-    <scroll-view scroll-y="1" style="height: 100%;">
+    <scroll-view scroll-y="1" style="height: 100%;" bindscroll="onListScroll">
+      <view class="nav-inset" style="height: {{headerH}}px;"></view>
       <achievementRank id="achievement-rank" bind:showcase="openAchievementShowcase" bind:editprofile="openProfileEditor"></achievementRank>
     </scroll-view>
   </swiper-item><!-- 成就榜 end -->

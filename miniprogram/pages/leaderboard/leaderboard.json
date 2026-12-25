@@ -1,8 +1,8 @@
 {
   "usingComponents": {
+    "nav-title": "/components/navTitle/navTitle",
     "heart": "/packages/heart-button/heart",
     "photoRank": "/components/photoRank/photoRank",
-    "badgeRank": "/components/badgeRank/badgeRank",
     "achievementRank": "/components/achievementRank/achievementRank",
     "popup": "/components/popup/popup",
     "achievement-unlock": "/components/achievementUnlock/achievementUnlock",
@@ -11,5 +11,6 @@
     "modifyUserInfo": "/components/modifyUserInfo/modifyUserInfo"
   },
   "disableScroll": true,
-  "navigationBarTitleText": "榜单"
+  "navigationBarTitleText": "榜单",
+  "navigationStyle": "custom"
 }

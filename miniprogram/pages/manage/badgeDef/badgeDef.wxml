@@ -32,6 +32,24 @@
           </view>
         </view>
       </view>
+      <view class="catalog-section weight-setting" wx:if="{{weightRows.length}}">
+        <view class="catalog-heading catalog-main-heading"><view class="section-title">抽取概率</view></view>
+        <view class="quantity-row" wx:for="{{weightRows}}" wx:key="level">
+          <view class="quantity-label">{{item.level}} 级<text class="catalog-count" wx:if="{{!item.hasBadge}}">暂无徽章</text><text class="catalog-count" wx:elif="{{item.auto}}">自动补齐</text></view>
+          <view class="count-field {{item.hasBadge && !item.auto ? '' : 'locked'}}">
+            <input class="count-input" type="digit" value="{{item.value}}" data-level="{{item.level}}" bindinput="onWeightInput" disabled="{{savingWeights || !item.hasBadge || item.auto}}" aria-label="{{item.level}} 级抽取概率，百分比" />
+            <text class="count-unit">%</text>
+          </view>
+        </view>
+        <view class="progress-line weight-bar" aria-hidden="true">
+          <view class="progress-line-fill level-{{item.level}}" wx:for="{{weightRows}}" wx:key="level" style="width: {{item.width}}%"></view>
+        </view>
+        <view class="field-hint" wx:if="{{!weightError}}">{{weightHint}}</view>
+        <view class="form-error" wx:if="{{weightError}}">{{weightError}}</view>
+        <view class="setting-actions">
+          <button class="form-button primary compact with-icon setting-save {{savingWeights || !weightsDirty || weightError ? 'is-disabled' : ''}}" bindtap="saveWeights" loading="{{savingWeights}}" disabled="{{savingWeights || !weightsDirty || (weightError ? true : false)}}"><text class="iconfont icon-check"></text><text>保存</text></button>
+        </view>
+      </view>
     </block>
     <block wx:else>
       <view class="catalog-error" wx:if="{{catalogError}}">{{catalogError}}</view>

@@ -2,7 +2,7 @@
 <view class="relation-section" wx:if="{{selectedCat}}">
   <!-- 关系列表 -->
   <view class="relation-list" wx:if="{{cat && cat.relations && cat.relations.length > 0}}">
-    <view class="relation-item" wx:for="{{cat.relations}}" wx:key="index">
+    <view class="relation-item" wx:for="{{cat.relations}}" wx:key="cat_id">
       <!-- 序号标签 -->
       <view class="relation-index">#{{index+1}}</view>
       
@@ -24,7 +24,7 @@
 
         <!-- 猫咪信息 -->
         <view class="relation-cat" hover-class="button-hover" bindtap="openRelationAction" data-type="cat" data-index="{{index}}">
-          <image mode="aspectFill" class="relation-cat-avatar" src="{{item.cat.avatar ? item.cat.avatar.photo_compressed || item.cat.avatar.photo_id : ''}}"></image>
+          <image mode="aspectFill" class="relation-cat-avatar" src="{{item.cat.avatar ? item.cat.avatar.photo_compressed || item.cat.avatar.photo_id : ''}}" lazy-load="true"></image>
           <view class="relation-cat-info">
             <view class="relation-cat-name">{{item.cat.name || '点击选择猫猫'}}</view>
             <view class="relation-cat-location" wx:if="{{item.cat.campus}}">{{item.cat.campus}} {{item.cat.area}}</view>

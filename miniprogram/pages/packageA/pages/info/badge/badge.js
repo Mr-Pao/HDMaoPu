@@ -1,5 +1,6 @@
 import {
-  getUser
+  getUser,
+  checkCanAds
 } from "../../../../../utils/user";
 import {
   deepcopy,
@@ -7,7 +8,8 @@ import {
 } from "../../../../../utils/utils";
 import {
   loadUserBadge,
-  loadBadgeDefMap
+  loadBadgeDefMap,
+  roundRate
 } from "../../../../../utils/badge";
 import {
   getGlobalSettings
@@ -27,6 +29,7 @@ Page({
     nextFreeBadgesMins: 0,
     todayPicLimit: 3,
     todayVideoLimit: 6,
+    badgeProbsText: '',
   },
 
   jsData: {
@@ -51,9 +54,27 @@ Page({
    * 生命周期函数--监听页面加载
    */
   async onLoad() {
+    this.loadBadgeProbs()
     await this.loadUser()
     await this.loadAD()
     await this.reloadUserBadge()
+  },
+
+  // 抽取概率以云函数为准；取不到就不显示这一行
+  async loadBadgeProbs() {
+    let probs = [];
+    try {
+      const res = await api.getBadgeProbs();
+      if (res && res.ok && Array.isArray(res.probs)) {
+        probs = res.probs;
+      }
+    } catch (err) {
+      console.log('getBadgeProbs failed', err);
+    }
+    const badgeProbsText = probs
+      .map(p => `${p.level}级 ${roundRate(p.rate)}%`)
+      .join('，');
+    this.setData({ badgeProbsText });
   },
 
   async loadUser() {
@@ -70,6 +91,11 @@ Page({
   },
 
   async loadAD() {
+    // 审核期广告位整体收起：连广告实例都不建，页面上也拿不到「看广告抽一次」的按钮
+    if (!await checkCanAds()) {
+      this.setData({ pictureAd: null, videoAd: null, pictureAdLoaded: false, videoAdLoaded: false });
+      return;
+    }
     const ads = await getGlobalSettings('ads') || {};
     let pictureAd = null
     if (wx.createInterstitialAd) {
@@ -227,43 +253,25 @@ Page({
     }
     this.jsData.badgeGetting = true;
 
-    const res = await api.getBadge({
-      count: options.count,  // 如果有code，会按code的个数来抽取
-      reason: options.reason,
-      badgeCode: options.badgeCode
-    });
-
-    if (!res.ok) {
-      wx.showModal({
-        title: '抽取失败',
-        content: '错误信息：' + res.msg,
-        showCancel: false,
+    try {
+      const res = await api.getBadge({
+        count: options.count,
+        reason: options.reason,
+        badgeCode: options.badgeCode
       });
+      if (!res || !res.ok) throw new Error((res && res.msg) || '抽取失败');
+      const badges = Array.isArray(res.badges) ? res.badges : [];
+      if (!badges.length) throw new Error('未获得徽章，请稍后重试');
+      if (!this.jsData.badgeDefMap) this.jsData.badgeDefMap = await loadBadgeDefMap();
+      for (const b of badges) this.jsData.waitingBadge.push(b);
+      await this.startGetBadgeAni();
+      await this.reloadUserBadge();
+      return badges;
+    } catch (e) {
+      wx.showModal({ title: '抽取失败', content: e.message || '请稍后重试', showCancel: false });
+    } finally {
       this.jsData.badgeGetting = false;
-      return;
     }
-
-    if (!this.jsData.badgeDefMap) {
-      this.jsData.badgeDefMap = await loadBadgeDefMap();
-    }
-
-    const badges = res.badges;
-
-    if (!badges) {
-      wx.showToast({
-        title: '抽失败了..',
-        icon: 'none'
-      });
-    }
-
-    for (const b of badges) {
-      this.jsData.waitingBadge.push(b);
-    }
-    await this.startGetBadgeAni();
-    await this.reloadUserBadge();
-
-    this.jsData.badgeGetting = false;
-    return badges;
   },
 
   async watchADForGetBadge(e) {

@@ -1,0 +1,37 @@
+<!--miniprogram/pages/info/myNewCats/myNewCats.wxml-->
+<view class="page">
+  <view class="empty" wx:if="{{!loading && list.length === 0}}">
+    <view class="empty-text">{{loadError || '还没有提交过新猫'}}</view>
+    <block wx:if="{{!loadError}}">
+      <view class="empty-tip">在「关于 → 添加新猫」里提交，审核通过后就会出现在猫谱里</view>
+      <button class="form-button primary empty-btn" bindtap="toAddCat">去提交一只</button>
+    </block>
+  </view>
+
+  <view class="apply-card content-card" wx:for="{{list}}" wx:key="_id">
+    <view class="apply-cover" bindtap="previewPhotos" data-index="{{index}}" aria-role="button" aria-label="查看照片">
+      <image class="apply-thumb" src="{{item.thumb}}" mode="aspectFill" lazy-load="true" />
+      <text class="apply-count" wx:if="{{item.photoCount > 1}}">{{item.photoCount}} 张</text>
+    </view>
+
+    <view class="apply-head">
+      <view class="apply-name">{{item.name}}</view>
+      <text class="tag {{item.stateClass}}">{{item.stateText}}</text>
+    </view>
+
+    <view class="apply-meta">{{item.metaText || '信息待补充'}}</view>
+    <view class="apply-line" wx:if="{{item.locationText}}">常在 {{item.locationText}}</view>
+    <view class="apply-line apply-reason" wx:if="{{item.state === 'rejected' && item.reject_reason}}">未通过原因：{{item.reject_reason}}</view>
+    <view class="apply-line" wx:if="{{item.state === 'pending'}}">管理员核对后会建入猫谱，重复的猫会被驳回</view>
+
+    <view class="apply-foot">
+      <text class="apply-time">{{item.dateStr}}</text>
+      <button
+        class="form-button compact"
+        wx:if="{{item.state === 'approved' && item.cat_id}}"
+        bindtap="toCatDetail"
+        data-catid="{{item.cat_id}}"
+      >去看看</button>
+    </view>
+  </view>
+</view>

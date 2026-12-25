@@ -25,7 +25,7 @@
       <view class="leaderboard-order">{{item.rank}}</view>
       <view class="leaderboard-avatar-wrap">
         <view class="leaderboard-avatar-inner">
-          <image class="leaderboard-avatar" mode="aspectFill" src="{{item.userInfo.avatarUrl || defaultAvatarUrl}}"></image>
+          <image class="leaderboard-avatar" mode="aspectFill" src="{{item.userInfo.avatarUrl || defaultAvatarUrl}}" lazy-load="true"></image>
           <image wx:if="{{item.rank <= 3}}" class="leaderboard-medal" mode="aspectFit" src="/pages/public/images/info/rank/{{item.rank}}.png"></image>
         </view>
       </view>

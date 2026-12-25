@@ -9,7 +9,11 @@ function generateUUID() {
   var uuid = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
     var r = (d + Math.random() * 16) % 16 | 0;
     d = Math.floor(d / 16);
-    return (c == 'x' ? r : (r & 0x7 | 0x8)).toString(16);
+    // 变体位（第 17 个十六进制位）RFC 4122 只允许 8/9/a/b，必须用 & 0x3。
+    // 这里原来是 & 0x7，会生成 c/d/e/f 开头的变体，占用约一半概率；
+    // 而云函数的上传路径白名单用 UUID_RE 校验（只认 [89ab]），撞上就回
+    // 「forbidden: upload path」——上传照片时坏时好的根因就是这个。
+    return (c == 'x' ? r : (r & 0x3 | 0x8)).toString(16);
   });
   return uuid;
 };

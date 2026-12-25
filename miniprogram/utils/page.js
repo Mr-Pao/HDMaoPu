@@ -5,6 +5,25 @@ function _getSettingCacheKey(setting_id) {
   return `setting-${setting_id}-cache`;
 }
 
+// 同一份设置的并发读取共用一次请求，避免首次打开（缓存为空）时各处重复走网络
+const pendingSettings = {};
+// 网络抖动时内部重试一次，避免偶发请求失败就走到各页面的错误兜底
+const SETTING_RETRY_DELAY = 500;
+
+function requestSetting(_id, cacheKey) {
+  const attempt = left => app.cloud.db.collection('setting').findOne({ _id: _id })
+    .then(({ result }) => {
+      setCacheItem(cacheKey, result, cacheTime.pageSetting);
+      return result;
+    })
+    .catch(err => {
+      if (left <= 1) throw err;
+      console.warn(`读取设置 ${_id} 失败，稍后重试:`, (err && err.message) || err);
+      return new Promise(resolve => setTimeout(resolve, SETTING_RETRY_DELAY)).then(() => attempt(left - 1));
+    });
+  return attempt(2);
+}
+
 async function _getSetting(_id, options) {
   const cacheKey = _getSettingCacheKey(_id);
   var nocache = false
@@ -16,11 +35,13 @@ async function _getSetting(_id, options) {
   if (cacheItem !== undefined) {
     return cacheItem;
   }
-  const { result } = await app.cloud.db.collection('setting').findOne({ _id: _id });
-  cacheItem = result
 
-  setCacheItem(cacheKey, cacheItem, cacheTime.pageSetting);
-  return cacheItem;
+  if (!pendingSettings[_id]) {
+    pendingSettings[_id] = requestSetting(_id, cacheKey).finally(() => {
+      delete pendingSettings[_id];
+    });
+  }
+  return pendingSettings[_id];
 }
 
 // 加载校区区域过滤器
@@ -48,16 +69,74 @@ function getCurrentPath() {
   return currentPage?.route;
 }
 
+// 底栏配置迟迟不回来时先显示默认列表，避免首次进入长时间空白
+const TAB_SHOW_TIMEOUT = 1500;
+
 // 切换自定义tab
 function showTab(page) {
   if (typeof page.getTabBar != 'function' || !page.getTabBar()) {
     return;
+  }
+  // 底栏组件 created() 里的设置读取可能一直不返回；超时后强制显示，
+  // 它自己成功/失败兜底时再 setData 覆盖成正确列表
+  if (!page.__tabShowTimeoutInstalled) {
+    page.__tabShowTimeoutInstalled = true;
+    const tabBar = page.getTabBar();
+    setTimeout(() => {
+      if (tabBar.data && !tabBar.data.showTabBar) {
+        tabBar.setData({ showTabBar: true });
+      }
+    }, TAB_SHOW_TIMEOUT);
   }
   const path = getCurrentPath();
   console.log("current path:", path);
   page.getTabBar().setData({
     activePath: path,
   });
+}
+
+// ═══ tabBar 随滚动方向收起 / 展开 ═══
+// 往下滚超过起点后收成只剩当前项的小胶囊，往上滚或回到顶部再展开。
+// 状态挂在 page 实例上，只在翻转时 setData，滚动过程零开销。
+const TAB_COLLAPSE_START = 80;   // px，滚过这个距离才开始收起
+const TAB_COLLAPSE_DELTA = 8;    // px，方向变化超过它才算数，避免抖动
+
+function tabCollapseState(page) {
+  if (!page._tabCollapse) {
+    page._tabCollapse = { last: 0, collapsed: false };
+  }
+  return page._tabCollapse;
+}
+
+function setTabBarCollapsed(page, collapsed) {
+  const s = tabCollapseState(page);
+  if (s.collapsed === collapsed) {
+    return;
+  }
+  s.collapsed = collapsed;
+  const tabBar = typeof page.getTabBar === 'function' && page.getTabBar();
+  if (tabBar) {
+    tabBar.setData({ collapsed });
+  }
+}
+
+function tabBarOnScroll(page, scrollTop) {
+  const s = tabCollapseState(page);
+  if (scrollTop < TAB_COLLAPSE_START) {
+    s.last = scrollTop;
+    setTabBarCollapsed(page, false);
+    return;
+  }
+  if (s.last === Infinity) {
+    s.last = scrollTop;
+    return;
+  }
+  const dy = scrollTop - s.last;
+  if (Math.abs(dy) < TAB_COLLAPSE_DELTA) {
+    return;
+  }
+  s.last = scrollTop;
+  setTabBarCollapsed(page, dy > 0);
 }
 
 // 跳转到设置页，并发起提示
@@ -75,6 +154,8 @@ module.exports = {
   loadFilter,
   getGlobalSettings,
   showTab,
+  tabBarOnScroll,
+  setTabBarCollapsed,
   getCurrentPath,
   toSettings,
 }

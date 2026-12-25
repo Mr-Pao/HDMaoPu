@@ -8,7 +8,7 @@ import {
 } from "../../utils/inter";
 import { getDateWithDiffHours, formatDate } from "../../utils/utils";
 import config from "../../config";
-import { showTab } from "../../utils/page";
+import { showTab, tabBarOnScroll } from "../../utils/page";
 import { signCosUrl } from "../../utils/common";
 import { getUserShowcase } from "../../utils/achievement";
 
@@ -46,6 +46,9 @@ Page({
     text_cfg: config.text
   },
   data: {
+    // 导航栏（navTitle）滚动淡入磨砂；headerH 是它回传的顶部占位高度
+    navScrolled: false,
+    headerH: 96,
     columns: [
       [],
       []
@@ -57,8 +60,9 @@ Page({
     achievementShowcaseError: false,
     achievementShowcaseName: '',
     achievementShowcase: [],
-    threads: ["徽章榜", "照片点赞", "拍照月榜", "成就榜"],
-    threadsActive: 1,
+    threads: ["照片点赞", "拍照月榜", "成就榜"],
+    // 默认停在「照片点赞」：它是页面自己的瀑布流，onLoad 里已经先加载了一批
+    threadsActive: 0,
     filters: [{
       name: "周精选",
       hours: 24 * 7,
@@ -271,8 +275,20 @@ Page({
   onLoad: function () {
     this.loadData();
   },
+  // navTitle 算好标题行 + 频道切换的总高后回传，各榜单列表用它做顶部占位
+  onNavMetrics(e) {
+    const h = e.detail && e.detail.headerH;
+    if (h && h !== this.data.headerH) this.setData({ headerH: h });
+  },
+  // 只在跨阈值时 setData，避免滚动中频繁派发
+  onListScroll(e) {
+    const scrolled = (e.detail.scrollTop || 0) > 2;
+    if (scrolled !== this.data.navScrolled) this.setData({ navScrolled: scrolled });
+    tabBarOnScroll(this, e.detail.scrollTop || 0);
+  },
   onReachBottom: function () {
-    if (this.data.threadsActive != 1) {
+    // 只有「照片点赞」是分页瀑布流，其它三页由各自组件一次性加载
+    if (this.data.threadsActive != 0) {
       return;
     }
     this.loadData();
@@ -382,13 +398,11 @@ Page({
       threadsActive: index,
     });
 
-    if (index == 0) {
-      this.selectComponent('#badge-rank').reloadData();
-    }
-    if (index == 2) {
+    // 切页时才拉数据：0 是照片点赞（页面自己维护的瀑布流，不归组件管）
+    if (index == 1) {
       this.selectComponent('#photo-rank').reloadData();
     }
-    if (index == 3) {
+    if (index == 2) {
       this.selectComponent('#achievement-rank').reloadData();
     }
   },

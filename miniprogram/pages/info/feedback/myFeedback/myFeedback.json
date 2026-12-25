@@ -1,4 +1,7 @@
 {
-  "usingComponents": {},
-  "navigationBarTitleText": "我的反馈"
+  "usingComponents": {
+    "page-nav": "/components/pageNav/pageNav"
+  },
+  "navigationBarTitleText": "我的反馈",
+  "navigationStyle": "custom"
 }

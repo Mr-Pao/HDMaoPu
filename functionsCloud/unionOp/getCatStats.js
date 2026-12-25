@@ -1,5 +1,23 @@
 const { gte } = require('./dateQuery.js');
 
+// 分页读取完整结果，避免单批 limit=1000 在数据增长后静默少算。
+async function findAll(db, collection, query, options = {}) {
+  const rows = [];
+  const pageSize = Math.min(500, Math.max(1, Number(options.limit) || 500));
+  for (let round = 0; round < 1000; round++) {
+    const { result } = await db.collection(collection).find(query, {
+      ...options,
+      limit: pageSize,
+      skip: rows.length,
+      sort: options.sort || { _id: 1 },
+    });
+    const batch = Array.isArray(result) ? result : [];
+    rows.push(...batch);
+    if (batch.length < pageSize) return rows;
+  }
+  throw new Error(collection + ' 分页读取超过安全上限');
+}
+
 module.exports = async function (ctx) {
   const db = ctx.cloud.db;
 
@@ -105,10 +123,10 @@ async function getGenderStats(db) {
   const [numMaleRes, numFemaleRes, unknownCatsRes] = await Promise.all([
     db.collection('cat').count({ gender: '公', deleted: { $ne: 1 } }),
     db.collection('cat').count({ gender: '母', deleted: { $ne: 1 } }),
-    db.collection('cat').find({ $or: [
+    findAll(db, 'cat', { $or: [
       { gender: { $exists: false } },
       { gender: '未知' }
-    ], deleted: { $ne: 1 } }, { projection: { name: 1 }, limit: 1000 })
+    ], deleted: { $ne: 1 } }, { projection: { name: 1 } })
   ]);
   
   const numMale = numMaleRes.result || 0;
@@ -171,7 +189,7 @@ async function getAreaStats(db, area, monthStart) {
   const campus = area.campus;
   
   // 获取区域内所有猫的详细信息
-  const allCatsRes = await db.collection('cat').find({ campus, area: areaName, deleted: { $ne: 1 } }, {
+  const cats = await findAll(db, 'cat', { campus, area: areaName, deleted: { $ne: 1 } }, {
     projection: {
       sterilized: true,
       adopt: true,
@@ -182,11 +200,8 @@ async function getAreaStats(db, area, monthStart) {
       deceased_time: true,
       gender: true,
       create_time: true
-    },
-    limit: 1000
+    }
   });
-  
-  const cats = allCatsRes.result || [];
   const total = cats.length;
   const sterilizedCats = cats.filter(cat => cat.sterilized);
   
@@ -356,13 +371,10 @@ async function getMonthData(db, monthStart) {
       const countRes = await db.collection('cat').count(query.condition);
       
       // 获取事件详情
-      const detailsRes = await db.collection('cat').find(query.condition, {
+      const details = await findAll(db, 'cat', query.condition, {
         projection: { name: 1, _id: 1, [query.time_field]: 1 },
-        sort: { [query.time_field]: -1 },
-        limit: 1000
+        sort: { [query.time_field]: -1, _id: -1 },
       });
-      
-      const details = detailsRes.result || [];
       // 格式化事件详情
       const events = details.map(cat => ({
         type: query.type,

@@ -37,7 +37,7 @@
         <text class="iconfont {{item.showTimeline ? 'icon-arrow-up' : 'icon-arrow-down'}}"></text>
       </button>
       <view wx:if="{{item.showTimeline}}">
-        <view class="review-log-item" wx:for="{{item.timeline}}" wx:for-item="t" wx:key="index">
+        <view class="review-log-item" wx:for="{{item.timeline}}" wx:for-item="t" wx:key="time">
           <text class="iconfont {{statusIcon[t.status] || 'icon-history'}} status-{{t.status}} log-status-icon"></text>
           <view class="log-copy">
             <view class="log-heading"><text>{{t.status_desc}}</text><text class="content-note">{{t.time_formatted}}</text></view>

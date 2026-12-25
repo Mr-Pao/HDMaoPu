@@ -9,8 +9,7 @@ import {
   checkCanUpload,
 } from "../../../utils/user";
 import {
-  requestNotice,
-  sendNotifyVertifyNotice
+  requestNotice
 } from "../../../utils/msg";
 import config from "../../../config";
 import api from "../../../utils/cloudApi";
@@ -18,6 +17,58 @@ import { uploadFile } from "../../../utils/common"
 import { isDemoMode, getDemoCat } from "../../../utils/demo";
 
 const app = getApp();
+
+// ── 上传失败得说清楚是哪一段 ──────────────────────────────
+// 这条链路分三段：向云函数要上传凭证 → 传到 COS → 写 photo 记录。
+// 以前三段失败都只弹一句「上传过程中出现错误」，真机上完全没法定位。
+// 现在给错误打上阶段标记，弹窗里把云函数返回的 errMsg / HTTP 状态码一起摊开。
+const UPLOAD_EXTS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'mp4'];
+
+// 部分机型 wx.chooseMedia / wx.compressImage 返回的临时路径没有扩展名，
+// 以前 lastIndexOf('.') 拿到 -1、substr(0) 把整条路径当后缀，
+// fileName 就成了 /校外/uuid.wxfile://tmp_xxx，云函数按「非法文件名」拒掉。
+function pickExt(filePath) {
+  const m = /\.([A-Za-z0-9]{2,5})$/.exec(String(filePath || ''));
+  const ext = m ? m[1].toLowerCase() : '';
+  return UPLOAD_EXTS.indexOf(ext) >= 0 ? ext : 'jpg';
+}
+
+function tagStage(stage, err) {
+  if (err && typeof err === 'object') {
+    err.stage = stage;
+    return err;
+  }
+  return { stage, errMsg: String(err == null ? '未知错误' : err) };
+}
+
+function describeUploadError(err) {
+  const stage = (err && err.stage) ? '【' + err.stage + '】' : '';
+  const bits = [];
+  if (err && err.errMsg) bits.push(String(err.errMsg));
+  if (err && err.statusCode) bits.push('HTTP ' + err.statusCode);
+  if (err && err.data) bits.push(typeof err.data === 'string' ? err.data : JSON.stringify(err.data));
+  if (!bits.length) bits.push(String((err && (err.errMsg || err.message)) || err || '未知错误'));
+  const text = (stage + bits.join(' · ')).slice(0, 260);
+  return /unauthenticated|needLogin|登录/i.test(text)
+    ? text + '\n\n登录态可能过期：退出这一页再进来试一次。'
+    : text;
+}
+
+// 云端拒了上传路径时，把它和客户端的校区、云端白名单摆在一起 ——
+// 这三行就能判断是「校区名对不上」还是「路径拼错」。
+async function describePathError(err, cloudPath, campus) {
+  let text = describeUploadError(err);
+  if (!/forbidden: upload path/i.test(text)) return text;
+  let list = '';
+  try {
+    const r = await app.cloud.db.collection('setting').findOne({ _id: 'filter' });
+    const cs = r && r.result && r.result.campuses;
+    if (Array.isArray(cs)) list = cs.join('、');
+  } catch (e) { /* 读不到白名单就只显示路径 */ }
+  text += '\n本次路径：' + cloudPath;
+  text += '\n校区：' + (campus || '(空)') + (list ? '｜云端白名单：' + list : '');
+  return text;
+}
 
 Page({
   data: {
@@ -48,10 +99,11 @@ Page({
       });
     } else {
       var catRes = (await app.cloud.db.collection('cat').findOne({ _id: cat_id }, { projection: { birthday: 1, name: 1, campus: 1 } })).result;
-      this.setData({
-        cat: catRes,
-        birth_date: catRes.birthday || ''
-      });
+      if (!catRes || catRes.deleted) {
+        wx.showToast({ title: '猫咪不存在或已被移除', icon: 'none' });
+        return;
+      }
+      this.setData({ cat: catRes, birth_date: catRes.birthday || '' });
 
       this.setData({
         canUpload: await checkCanUpload()
@@ -175,7 +227,8 @@ Page({
         return;
       }
 
-      await this.uploadImg(photo);
+      const uploaded = await this.uploadImg(photo);
+      if (!uploaded || uploaded.ok === false) throw new Error((uploaded && uploaded.errMsg) || '照片记录保存失败');
 
       photo.uploaded = true;
 
@@ -193,11 +246,14 @@ Page({
       });
     } catch (error) {
       console.error('上传失败:', error);
-      wx.showToast({
-        title: '上传失败，请重试',
-        icon: 'none'
+      const last = this.jsData && this.jsData.lastUpload;
+      wx.showModal({
+        title: config.text.add_photo.upload_fail_title || '上传失败',
+        content: await describePathError(error, last && last.cloudPath, last && last.campus),
+        showCancel: false
       });
     } finally {
+      wx.hideLoading();
       this.setData({ uploading: false });
     }
   },
@@ -243,7 +299,8 @@ Page({
           mask: true,
         });
 
-        await this.uploadImg(photos[i]);
+        const uploaded = await this.uploadImg(photos[i]);
+        if (!uploaded || uploaded.ok === false) throw new Error((uploaded && uploaded.errMsg) || '照片记录保存失败');
 
         photos[i].uploaded = true;
       }
@@ -262,45 +319,74 @@ Page({
       });
     } catch (error) {
       console.error('批量上传失败:', error);
-      wx.showToast({
-        title: '上传过程中出现错误',
-        icon: 'none'
+      // 已经成功的先摘掉，剩下的才是要重试的；不摘的话失败后列表原样还在，
+      // 用户再点一次「全部上传」会看不出哪些传过了
+      this.data.photos = this.data.photos.filter((ph) => !ph.uploaded);
+      this.setData({ photos: this.data.photos });
+      const last = this.jsData && this.jsData.lastUpload;
+      wx.showModal({
+        title: '上传失败',
+        content: await describePathError(error, last && last.cloudPath, last && last.campus),
+        showCancel: false
       });
     } finally {
+      // 以前失败路径不关 loading，遮罩会一直挂在页面上
+      wx.hideLoading();
       this.setData({ uploading: false });
     }
   },
 
+  // 待审照片堆积到阈值就提醒管理员。阈值、收件人、节流全在云函数里判断：
+  // 订阅消息不允许普通用户发给别人，客户端自己发必然被拒（这条以前就是这样，静默失败）
   async ifSendNotifyVeriftMsg() {
     try {
-      const subMsgSetting = (await app.cloud.db.collection('setting').findOne({ _id: 'subscribeMsg' })).result;
-      if (!subMsgSetting) return;
-      const triggerNum = subMsgSetting.verifyPhoto?.triggerNum;
-      if (!triggerNum) return;
-      var numUnchkPhotos = (await app.cloud.db.collection('photo').count({
-        verified: false
-      })).result;
-
-      if (numUnchkPhotos >= triggerNum) {
-        await sendNotifyVertifyNotice(numUnchkPhotos);
-        console.log("toSendNVMsg");
-      }
+      await api.notifyManagers('photo');
     } catch (e) {
       console.log('通知检查跳过:', e.message);
     }
   },
 
+  // 把校区名对齐到云端白名单：同名校区直接用，对不上就退回「其它」（没有就用第一项）。
+  // 白名单整个模块只查一次，缓存在 jsData 里。
+  async ensureCampus(rawCampus) {
+    this.jsData = this.jsData || {};
+    const name = String(rawCampus || '').replace(/[\\/\s]+/g, '');
+    if (!name) return '其它';
+    if (!this.jsData.campusList) {
+      try {
+        const r = await app.cloud.db.collection('setting').findOne({ _id: 'filter' });
+        const cs = r && r.result && r.result.campuses;
+        this.jsData.campusList = Array.isArray(cs) ? cs : [];
+      } catch (e) {
+        this.jsData.campusList = [];
+      }
+    }
+    const list = this.jsData.campusList;
+    if (!list.length || list.indexOf(name) >= 0) return name;
+    const fallback = list.indexOf('其它') >= 0 ? '其它' : list[0];
+    console.warn('[addPhoto] 校区「' + name + '」不在白名单 [' + list.join(',') + '] 里，本次改用「' + fallback + '」');
+    return fallback;
+  },
+
   async uploadImg(photo) {
     if (photo.uploaded) {
       console.log("照片已上传，跳过");
-      return;
+      return { ok: true };
     }
 
-    const cat = this.data.cat;
+    const cat = this.data.cat || {};
     const tempFilePath = photo.file.path;
+    const ext = pickExt(tempFilePath);
+    // 校区目录必须是云端白名单（setting.filter.campuses）里的名字，否则 getURL 直接拒：
+    // 「forbidden: upload path」。猫身上的 campus 可能是历史值或白名单改过名，
+    // 这里拉一次白名单核对，对不上就退回「其它」—— 目录只是归类，记录的地址才是真的。
+    const campus = await this.ensureCampus(cat.campus);
 
-    const index = tempFilePath.lastIndexOf(".");
-    const ext = tempFilePath.substr(index + 1);
+    // user_id 为 undefined 时记录会变成无主，宁可在这里拦住
+    const userId = this.data.user && this.data.user._id;
+    if (!isDemoMode() && !userId) {
+      throw tagStage('检查登录态', { errMsg: '没拿到用户信息，请退出这一页重新进入' });
+    }
 
     let upRes;
     if (isDemoMode()) {
@@ -312,18 +398,43 @@ Page({
       };
       console.log("Demo 上传模拟:", upRes);
     } else {
-      upRes = await uploadFile({
+      const opts = {
         filePath: tempFilePath,
-        cloudPath: '/' + cat.campus + '/' + generateUUID() + '.' + ext,
-      });
+        cloudPath: '/' + campus + '/' + generateUUID() + '.' + ext,
+      };
+      // 路径拼错是这类失败里最常见的一种，把原始临时路径一起打出来，devtools 一眼能看见
+      console.log('[addPhoto] 上传', opts.cloudPath, '| size', photo.file && photo.file.size, '| tmp', tempFilePath);
+      // 失败时弹窗要用，不进 data（没必要为一行字符串触发渲染）
+      this.jsData = this.jsData || {};
+      this.jsData.lastUpload = { cloudPath: opts.cloudPath, campus };
+      try {
+        upRes = await uploadFile(opts);
+      } catch (e) {
+        // 移动端上传失败最常见的原因是网络抖动；预签名 30 分钟内都有效，
+        // 同一个 key 重传是幂等的。403 是政策/密钥问题，重试没有意义。
+        if (!e || e.statusCode !== 403) {
+          await new Promise(r => setTimeout(r, 600));
+          try {
+            upRes = await uploadFile(opts);
+          } catch (e2) {
+            throw tagStage('上传到图床', e2);
+          }
+        } else {
+          throw tagStage('上传到图床', e);
+        }
+      }
       console.log("上传图片:", upRes);
+    }
+
+    if (!upRes || !upRes.fileUrl) {
+      throw tagStage('上传到图床', { errMsg: '上传成功但没有拿到文件地址' });
     }
 
     const params = {
       cat_id: cat._id,
       photo_id: upRes.fileUrl,
       photo_file_id: upRes.fileId,
-      user_id: this.data.user._id,
+      user_id: userId,
       verified: false,
       shooting_date: photo.shooting_date,
       photographer: photo.pher
@@ -334,12 +445,22 @@ Page({
       return { ok: true, id: 'demo-record-' + Date.now() };
     }
 
-    let dbAddRes = await api.curdOp({
-      operation: "add",
-      collection: "photo",
-      data: params
-    })
+    let dbAddRes;
+    try {
+      dbAddRes = await api.curdOp({
+        operation: "add",
+        collection: "photo",
+        data: params
+      });
+    } catch (e) {
+      throw tagStage('写入照片记录', e);
+    }
     console.log("curdOp(add-photo) result:", dbAddRes);
+
+    // 云函数约定「不 throw，错误统一返回 {ok:false, errMsg}」，这里翻成带阶段的异常
+    if (dbAddRes && dbAddRes.ok === false) {
+      throw tagStage('写入照片记录', { errMsg: dbAddRes.errMsg || '记录保存失败' });
+    }
 
     return dbAddRes;
   },

@@ -1,3 +1,6 @@
+/* 状态胶囊与全站同一套（.tag / .status-*），卡片弹层里的猫状态要用 */
+@import "/pages/public/wxss/tag.wxss";
+
 page {
   height: 100%;
   background-color: var(--dk-bg);
@@ -189,6 +192,33 @@ page {
   display: flex;
   align-items: center;
 }
+/* 返回圆钮：和底部 tabBar 同一套玻璃材质。.hud 整体 pointer-events: none，
+ * 这里要单独打开，否则点不动 */
+.hud-back {
+  pointer-events: auto;
+  flex: 0 0 auto;
+  width: 56rpx;
+  height: 56rpx;
+  margin-right: 16rpx;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(250, 249, 247, 0.82);
+  -webkit-backdrop-filter: blur(20rpx) saturate(1.7);
+  backdrop-filter: blur(20rpx) saturate(1.7);
+  border: 1rpx solid rgba(43, 33, 28, 0.06);
+  box-shadow: 0 8rpx 24rpx -8rpx rgba(40, 25, 10, 0.3);
+  color: var(--dk-text);
+  transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.hud-back-hover {
+  transform: scale(0.94);
+}
+.hud-back .iconfont {
+  font-size: 32rpx;
+  line-height: 1;
+}
 .hud-dot {
   width: 10rpx;
   height: 10rpx;
@@ -216,6 +246,8 @@ page {
 /* HUD 下一道青色细光：给标识一个落点，不至于飘在图上 */
 .hud-line {
   margin-top: 12rpx;
+  /* 让开左侧返回圆钮（56 + 16），细光仍落在 CAT GALLERY 底下 */
+  margin-left: 72rpx;
   width: 132rpx;
   height: 2rpx;
   border-radius: 2rpx;
@@ -280,12 +312,6 @@ page {
   font-size: 25rpx;
   font-weight: 600;
   letter-spacing: 2rpx;
-}
-.all-num {
-  margin-left: 12rpx;
-  color: var(--dk-accent);
-  font-size: 26rpx;
-  font-weight: 800;
 }
 .all-arrow {
   margin-left: 8rpx;
@@ -375,139 +401,222 @@ page {
 }
 
 /* =========================================================
-   大图浮层：图下带「进入猫咪详情」入口
+   点开一张：卡片弹层。排布沿用首页卡片 —— 照片铺到卡片上沿，
+   名字与状态压在照片底部渐隐层上，图下一行星级 + 张数，底栏管点赞与详情。
+   这几条是 slot 内容，作用域在页面，所以写在页面 wxss 里（不是组件内）。
    ========================================================= */
-.viewer {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  z-index: 100;
+/* 照片横向铺满弹窗（抵消弹层的左右留白），只有上沿跟着弹窗一起圆 */
+.pc-photo {
+  position: relative;
+  height: 560rpx;
+  margin: 0 calc(-1 * var(--space-lg));
+  overflow: hidden;
+  border-radius: var(--radius-modal) var(--radius-modal) 0 0;
+  background-color: var(--color-gray-light);
+}
+.pc-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 关闭：与首页照片上的磨砂胶囊同款，压在右上角 */
+.pc-close {
+  position: absolute;
+  top: 24rpx;
+  right: 24rpx;
+  z-index: 2;
   display: flex;
-  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  background: rgba(10, 14, 9, 0.95);
-  animation: viewerIn 0.18s ease-out both;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  border: 1rpx solid var(--glass-dark-border);
+  background-color: var(--glass-dark-bg);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  color: var(--color-text-inverse);
 }
-@keyframes viewerIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+.pc-close .iconfont {
+  font-size: 26rpx;
+  line-height: 1;
 }
-.viewer-mask {
+
+.pc-overlay {
   position: absolute;
   left: 0;
   right: 0;
-  top: 0;
   bottom: 0;
-}
-.viewer-img {
-  position: relative;
-  width: 750rpx;
-  height: 62vh;
-}
-.viewer-bar {
-  position: relative;
-  padding: 34rpx 40rpx calc(48rpx + env(safe-area-inset-bottom));
+  z-index: 1;
   display: flex;
   flex-direction: column;
+  gap: 12rpx;
+  padding: 92rpx 28rpx 20rpx;
+  background: var(--grad-photo-overlay);
+  color: var(--color-text-inverse);
+}
+
+.pc-head {
+  display: flex;
   align-items: center;
+  min-width: 0;
 }
-.viewer-cat {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  padding: 30rpx 34rpx 26rpx;
-  box-sizing: border-box;
-  border-radius: 26rpx;
-  background: rgba(255, 255, 255, 0.10);
-  border: 1rpx solid rgba(255, 255, 255, 0.16);
-}
-.viewer-hover {
-  opacity: 0.68;
-}
-.viewer-top {
-  display: flex;
-  align-items: baseline;
-}
-.viewer-cat-name {
-  color: #FFFFFF;
-  font-size: 38rpx;
+.pc-name {
+  max-width: 380rpx;
+  overflow: hidden;
+  font-size: 40rpx;
   font-weight: 700;
-  letter-spacing: 1rpx;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.viewer-score {
-  margin-left: 20rpx;
-  color: #7BD88A;
-  font-size: 30rpx;
-  font-weight: 800;
+.pc-gender {
+  flex-shrink: 0;
+  width: 28rpx;
+  height: 28rpx;
+  margin-left: 10rpx;
 }
-.viewer-score-k {
-  margin-left: 8rpx;
-  color: rgba(255, 255, 255, 0.44);
-  font-size: 20rpx;
-  letter-spacing: 1rpx;
-}
-.viewer-meta {
-  margin-top: 12rpx;
+
+.pc-chips {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 12rpx;
 }
-.viewer-meta text {
-  margin-right: 26rpx;
-  color: rgba(255, 255, 255, 0.62);
-  font-size: 23rpx;
-  letter-spacing: 0.5rpx;
-}
-.viewer-tags {
-  margin-top: 18rpx;
+.pc-chips .cat-status-rows {
   display: flex;
-  flex-wrap: wrap;
 }
-.viewer-tag {
-  margin: 0 12rpx 10rpx 0;
-  padding: 5rpx 18rpx;
-  border-radius: 999rpx;
-  color: #B9E7C1;
+/* 花色、位置：白色半透明胶囊，尺寸同状态标签 */
+.pc-chip {
+  background-color: var(--glass-light-bg);
+  -webkit-backdrop-filter: blur(12rpx);
+  backdrop-filter: blur(12rpx);
+  color: inherit;
+  font-size: 22rpx;
+  line-height: 1.4;
+}
+.pc-chip .iconfont {
+  margin-right: 6rpx;
+  font-size: 22rpx;
+  line-height: 1;
+}
+.pc-credit {
+  color: var(--color-text-inverse-secondary);
   font-size: 20rpx;
-  letter-spacing: 0.5rpx;
-  background: rgba(20, 128, 31, 0.22);
-  border: 1rpx solid rgba(123, 216, 138, 0.35);
 }
-.viewer-tag--num {
-  color: rgba(255, 255, 255, 0.56);
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.14);
+
+/* 图下：左星级右张数，和首页卡片底栏同一种信息密度 */
+.pc-info {
+  padding: 24rpx 0 8rpx;
 }
-.viewer-go {
-  margin-top: 20rpx;
-  padding-top: 20rpx;
+.pc-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-top: 1rpx solid rgba(255, 255, 255, 0.12);
+  gap: var(--space-sm);
 }
-.viewer-go-t {
-  color: rgba(255, 255, 255, 0.86);
-  font-size: 24rpx;
-  letter-spacing: 2rpx;
-}
-.viewer-go-a {
-  color: rgba(255, 255, 255, 0.66);
-  font-size: 34rpx;
+.pc-stars {
+  display: flex;
+  align-items: center;
+  /* 星标 28rpx、分数 26rpx：行高统一压成 1，两者中线才落在同一水平线上 */
   line-height: 1;
 }
-.viewer-note {
-  color: rgba(255, 255, 255, 0.50);
+.pc-star {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28rpx;
+  height: 28rpx;
+  margin-right: 6rpx;
+}
+.pc-star.gray {
+  filter: grayscale(100%);
+  opacity: 0.3;
+}
+/* image 默认按基线排，行盒基线下还有字体下沉空间，图会往下坠几 rpx；改成块级后才是真正的盒子居中 */
+.pc-star image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pc-score {
+  margin-left: 8rpx;
+  color: var(--color-primary-text);
+  font-size: 26rpx;
+  font-weight: 800;
+  line-height: 1;
+}
+.pc-count {
+  color: var(--color-text-muted);
   font-size: 22rpx;
   letter-spacing: 1rpx;
 }
-.viewer-close {
-  margin-top: 26rpx;
-  padding: 16rpx 60rpx;
+.pc-note {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 22rpx;
+  letter-spacing: 1rpx;
+}
+
+/* 底栏：点赞在左，进猫咪主页在右 */
+.pc-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.pc-hover {
+  opacity: 0.7;
+}
+.pc-like {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 128rpx;
+  height: 76rpx;
+  padding: 0 28rpx;
+  box-sizing: border-box;
   border-radius: 999rpx;
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 24rpx;
+  border: 1rpx solid var(--color-gray);
+  color: var(--color-text-secondary);
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+/* 赞过：淡绿底、绿描边，心也换成实心 */
+.pc-like.on {
+  color: var(--color-primary-text);
+  background: var(--color-primary-light);
+  border-color: var(--color-primary);
+}
+.pc-like .iconfont {
+  font-size: 32rpx;
+  line-height: 1;
+  margin: 0;
+}
+.pc-like-num {
+  margin-left: 12rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.pc-go {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 76rpx;
+  border-radius: 999rpx;
+  background: var(--color-primary);
+  color: var(--color-text-onPrimary);
+  font-size: 27rpx;
+  font-weight: 600;
   letter-spacing: 2rpx;
-  border: 1rpx solid rgba(255, 255, 255, 0.18);
+}
+.pc-go.ghost {
+  flex: 0 0 auto;
+  padding: 0 56rpx;
+  background: var(--color-bg-subtle);
+  border: 1rpx solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-weight: 500;
+  letter-spacing: 1rpx;
 }

@@ -169,6 +169,20 @@ page {
   color: var(--dk-text);
 }
 
+/* 版本号：标题与 slogan 之间单独一行小胶囊。浅绿底 + 主题绿字，压在渐变上不抢戏；
+   值来自 config.app_version，不写死 */
+.mina-info .app-version {
+  margin-top: 12rpx;
+  padding: 3rpx 16rpx;
+  border-radius: 999rpx;
+  background-color: rgba(12, 95, 3, 0.08);
+  color: var(--color-primary-text);
+  font-size: 21rpx;
+  font-weight: 500;
+  letter-spacing: 1rpx;
+  font-variant-numeric: tabular-nums;
+}
+
 .mina-info .dev {
   font-size: 23rpx;
   font-weight: 300;
@@ -421,13 +435,14 @@ page {
   border-radius: 50%;
 }
 
-/* 各项数据 */
+/* 各项数据：与上游（喵汪图鉴 info.wxss 的 .num-info 一组）对齐——
+   数字用 subhead 字号 + 默认字重，和下面的小字靠负 margin 贴住，两排之间不留额外间距。
+   原来这里是 44rpx/800 的大数字 + 20rpx 行距，视觉上压过了 logo 和标题。 */
 .num-info {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0;
-  margin-top: 30rpx;
+  padding: var(--space-xs) 0 0 0;
   width: 100%;
 }
 
@@ -437,7 +452,7 @@ page {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: 0 40rpx;
+  padding: 0 var(--space-xl);
   height: auto;
   box-sizing: border-box;
   position: relative;
@@ -451,29 +466,20 @@ page {
   transform: translateY(-50%);
   height: 60%;
   width: 1rpx;
-  background-color: var(--dk-line);
+  background-color: var(--color-gray);
 }
 
 .num-title {
-  margin-bottom: 6rpx;
-  font-size: 44rpx;
-  font-weight: 800;
-  letter-spacing: -1.5rpx;
-  line-height: 1.1;
+  margin-bottom: -10rpx;
+  font-size: var(--font-size-subhead);
   color: var(--dk-text);
   text-align: center;
   white-space: nowrap;
 }
 .small-title {
-  font-size: 19rpx;
-  font-weight: 400;
-  letter-spacing: 1rpx;
+  font-size: var(--font-size-caption2);
+  font-weight: 300;
   color: var(--dk-text-3);
-}
-
-/* 第二行数据条与第一行拉开一点，仍靠竖线分格 */
-.num-info + .num-info {
-  margin-top: 20rpx;
 }
 
 /* 品牌区到下方第一张卡片之间的分节间距 */

@@ -51,6 +51,7 @@ Component({
       this.setData({
         loading: true
       })
+      try {
       // 获取榜单和标签定义
       let [rankRes, badgeDefMap] = await Promise.all([
         app.cloud.db.collection('badge_rank').findOne({}, { sort: { mdate: -1 } }),
@@ -92,7 +93,7 @@ Component({
       }
       const catInfo = await getCatItemMulti(Object.keys(catInfoMap));
       for (const ci of catInfo) {
-        catInfoMap[ci._id] = ci;
+        if (ci && ci._id) catInfoMap[ci._id] = ci;
       }
 
       // 补充每个榜单的内容，并排序
@@ -140,7 +141,12 @@ Component({
       });
 
       // 再加载头像
-      await this.loadAvatarMap(catInfo);
+      await this.loadAvatarMap(catInfo.filter(Boolean));
+      } catch (e) {
+        wx.showToast({ title: '榜单加载失败，请稍后重试', icon: 'none' });
+      } finally {
+        this.setData({ loading: false });
+      }
     },
 
     async loadAvatarMap(catInfo) {

@@ -11,12 +11,6 @@ module.exports = {
     "selectedIconPath": "/pages/public/images/tabs/active/recog.png",
     "text": "喵友圈"
   },
-  news: {
-    "pagePath": "pages/news/news",
-    "iconPath": "/pages/public/images/tabs/default/sci.png",
-    "selectedIconPath": "/pages/public/images/tabs/active/sci.png",
-    "text": "猫抓板"
-  },
   leaderboard: {
     "pagePath": "pages/leaderboard/leaderboard",
     "iconPath": "/pages/public/images/tabs/default/org.png",
@@ -28,11 +22,6 @@ module.exports = {
     "iconPath": "/pages/public/images/tabs/default/info.png",
     "selectedIconPath": "/pages/public/images/tabs/active/info.png",
     "text": "关于"
-  },
-  gallery: {
-    "pagePath": "pages/gallery/gallery",
-    "iconPath": "/pages/public/images/tabs/default/gallery.png",
-    "selectedIconPath": "/pages/public/images/tabs/active/gallery.png",
-    "text": "猫片"
   }
+  // 猫片不再是底部 tab：入口已挪到「关于」页，走 navigateTo 打开展示墙
 }

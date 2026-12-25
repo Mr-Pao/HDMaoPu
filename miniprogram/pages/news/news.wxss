@@ -17,14 +17,17 @@ page {
   left: 0;
   right: 0;
   z-index: 61;
-  height: var(--nav-bottom, 176rpx);
-  background-color: var(--dk-bg);
+  /* 栏底边要比胶囊行再低 12px：大标题（52rpx）会溢到胶囊行下方，
+   * 栏底边让过去，材质层才能把标题完整盖住，标题也不会贴到首屏内容上。 */
+  height: var(--nav-bar-h, calc(var(--nav-bottom, 176rpx) + 24rpx));
+  /* 底色由 .bar-material 提供：静态时完全透明（和页面底色融为一体），
+   * 内容滚到栏下才淡入磨砂；--bar-fade 是栏外渐隐段长度，太长会糊住首行内容。 */
+  --bar-fade: 80rpx;
 }
 
 .nav-l {
   position: absolute;
   top: var(--cap-top, 48rpx);
-  height: var(--cap-h, 64rpx);
   left: var(--space-lg);
   display: flex;
   flex-direction: column;
@@ -49,7 +52,8 @@ page {
 }
 
 .news-body {
-  padding-top: var(--nav-bottom, 176rpx);
+  /* 导航栏是 fixed 的，这里让出它的高度（page 级滚动的 padding 会跟着滚，没问题） */
+  padding-top: var(--nav-bar-h, calc(var(--nav-bottom, 176rpx) + 24rpx));
   padding-left: var(--space-lg);
   padding-right: var(--space-lg);
   box-sizing: border-box;
@@ -164,12 +168,12 @@ page {
               font-weight 500ms ease;
 }
 .checked_button .tab-logo {
-background-color: var(--color-primary-light);
-border-radius: 10rpx;
+  background-color: var(--color-primary-light);
+  border-radius: var(--radius-sm);
 }
 
 .tab-text{
-  font-size: 24rpx;
+  font-size: var(--font-size-footnote);
   text-align: center;
 }
 
@@ -181,7 +185,7 @@ border-radius: 10rpx;
 swiper {
   width: 100%;
   height: 261rpx;
-  margin: var(--space-md) 0;
+  margin: 0 0 var(--space-md);
   border-radius: var(--radius-xl);
   overflow: hidden;
 }

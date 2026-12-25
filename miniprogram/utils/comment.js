@@ -18,7 +18,6 @@ async function getCatCommentCount(cat_id, options) {
 }
 
 async function _doGetCatCommentCount(cat_id) {
-  const app = getApp();
   if (cat_id === undefined) {
     return 0;
   }
@@ -27,8 +26,9 @@ async function _doGetCatCommentCount(cat_id) {
 }
 
 // 便利贴口径：未删除、非待审核、不带图（与留言板展示一致）
-// 一批 20 只猫、单批上限 1000 条，避免 $in 的结果被截断；各批并发查询
-const COUNT_BATCH = 20;
+// 一批 100 只猫：批大小只影响 $in 的分片数，与单批 1000 条上限无关。
+// 之前 20 一只批，1000 只猫要发 50 个并发请求；100 只需 10 个。
+const COUNT_BATCH = 100;
 
 // 批量统计便利贴数，返回 Map<cat_id, 数量>，没有便利贴的猫不在 Map 里
 async function getCatCommentCounts(catIds) {

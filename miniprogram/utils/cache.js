@@ -65,7 +65,8 @@ const cacheTime = {
   pageSetting: 0.5,  // 页面设置（30 分钟，避免后台改动太久不生效）
   genealogyFCampus: 24*7*31,  // 首页校区过滤选项
   checkPhotoCampus: 24*7*31,  // 最后一次审核照片的校区
-  genealogyNews: 0, // 首页的news弹窗
+  // 首页 news 弹窗的「已读」没用这里：那是设备级状态，要永久有效，
+  // 走带 expire_date 的 cache 会被当成过期。见 genealogy.js 的 checkNewsVisited。
 }
 
 module.exports = {

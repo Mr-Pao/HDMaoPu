@@ -1,5 +1,8 @@
 <!--pages/news/detailNews/detailNews.wxml-->
 
+<!-- 二级页导航栏：返回按钮 + 标题，滚动后淡入磨砂（组件自带占位） -->
+<page-nav title="公告详情" />
+
 <view class='loading' wx:if='{{updateRequest}}'>
     <image src='/pages/public/images/system/loading.gif'></image>
 </view>

@@ -34,6 +34,10 @@ function run(args, { capture = false } = {}) {
     stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
     encoding: 'utf8',
   })
+  if (res.status !== 0) {
+    console.error(`\n命令失败: cpt ${args.join(' ')}\n${((res.stdout || '') + (res.stderr || '')).slice(-2000)}`)
+    process.exit(res.status || 1)
+  }
   if (capture) return (res.stdout || '') + (res.stderr || '')
   if (res.status !== 0) {
     console.error(`\n命令失败: cpt ${args.join(' ')}`)
@@ -115,7 +119,27 @@ const initSecret = process.env.MP_SECRET || ''
 if (!initSecret) {
   console.error('缺少 MP_SECRET 环境变量，跳过 initData（云函数 initData 已要求口令校验）。')
 } else {
-  run(['cloudbase', 'fn', 'invoke', 'unionOp', '-e', ENV_NAME, '-p', `unionAction=initData&secret=${initSecret}`])
+  const initOutput = run(['cloudbase', 'fn', 'invoke', 'unionOp', '-e', ENV_NAME, '-p', `unionAction=initData&secret=${initSecret}`], { capture: true })
+  let initResult = null
+  try { initResult = JSON.parse(initOutput) } catch (e) {
+    const match = initOutput.match(/\{[\s\S]*\}/)
+    if (match) { try { initResult = JSON.parse(match[0]) } catch (ignored) {} }
+  }
+  if (!initResult || initResult.ok !== true) {
+    console.error('initData 未返回 ok:true，停止清理种子文件。输出：' + initOutput.slice(-2000))
+    process.exit(1)
+  }
+}
+
+// 4. 清理 seedData.js 并重部署一次，让线上运行时包不再常驻 300KB+ 科普数据（只在首次灌库时需要）
+//    initData 是幂等的：集合已有数据就跳过，所以这里删掉后重打一个干净包是安全的。
+const seedFile = path.join(ROOT, 'functionsCloud/unionOp/seedData.js')
+if (initSecret && fs.existsSync(seedFile)) {
+  fs.unlinkSync(seedFile)
+  console.log('\n已删除 seedData.js，重新部署 unionOp（干净运行时包，不再携带初始化数据）')
+  run(['cloudbase', 'fn', 'deploy', 'unionOp', '-e', ENV_NAME])
+} else {
+  console.log('\n未灌入初始数据，保留 seedData.js（下次部署仍会随包上传）')
 }
 
 console.log('\n完成。再配好定时触发器（控制台，见部署文档第四节），照片异步处理才会生效。')

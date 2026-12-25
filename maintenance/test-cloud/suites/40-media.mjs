@@ -1,5 +1,5 @@
 // 文件与媒体：COS 预签名、临时凭证、照片审核
-import { expect, eq, includes, truthy } from '../lib/report.mjs'
+import { expect, eq, truthy } from '../lib/report.mjs'
 
 export const name = '40 文件与媒体'
 
@@ -26,15 +26,12 @@ export async function run({ client, fixture, report }) {
     expect(res && (res.errMsg || res.error || res.message), '应返回错误信息，实际 ' + JSON.stringify(res).slice(0, 120))
   })
 
-  await report.check('getTempCOS 返回 STS 凭证或 null', async () => {
+  // 旧版前端启动时会申请临时凭证在本地签图片 URL，新版前端只走 getSignedCOSURL。
+  // 服务端已把凭证收紧为「只读 + 公开目录」，这里只验证兼容链路还通。
+  await report.check('旧版兼容 getTempCOS 仍返回凭证', async () => {
     const res = await client.unionOp('getTempCOS')
-    if (res === null) {
-      report.skip('getTempCOS 凭证结构', '未配置 COS（OSS_* 环境变量为空）')
-      return
-    }
-    const cred = res.Credentials || res.credentials || res
-    truthy(cred && (cred.TmpSecretId || cred.tmpSecretId || cred.secretId), '缺少临时密钥字段: ' + JSON.stringify(res).slice(0, 200))
-    return '有效期至 ' + (cred.ExpiredTime || cred.expiredTime || '未知')
+    truthy(res && res.Credentials && res.Credentials.TmpSecretId, '缺少临时凭证: ' + JSON.stringify(res).slice(0, 160))
+    return 'Credentials=' + res.Credentials.TmpSecretId.slice(0, 6) + '***'
   })
 
   await report.check('managePhoto.history 返回分页结构', async () => {

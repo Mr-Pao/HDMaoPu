@@ -12,37 +12,62 @@ import {
   catIdsOf,
   getVisitedDate
 } from "../../utils/cat";
-import {
-  getCatCommentCount,
-  getCatCommentCounts
-} from "../../utils/comment";
 import cache from "../../utils/cache";
 import config from "../../config";
-import { loadFilter, getGlobalSettings, showTab } from "../../utils/page";
+import { loadFilter, getGlobalSettings, showTab, setTabBarCollapsed } from "../../utils/page";
 import { isManagerAsync, checkCanShowNews, checkCanUpload, checkCanComment } from "../../utils/user";
 import { signCosUrl } from "../../utils/common";
+import { gte } from "../../utils/dateQuery";
+import hotScore from "../../utils/hotScore";
 
 const tipInterval = 24; // 提示间隔时间 hours
 const share_text = config.text.app_name + ' - ' + config.text.genealogy.share_tip;
 const app = getApp();
 
-// 首页默认排序：最近有照片的在前，人气兜底。'default' 时取页后还会打乱，保持原有的曝光公平
-const DEFAULT_SORT = { mphoto: -1, popularity: -1 };
-// 能直接交给数据库排的几档。另外两档没有可排字段，走本地算序（见 getNotesOrder / getPopOrder）：
-// 留言数没有持久化计数；热力值是 popularity 与照片数的加权和，find 的 sort 不支持表达式。
+// 首页默认排序：还是「随机推荐」（随机起点环绕分页，保证曝光公平），
+// 只是把「有新照片」的猫置顶 —— 具体见 findDefaultPage。
+const DEFAULT_SORT = { mphoto: -1, popularity: -1, _id: 1 };
+// 能直接交给数据库排的几档。热力值含时间衰减，数据库排不了表达式，走本地算序
+// （见 getPopOrder）；便利贴数有 comment_count，照片数有 photo_count_total。
 const SORT_SPECS = {
+  newphoto: DEFAULT_SORT,
   photos: { photo_count_total: -1 },
   create_time: { create_time: -1 },
 };
 
+// 「新照片」窗口 7 天。卡片上的「新照片」标签和置顶共用 isNewPhotoCat 一个判定，
+// 避免出现「有标签却没置顶」或「置顶了却没标签」。
+const NEW_PHOTO_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+// 置顶上限：新照片攒到几十只时全置顶就失去意义了，只取最近的这些
+const PINNED_MAX = 30;
+
+// 是不是「用户还没看过的新照片」：mphoto 在窗口内，且本地记录的访问时间早于它。
+// 看过（进过详情页，detailCat 的 onLoad 会 setVisitedDate）就不再算新，
+// 所以这个判定是「每台设备各自算各的」，不能交给数据库。
+function isNewPhotoCat(cat) {
+  if (!cat || !cat.mphoto) return false;
+  const modified = new Date(cat.mphoto).getTime();
+  if (!Number.isFinite(modified)) return false;
+  if (Date.now() - modified > NEW_PHOTO_DAYS * DAY_MS) return false;
+  const visited = getVisitedDate(cat._id);
+  if (!visited) return true;
+  const visitedMs = new Date(visited).getTime();
+  return !Number.isFinite(visitedMs) || visitedMs < modified;
+}
+
 Page({
   data: {
     cats: [],
+    // 列表图是否按 COS 缩略图渲染（wxs 用，值来自 config，桶关了公开读就自动失效）
+    thumbOn: config.cos_thumb_public_read,
     filters: [],
     filters_sub: 0,
     filters_show: false,
     filters_tab_counts: [],
     filterBodyH: 0,
+    // 内容放得下就关掉滚动，见 fitFilterBody；先按「可能放不下」起步，避免首帧被截
+    filterBodyScroll: true,
     campus_on: [],
     // 自定义导航栏：尺寸变量（挂在根节点）、折叠参数（给 collapseNav.wxs）、筛选卡片起点
     navVars: '',
@@ -56,15 +81,18 @@ Page({
     navReset: 0,
     filters_empty: true,
     filters_count: 0,
-    // 排序：sort_key 是生效项（'default' 即原来的排序），sort_pick 是面板里的待确认项
+    // 排序：sort_key 是生效项（'default' 即「随机推荐」= 随机 + 新照片置顶），
+    // sort_pick 是面板里的待确认项
     sort_key: 'default',
     sort_pick: 'default',
     newsCatSheet: false, // 公告关联多只猫时的底部列表
     sort_tab: false,
     sort_name: '随机推荐',
-    // 「随机推荐」= 全部命中的猫先洗牌再分页，每次进入顺序都不同；其余几档按明确规则排
+    // 「随机推荐」（默认）= 有新照片的猫置顶，其余按随机起点环绕分页；
+    // 「最新照片」= 严格按最后一次照片过审时间倒序；其余几档按明确规则排
     sorts: [
       { key: 'default', name: '随机推荐', icon: 'icon-star' },
+      { key: 'newphoto', name: '最新照片', icon: 'icon-photo-up' },
       { key: 'popularity', name: '热力值', icon: 'icon-fire' },
       { key: 'notes', name: '留言数', icon: 'icon-message' },
       { key: 'photos', name: '照片数', icon: 'icon-photo' },
@@ -73,6 +101,7 @@ Page({
     catsMax: 0,
     loading: false,
     loadnomore: false,
+    loadError: '',
     adopt_desc: config.cat_status_adopt,
     adopt_count: 0,
     total_count: 0,
@@ -93,10 +122,9 @@ Page({
     // 功能开关：是否可上传照片 / 是否可使用便利贴墙（由 pageSettings 决定）
     canUpload: true,
     canComment: true,
-    // 热力值里照片数权重，默认 10；onLoad 从 setting 读并覆盖。
-    // 必须有默认值：loadFilters 内部会先 reloadCats 渲染列表，此时 onLoad 的 setData 尚未执行，
-    // 若为 undefined，wxml 里 photo_count_total * photoPopWeight 会得到 NaN。
-    photoPopWeight: 10
+    // 热力值的权重不放在 data 里：它不参与渲染，只在算 hot 时用，存在 jsData.hotRules
+    // scroll-view 下拉刷新动画开关：触发时置 true，刷新完成置 false 复位
+    refreshing: false
   },
 
   jsData: {
@@ -104,10 +132,9 @@ Page({
     loadingLock: 0,
     loadingGen: null,
     pageLoadingLock: false,
-    // 本地算序缓存（留言数 / 热力值 / 默认随机），筛选或排序一变就由 clearOrderCache 作废
-    notesOrder: null,
+    // 兜底算序缓存（仅非默认照片权重时用到）与随机推荐的起点，筛选或排序一变就由 clearOrderCache 作废
     popOrder: null,
-    randomOrder: null,
+    randomStart: undefined,
     // 新增：待处理的scene参数
     pendingScene: null
   },
@@ -149,39 +176,23 @@ Page({
       });
     }
 
-    // 开始加载页面，获取设置
-    var settings = null, retrySettings = 3;
-    while (retrySettings > 0) {
-      try {
-        settings = await getGlobalSettings('genealogy', { nocache: true });
-        break;
-      } catch {
-        console.error("get settings error 'genealogy'");
-        retrySettings--;
-        if (retrySettings <= 0) {
-          break;
-        }
-        await sleep(1000);
-      }
+    // 读取首页设置：本地已有缓存（30min），缓存优先；读取失败用默认设置继续，不弹窗阻断
+    this.jsData.initDiag = [];
+    let settings = null;
+    try {
+      settings = await getGlobalSettings('genealogy');
+    } catch (e) {
+      console.warn('读取首页设置失败，使用默认设置:', e);
+      this.recordInitDiag('settings', e);
     }
+    settings = settings || {};
 
-    if (!settings) {
-      console.log("no setting");
-      wx.showModal({
-        title: '网络小故障',
-        content: '请重新进入小程序',
-        showCancel: false,
-        success() {
-          wx.reLaunch({
-            url: '/pages/genealogy/genealogy'
-          });
-        }
-      })
-      return
-    }
-    
+
     // 先把设置拿到
     this.jsData.catsStep = settings['catsStep'] || 1;
+    // 热度权重必须在 loadFilters 之前就位：它内部会 reloadCats，
+    // 晚一步设置的话首屏会按默认权重算 hot，和后面的排序对不上
+    this.jsData.hotRules = hotScore.resolveRules(settings);
     
     // 启动加载
     await Promise.all([
@@ -191,19 +202,27 @@ Page({
 
     this.setData({
       main_lower_threshold: settings['main_lower_threshold'],
-      adStep: settings['adStep'],
-      photoPopWeight: settings['photoPopWeight'] || 10
+      adStep: settings['adStep']
     });
 
     // tips 提示条：与广告交替穿插，纯本地洗牌，无需等待
     this.loadTips();
 
-    // 载入公告信息
+    // 载入公告信息（公告是锦上添花，失败不阻断首屏）
     this.newsModal = this.selectComponent("#newsModal");
-    await this.loadNews();
+    try {
+      await this.loadNews();
+    } catch (e) {
+      console.warn('加载公告失败:', e);
+    }
 
     // 设置广告ID
-    const ads = await getGlobalSettings('ads') || {};
+    let ads = {};
+    try {
+      ads = (await getGlobalSettings('ads')) || {};
+    } catch (e) {
+      console.warn('读取广告位设置失败:', e);
+    }
     this.setData({
       ad: {
         banner: ads.genealogy_banner
@@ -284,39 +303,81 @@ Page({
   },
 
   loadCatPhoto: async function (cat, index) {
-    const [photo, commentCount] = await Promise.all([
-      getAvatar(cat._id, { bestOnly: true }),
-      getCatCommentCount(cat._id)
-    ]);
+    const photo = await getAvatar(cat._id, { bestOnly: true });
     if (!photo) return;
-    
+
+    // 便利贴数已持久化在 cat.comment_count（服务端审核/删除时维护），
+    // 不必为单只猫再发一次统计查询
     this.setData({
       [`cats[${index}].photo`]: photo,
-      [`cats[${index}].comment_count`]: commentCount
+      [`cats[${index}].comment_count`]: Number(cat.comment_count) || 0
     });
   },
 
   onShow: function () {
     showTab(this);
+    this.refreshNewPhotoFlags();
+  },
+
+  // 从详情页返回后，刚看过的那只猫不该再顶着「新照片」标签。
+  // 只刷新标签、不动顺序：重排（或重算置顶表）会让列表在用户眼皮底下跳一格。
+  refreshNewPhotoFlags() {
+    const cats = this.data.cats;
+    if (!cats || !cats.length) return;
+    const updates = {};
+    let changed = false;
+    cats.forEach((c, i) => {
+      if (!c || !c.mphoto_new) return;
+      if (isNewPhotoCat(c)) return;
+      updates[`cats[${i}].mphoto_new`] = false;
+      changed = true;
+    });
+    if (changed) this.setData(updates);
   },
 
   loadRecognize: async function () {
-    const settings = await getGlobalSettings('recognize');
+    let settings;
+    try {
+      settings = await getGlobalSettings('recognize');
+    } catch (e) {
+      console.warn('读取识别入口设置失败:', e);
+      this.recordInitDiag('recognize', e);
+    }
     const showRecognize = settings && settings.showRecognizeBtn === true;
     this.setData({ showRecognize: !!showRecognize });
   },
 
+  // 首页入口：科普（五类内容已在同一页，不再带分类参数）
+  toScience() {
+    wx.navigateTo({ url: '/pages/news/sciDetail/sciDetail' });
+  },
+
+  toGallery() {
+    wx.navigateTo({ url: '/pages/gallery/gallery' });
+  },
+
+  toDashboard() {
+    wx.navigateTo({ url: '/pages/info/dashboard/dashboard' });
+  },
+
   loadFilters: async function (fcampus) {
-    const res = await loadFilter();
-    if (!res) {
-      wx.showModal({
-        title: '出错了...',
-        content: '请到关于页，清理缓存后重启试试~',
-        showCancel: false,
-      });
-      return false;
+    let res;
+    try {
+      res = await loadFilter();
+    } catch (e) {
+      console.warn('读取筛选配置失败:', e);
+      this.recordInitDiag('filter', e);
     }
-    
+    if (!res) {
+      // 首次打开没缓存又碰上网络抖动：用空筛选器继续加载首屏，不弹窗阻断
+      console.warn('筛选配置不可用，先按空筛选器加载');
+      this.recordInitDiag('filter', 'empty');
+      res = {};
+    }
+    const campuses = res.campuses || [];
+    const areas = res.area || [];
+    const colours = res.colour || [];
+
     const filters = [];
     
     // 校区过滤器
@@ -332,7 +393,7 @@ Page({
     };
     
     const classifier = {};
-    res.campuses.forEach(campus => {
+    campuses.forEach(campus => {
       classifier[campus] = {
         name: campus,
         items: [],
@@ -340,7 +401,7 @@ Page({
       };
     });
     
-    res.area.forEach(area => {
+    areas.forEach(area => {
       if (classifier[area.campus]) {
         classifier[area.campus].items.push(area);
       }
@@ -366,7 +427,7 @@ Page({
       name: '花色',
       category: [{
         name: '全部花色',
-        items: res.colour.map(name => ({ name })),
+        items: colours.map(name => ({ name })),
         all_active: true
       }]
     };
@@ -414,12 +475,55 @@ Page({
     this.newUserTip();
     this.setData({ filters });
     
-    // 确保加载猫咪数据
-    await this.reloadCats();
+    // 确保加载猫咪数据（失败不阻断页面其余初始化，页面给出错误态和重试）
+    try {
+      await this.reloadCats();
+    } catch (e) {
+      this.showLoadError(e);
+    }
+  },
+
+  recordInitDiag(stage, err) {
+    if (!this.jsData.initDiag) this.jsData.initDiag = [];
+    const msg = (err && (err.errMsg || err.message)) || String(err || 'empty');
+    this.jsData.initDiag.push(`${stage}:${msg}`);
+  },
+
+  showLoadError(err) {
+    const msg = (err && (err.errMsg || err.message)) || (typeof err === 'string' ? err : '查询失败');
+    console.warn('首页加载猫猫列表失败:', err);
+    const diag = (this.jsData.initDiag || []).join('；');
+    this.setData({
+      loading: false,
+      loadnomore: true,
+      loadError: diag ? `${msg}（${diag}）` : msg,
+    });
+    // 轻量提示，不再弹窗强制用户点确认
+    wx.showToast({ title: '加载失败，请下拉重试', icon: 'none' });
+  },
+
+  async retryLoadCats() {
+    this.jsData.initDiag = [];
+    this.setData({ loadError: '', loadnomore: false });
+    try {
+      await this.reloadCats();
+    } catch (e) {
+      this.showLoadError(e);
+    }
   },
 
   onReachBottom: async function () {
     await this.loadMoreCats();
+  },
+
+  // scroll-view 下拉刷新：清空列表重新加载（走 reloadCats 全量刷新）
+  async onPullDownRefresh() {
+    this.setData({ refreshing: true });
+    try {
+      await this.retryLoadCats();
+    } finally {
+      this.setData({ refreshing: false });
+    }
   },
 
   onShareAppMessage: function () {
@@ -444,12 +548,20 @@ Page({
   },
 
   checkNeedLoad() {
-    if (this.data.cats.length >= this.data.catsMax) {
+    // 用分页偏移判断，而不是渲染条数：缓存恢复的首屏条数不代表已经取到第几页
+    if ((Number(this.jsData.listOffset) || 0) >= this.data.catsMax) {
       this.setData({ loadnomore: true });
       this.jsData.pageLoadingLock = false;
       return false;
     }
     return true;
+  },
+
+  // 首屏列表缓存：只缓存「无筛选条件、无搜索词」的默认列表，
+  // 条件一变就换 key，绝不会把 A 条件下的列表显示到 B 条件下。
+  // 只存第一页，二次进入先秒开，随后网络结果整体覆盖。
+  _catListKey() {
+    return `catlist:${this.getFCampusStr()}:${this.data.sort_key || 'default'}`;
   },
 
   async reloadCats() {
@@ -466,8 +578,15 @@ Page({
     // 重置图片尺寸缓存，避免同尺寸图片被防重入跳过导致 panDistance 不重新计算
     this.jsData.imageSizeMap = {};
 
+    // 分页偏移独立于渲染条数：缓存恢复的首屏会被第一页结果整页覆盖，
+    // 若拿 cats.length 当偏移就会重复取到缓存那几条
+    this.jsData.listOffset = 0;
+    const canCache = !this.data.filters_search && Number(this.data.filters_count) === 0;
+    this.jsData.listCacheKey = canCache ? this._catListKey() : null;
+    const cached = this.jsData.listCacheKey ? cache.getCacheItem(this.jsData.listCacheKey) : null;
+
     this.setData({
-      cats: [],
+      cats: (cached && Array.isArray(cached.cats)) ? cached.cats : [],
       loading: false,
       expandedCatIndex: -1,
       // 列表清空后自然回到顶部（scroll-top 可能本来就是 0、不会触发滚动事件），通知搜索栏展开
@@ -499,29 +618,26 @@ Page({
       const step = this.jsData.catsStep;
       const query = await this.fGet();
       const sortKey = this.data.sort_key || 'default';
+      // 分页偏移用独立的 listOffset，而不是当前渲染的条数：
+      // 从缓存恢复的首屏会被第一页结果整页覆盖，用 cats.length 会整页重复。
+      const offset = Number(this.jsData.listOffset) || 0;
       
       let new_cats;
       if (sortKey === 'notes') {
-        // 留言数没有持久化字段：先算出完整的有序 id 列表，再按页切片取回文档
-        const order = await this.getNotesOrder(query);
-        new_cats = await this.fetchCatsByIds(order.slice(cats.length, cats.length + step));
+        // 便利贴数已持久化在 cat.comment_count（服务端审核/删除时维护），直接交给数据库排序。
+        // 同分按最近照片时间兜底，否则同分猫的先后每次刷新都在变。
+        new_cats = await this.findCatPage(query, { comment_count: -1, mphoto: -1 }, offset, step);
       } else if (sortKey === 'popularity') {
-        // 热力值要与卡片上显示的数字一致（复合分），同样先算序再切片
+        // 热力值含时间衰减（exp），数据库排不了表达式，一律按公式本地算序。
+        // 好处是权重改了立刻生效、也不依赖服务端预计算的 hot_score（定时任务停摆也不会排错）。
         const order = await this.getPopOrder(query);
-        new_cats = await this.fetchCatsByIds(order.slice(cats.length, cats.length + step));
+        new_cats = await this.fetchCatsByIds(order.slice(offset, offset + step));
       } else if (sortKey === 'default') {
-        // 「推荐」：先取全部命中 id 洗牌，再按页切片。catsStep 为 1 时页内只有 1 只、
-        // 页内打乱不起作用，首屏第一只会永远固定成「最近有照片 + 人气最高」那只；
-        // 全量洗牌才能做到每次打开第一只都不同，同时保证翻页不重复。
-        const order = await this.getRandomOrder(query);
-        new_cats = await this.fetchCatsByIds(order.slice(cats.length, cats.length + step));
+        // 新照片置顶 + 其余随机环绕分页
+        new_cats = await this.findDefaultPage(query, offset, step);
       } else {
-        let { result } = await app.cloud.db.collection('cat').find(query, {
-          sort: SORT_SPECS[sortKey] || DEFAULT_SORT,
-          skip: cats.length,
-          limit: step
-        });
-        new_cats = result || [];
+        // 'newphoto' / 'photos' / 'create_time' 都能直接交给数据库
+        new_cats = await this.findCatPage(query, SORT_SPECS[sortKey] || DEFAULT_SORT, offset, step);
       }
       
       if (this.jsData.loadingLock !== nowLoadingLock) {
@@ -539,33 +655,46 @@ Page({
       }
       
       const today = new Date();
+      const nowMs = today.getTime();
+      const rules = this.jsData.hotRules || hotScore.DEFAULTS;
       new_cats.forEach(d => {
         d.photo = undefined; // 首图稍后由 loadCatPhoto 按需拉取
+        // 卡片上的热力值，和「热力值」排序用的是同一个函数，保证数字与顺序一致
+        d.hot = hotScore.computeHot(d, rules, nowMs);
         // 卡片上花色单独成胶囊，特征行只放其余描述
         d.traits_string = [].concat(d.characteristics || []).filter(Boolean).join('，'); // 可能是数组也可能是字符串
         d.trait_text = d.traits_string;
         
         if (d.mphoto) {
           const modified_date = new Date(d.mphoto);
-          const delta_days = (today - modified_date) / (1000 * 3600 * 24);
-          d.mphoto_new = delta_days < 7;
           d.mphoto_ago = formatShortDate(modified_date, today);
-          
-          const visit_date = getVisitedDate(d._id);
-          if (visit_date >= modified_date) {
-            d.mphoto_new = false;
-          }
+          // 与「新照片置顶」共用同一个判定：7 天内 + 没在照片更新后点进去看过
+          d.mphoto_new = isNewPhotoCat(d);
         } else {
           d.mphoto_new = false;
         }
       });
       
-      const updatedCats = [...cats, ...new_cats];
+      // 首屏覆盖时把缓存里已有的头像签回新对象：否则缓存刚显示出来，
+      // 又因为 photo 被置空重新拉一遍，图片会闪一下
+      if (offset === 0 && cats && cats.length) {
+        const prevPhoto = new Map();
+        cats.forEach(c => { if (c && c.photo) prevPhoto.set(c._id, c.photo); });
+        if (prevPhoto.size) new_cats.forEach(c => { if (prevPhoto.has(c._id)) c.photo = prevPhoto.get(c._id); });
+      }
+
+      const updatedCats = offset === 0 ? new_cats : [...cats, ...new_cats];
+      this.jsData.listOffset = offset + new_cats.length;
       await this.setData({
         cats: updatedCats,
         loading: false,
-        loadnomore: updatedCats.length === this.data.catsMax
+        loadnomore: this.jsData.listOffset >= this.data.catsMax
       });
+
+      // 首屏落盘：下次进入同一条件下先渲染这一屏，再被网络结果覆盖
+      if (offset === 0 && this.jsData.listCacheKey && new_cats.length) {
+        cache.setCacheItem(this.jsData.listCacheKey, { cats: updatedCats, max: this.data.catsMax }, 5 / 60);
+      }
 
       await this.loadCatsPhoto();
     } finally {
@@ -590,15 +719,105 @@ Page({
     return ids.map(id => map.get(id)).filter(Boolean);
   },
 
-  // 本地算序得到的 id 列表是「某一次筛选 + 某一个排序」的快照，条件一变就必须重算
+  // 本地算序得到的 id 列表是「某一次筛选 + 某一个排序」的快照，条件一变就必须重算。
+  // 随机推荐用的不是 id 列表而是随机起点，条件一变同样要重抽，
+  // 否则换了筛选还在沿用上一批结果的起点，翻页顺序会看起来很奇怪。
   clearOrderCache() {
-    this.jsData.notesOrder = null;
     this.jsData.popOrder = null;
-    this.jsData.randomOrder = null;
+    this.jsData.randomStart = undefined;
+    // 置顶表也跟着条件重算：换了筛选/排序，新照片的集合就不是同一批了
+    this.jsData.pinnedPromise = null;
+    this.jsData.pinnedNewCats = [];
   },
 
-  // 取回筛选命中的全部猫（只取排序列），供本地算序用。按实际返回条数推进 skip：
-  // 不能按「不足 PAGE 就停」，服务端对 limit 的上限可能比 PAGE 更小，那样会跳着漏数据
+  // 单页查询：几种排序都走这里，避免每处重复拼一遍 find 选项
+  async findCatPage(query, sort, skip, limit) {
+    const { result } = await app.cloud.db.collection('cat').find(query, { sort, skip, limit });
+    return result || [];
+  },
+
+  // 随机推荐：按 _id 稳定排序，从随机起点开始按页取，到底后回绕到头部继续。
+  // 起点在 reloadCats 时重抽，所以每次进入列表第一只都不同；同一次浏览内起点不变，
+  // 翻页不会重复。相比全量取回再洗牌，这里只取当前页。
+  // 权衡：顺序不再是「全局打乱」，而是从随机位置开始的一段顺排。首页一次只看 1 只，
+  // 「每次打开第一只不同」这个目的已经达到，却省掉了整表读取和内存洗牌。
+  // total 由调用方传：默认档要扣掉置顶的猫，否则置顶猫会在随机段里再出现一次。
+  async findRandomPage(query, offset, limit, totalArg) {
+    const total = Number(totalArg) || 0;
+    if (!total) return [];
+    if (this.jsData.randomStart === undefined) {
+      this.jsData.randomStart = Math.floor(Math.random() * total);
+    }
+    const start = (this.jsData.randomStart + offset) % total;
+    const want = Math.min(limit, total);
+    const first = await this.findCatPage(query, { _id: 1 }, start, want);
+    const missing = want - first.length;
+    if (missing <= 0) return first;
+    // 回绕补齐：first 取到末尾、head 从头部开始，两段不会重叠
+    const head = await this.findCatPage(query, { _id: 1 }, 0, missing);
+    return first.concat(head);
+  },
+
+  // 默认档：有新照片的猫置顶，其余保持随机环绕分页。
+  // 置顶表是「每台设备各自算」的（依赖本地访问记录），只能在客户端筛，
+  // 所以先用数据库粗筛出窗口内有照片的猫，再用 isNewPhotoCat 精筛。
+  async loadPinnedNewCats(query) {
+    if (!query || typeof query !== 'object') return [];
+    // 日期条件只能写 {$date: ISO}（见 utils/dateQuery）：直接传 Date / ISO 字符串 /
+    // 毫秒数都会被当成类型不匹配，静默返回 0 条 —— 置顶会「看起来永远没有新照片」。
+    const sinceCond = { mphoto: gte(new Date(Date.now() - NEW_PHOTO_DAYS * DAY_MS)) };
+    try {
+      const { result } = await app.cloud.db.collection('cat').find(
+        { $and: [query, sinceCond] },
+        { projection: { _id: 1, mphoto: 1 }, limit: PINNED_MAX }
+      );
+      const list = (result || []).filter(isNewPhotoCat);
+      list.sort((a, b) => {
+        const ta = new Date(a.mphoto).getTime() || 0;
+        const tb = new Date(b.mphoto).getTime() || 0;
+        return tb - ta;
+      });
+      return list.map(c => c._id);
+    } catch (e) {
+      // 置顶失败不该把首页搞挂，退化成纯随机
+      console.warn('[loadPinnedNewCats] 置顶列表获取失败，退化为纯随机:', e);
+      return [];
+    }
+  },
+
+  // 置顶表在一次浏览内是快照：滚动/翻页期间不重算，否则用户看过一只猫、
+  // 下次进页面它就掉出置顶表，已渲染的列表会塌一格、分页偏移跟着错位。
+  async ensurePinned(query) {
+    if (!this.jsData.pinnedPromise) {
+      this.jsData.pinnedPromise = this.loadPinnedNewCats(query)
+        .then(list => { this.jsData.pinnedNewCats = list; return list; })
+        .catch(() => { this.jsData.pinnedNewCats = []; return []; });
+    }
+    return this.jsData.pinnedPromise;
+  },
+
+  async findDefaultPage(query, offset, limit) {
+    const pinned = await this.ensurePinned(query);
+    const head = pinned.slice(offset, offset + limit);
+    const restNeed = limit - head.length;
+    if (restNeed <= 0) return this.fetchCatsByIds(head);
+
+    // 随机段要跳过已经置顶过的那些猫：偏移扣掉置顶数量，池子也扣掉
+    const restOffset = Math.max(0, offset + head.length - pinned.length);
+    const poolTotal = Math.max(0, (Number(this.data.catsMax) || 0) - pinned.length);
+    const restQuery = pinned.length
+      ? { $and: [query, { _id: { $nin: pinned } }] }
+      : query;
+    const rest = await this.findRandomPage(restQuery, restOffset, restNeed, poolTotal);
+    if (!head.length) return rest;
+    const headCats = await this.fetchCatsByIds(head);
+    return headCats.concat(rest);
+  },
+
+  // 取回筛选命中的全部猫（只取排序列）。「热力值」排序需要全量算序才用得上，
+  // 默认档与其余几档都不会走到这里。
+  // 按实际返回条数推进 skip：不能按「不足 PAGE 就停」，服务端对 limit 的上限
+  // 可能比 PAGE 更小，那样会跳着漏数据
   async fetchAllCatsForOrder(query, projection) {
     const PAGE = 1000;
     const cats = [];
@@ -618,44 +837,22 @@ Page({
     return cats;
   },
 
-  // 留言数排序：cat 上没有持久化的便利贴计数字段，只能现算一次完整顺序，分页时按 id 切片复用
-  async getNotesOrder(query) {
-    if (this.jsData.notesOrder) return this.jsData.notesOrder;
-
-    // 1) 取回所有符合筛选条件的猫（只取排序列），量大时分批
-    const cats = await this.fetchAllCatsForOrder(query, { _id: 1, mphoto: 1 });
-
-    // 2) 统计便利贴数，口径与卡片上显示的数字一致
-    const tally = await getCatCommentCounts(cats.map(c => c._id));
-
-    // 3) 留言多的在前，同分按最近照片时间兜底，否则同分猫的先后每次刷新都在变
-    const scored = cats.map(c => ({
-      id: c._id,
-      n: tally.get(c._id) || 0,
-      t: c.mphoto || ''
-    }));
-    scored.sort((a, b) => b.n - a.n || (a.t < b.t ? 1 : a.t > b.t ? -1 : 0));
-
-    this.jsData.notesOrder = scored.map(s => s.id);
-    return this.jsData.notesOrder;
-  },
-
-  // 热力值排序：页面显示的是 popularity + photo_count_total × photoPopWeight 的复合分
-  // （genealogy.wxml / detailCat.wxml 同一个公式）。只按 popularity 排会出现
-  // 「照片多但点击少的猫排在前面、卡片数字却更小」的错乱，所以这里必须用同一个和值。
-  // 权重来自页面设置，与展示端同源，管理员改了也不会两边不一致。
+  // 热力值本地算序：公式见 utils/hotScore.js（含时间衰减，数据库排不了，只能本地算）。
+  // 卡片上显示的数字也是这个函数算的，两者必须同源 —— 否则会出现
+  // 「排在前面但卡片数字更小」的错乱。
   async getPopOrder(query) {
     if (this.jsData.popOrder) return this.jsData.popOrder;
-    const weight = Number(this.data.photoPopWeight) || 10;
+    const rules = this.jsData.hotRules || hotScore.DEFAULTS;
 
     const cats = await this.fetchAllCatsForOrder(query, {
-      _id: 1, mphoto: 1, popularity: 1, photo_count_total: 1
+      _id: 1, mphoto: 1, create_time: 1, popularity: 1,
+      photo_count_total: 1, photo_count_best: 1, comment_count: 1, like_count: 1
     });
 
+    const now = Date.now();
     const scored = cats.map(c => ({
       id: c._id,
-      // 字段可能缺失或是字符串（历史数据），统一按数字处理
-      s: (Number(c.popularity) || 0) + (Number(c.photo_count_total) || 0) * weight,
+      s: hotScore.computeHot(c, rules, now),
       t: c.mphoto || ''
     }));
     // 同分按最近照片时间兜底，否则同分猫的先后每次刷新都在变
@@ -665,36 +862,18 @@ Page({
     return this.jsData.popOrder;
   },
 
-  // 默认「推荐」排序：取全部命中 id，本地洗牌成随机顺序并缓存，翻页按 id 切片复用。
-  // 不能靠每页打乱——catsStep 为 1 时页内只有 1 只，打乱未生效，第一只永远是固定那只。
-  async getRandomOrder(query) {
-    if (this.jsData.randomOrder) return this.jsData.randomOrder;
-    const cats = await this.fetchAllCatsForOrder(query, { _id: 1 });
-    const ids = shuffle(cats.map(c => c._id));
-    this.jsData.randomOrder = ids;
-    return ids;
-  },
-
   async loadCatsPhoto() {
     const nowLoadingLock = this.jsData.loadingLock;
     const cats = this.data.cats;
     
     const cat2photos = {};
-    const cat2commentCount = {};
-    
-    // 批量：只对还没有照片的猫，一次性拿头像（getAvatar 多猫返回数组，按 needPhotoIds 顺序）+ 评论数（getCatCommentCounts 返回 Map）
-    // 从原来的每猫 2 次单猫查询（2N 条 DB 往返）收敛到 2 次批量查询。
+
+    // 只对还没有照片的猫批量拿头像（getAvatar 多猫返回数组，按 needPhotoIds 顺序）。
+    // 便利贴数已随 cat 文档返回，不再为整页猫额外查一遍 comment。
     const needPhotoIds = cats.filter(c => c.photo === undefined).map(c => c._id);
-    const [avatars, commentCountMap] = await Promise.all([
-      needPhotoIds.length ? getAvatar(needPhotoIds, { bestOnly: true }) : [],
-      needPhotoIds.length ? getCatCommentCounts(needPhotoIds) : new Map(),
-    ]);
+    const avatars = needPhotoIds.length ? await getAvatar(needPhotoIds, { bestOnly: true }) : [];
     needPhotoIds.forEach((id, idx) => {
-      const photo = avatars[idx];
-      if (photo) {
-        cat2photos[id] = photo;
-        cat2commentCount[id] = commentCountMap.get(id) || 0;
-      }
+      if (avatars[idx]) cat2photos[id] = avatars[idx];
     });
     
     if (this.jsData.loadingLock !== nowLoadingLock) return false;
@@ -706,7 +885,6 @@ Page({
     cats.forEach((c, i) => {
       if (cat2photos[c._id]) {
         updates[`cats[${i}].photo`] = cat2photos[c._id];
-        updates[`cats[${i}].comment_count`] = cat2commentCount[c._id];
         hasUpdate = true;
       }
     });
@@ -751,6 +929,17 @@ Page({
       }
     }
     this.setData(update);
+  },
+
+  // 卡片图加载失败（COS 签名过期 / 网络异常）时兜底到本地占位图，
+  // 避免首页出现空白或裂图。只在图片 src 仍是 COS 链接时才替换，防止二次触发死循环。
+  bindImageError(e) {
+    const idx = e.currentTarget.dataset.index;
+    const cat = this.data.cats && this.data.cats[idx];
+    if (!cat || !cat.photo) return;
+    const cur = cat.photo.photo_compressed || cat.photo.photo_id || '';
+    if (!cur || !cur.includes('myqcloud.com')) return;
+    this.setData({ [`cats[${idx}].photo.photo_compressed`]: '/pages/public/images/info/btn/cat_head.png' });
   },
 
   clickRecognize(e) {
@@ -871,6 +1060,11 @@ Page({
     this.setFilters(this.data.filters, { filters_show: true, filterTop, sort_pick: this.data.sort_key });
   },
 
+  // collapseNav.wxs 通知：tabBar 收起 / 展开（方向在渲染层算好，这里只 setData 到 tabBar）
+  onTabBarCollapse: function ({ collapsed }) {
+    setTabBarCollapsed(this, collapsed);
+  },
+
   // collapseNav.wxs 回报搜索栏最终是否收起
   onNavState: function ({ collapsed }) {
     this.jsData.navCollapsed = collapsed;
@@ -964,14 +1158,23 @@ Page({
     this.setData({ ...extra, filters, filters_tab_counts, campus_on }, () => this.fitFilterBody());
   },
 
-  // 内容区高度跟着当前页签的内容走，配合 CSS 的 height 过渡平滑伸缩；超过 max-height 时由 CSS 截住、内部滚动
+  // 内容区高度跟着当前页签的内容走，配合 CSS 的 height 过渡平滑伸缩；超过 max-height 时由 CSS 截住、内部滚动。
+  // 同时量一下容器的 max-height：内容放得下就关掉 scroll-y，否则 iOS 上「本来不用滚」的面板
+  // 也会吃掉一次滑动，想关面板得先空滑一下，手感像卡住。
   fitFilterBody: function () {
     if (!this.data.filters_show) return;
-    this.createSelectorQuery().select('.filter-body-inner').boundingClientRect(rect => {
-      if (rect && rect.height && rect.height !== this.data.filterBodyH) {
-        this.setData({ filterBodyH: rect.height });
+    const query = this.createSelectorQuery();
+    query.select('.filter-body-inner').boundingClientRect();
+    query.select('.filter-body-wrap').fields({ computedStyle: ["max-height"] });
+    query.exec(([rect, wrap]) => {
+      if (!rect || !rect.height) return;
+      const maxH = wrap ? parseFloat(wrap["max-height"]) : NaN;
+      // max-height 为 none / 取不到时无法判断，按「可能需要滚」处理
+      const filterBodyScroll = !(maxH > 0) || rect.height > maxH + 1;
+      if (rect.height !== this.data.filterBodyH || filterBodyScroll !== this.data.filterBodyScroll) {
+        this.setData({ filterBodyH: rect.height, filterBodyScroll });
       }
-    }).exec();
+    });
   },
 
   // 面板里点选项：data-cat 为分类下标，data-item 为分类内选项下标（缺省表示点分类本身）
@@ -1167,13 +1370,21 @@ Page({
     if (search) {
       const searchTerms = search.trim().split(' ');
       const regexPattern = searchTerms.map(term => `.*${term}.*`).join('|');
-      
-      conditions.push({
-        $or: [
-          { name: { $regex: regexPattern } },
-          { nickname: { $regex: regexPattern } }
-        ]
-      });
+      const nameMatch = [
+        { name: { $regex: regexPattern } },
+        { nickname: { $regex: regexPattern } }
+      ];
+      // 含字母的词额外比对拼音首字母（cat.name_py 由服务端在改名时重建）：
+      // 输入 mm 能找到「咪咪」。纯中文输入不加这条，否则「咪」的首字母 m
+      // 会把所有 m 开头的猫一起拉进来，结果反而更差。
+      const pyTerms = searchTerms
+        .filter(term => /[a-zA-Z]/.test(term))
+        .map(term => `.*${term.toLowerCase()}.*`);
+      if (pyTerms.length) {
+        nameMatch.push({ name_py: { $regex: pyTerms.join('|') } });
+      }
+
+      conditions.push({ $or: nameMatch });
     }
     
     // 检查是否有用户定义的过滤条件
@@ -1194,7 +1405,7 @@ Page({
       const value = config.cat_status_adopt.indexOf(config.cat_status_adopt_target);
       conditions.push({ adopt: value });
     } else if (this.data.hero_mode === 'new') {
-      conditions.push({ create_time: { $gte: this.getMonthStartISO() } });
+      conditions.push({ create_time: { $gte: this.getMonthStartCond() } });
     }
 
     // 添加软删除过滤条件
@@ -1343,9 +1554,12 @@ Page({
     this.setData({ adopt_count });
   },
 
-  getMonthStartISO() {
+  // 日期条件必须写成 Extended JSON 的 {$date: ISO}：直接传 ISO 字符串或毫秒数字，
+  // 服务端按类型不匹配处理，静默返回 0 条（2026-12-12 实测：两种写法命中都是 0）。
+  getMonthStartCond() {
     const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    return { $date: start.toISOString() };
   },
 
   async loadStats() {
@@ -1359,7 +1573,7 @@ Page({
     const [adoptRes, totalRes, newRes] = await Promise.all([
       app.cloud.db.collection('cat').count({ adopt: value, deleted: { $ne: 1 } }),
       app.cloud.db.collection('cat').count({ deleted: { $ne: 1 } }),
-      app.cloud.db.collection('cat').count({ create_time: { $gte: this.getMonthStartISO() }, deleted: { $ne: 1 } })
+      app.cloud.db.collection('cat').count({ create_time: { $gte: this.getMonthStartCond() }, deleted: { $ne: 1 } })
     ]);
     const stats = {
       adopt_count: adoptRes.result || 0,
@@ -1408,26 +1622,43 @@ Page({
 
   async loadNews() {
     if (!await checkCanShowNews()) return;
-    
-    const { result: newsList } = await app.cloud.db.collection('news').find({ 
-      setNewsModal: true 
-    }, { sort: { date: -1 } });
-    
+
+    // 公告是锦上添花：任何一步失败都只是「这次不弹」，不能把首页首屏带崩
+    let newsList = [];
+    try {
+      const { result } = await app.cloud.db.collection('news').find({
+        setNewsModal: true
+      }, { sort: { date: -1 } });
+      newsList = result || [];
+    } catch (err) {
+      console.warn('[loadNews] 读取公告失败', err);
+      return;
+    }
+
     if (newsList.length) newsList[0].sdate = formatShortDate(newsList[0].date);
     this.setData({ newsList });
     if (!newsList.length) return;
-    
+
+    // 封面签名失败只影响那张图，卡片本身照常弹
     let newsImage = "";
-    if (newsList[0].coverPath) {
-      newsImage = await signCosUrl(newsList[0].coverPath);
-    } else if (newsList[0].photosPath?.length) {
-      newsImage = await signCosUrl(newsList[0].photosPath[0]);
+    try {
+      if (newsList[0].coverPath) {
+        newsImage = await signCosUrl(newsList[0].coverPath);
+      } else if (newsList[0].photosPath?.length) {
+        newsImage = await signCosUrl(newsList[0].photosPath[0]);
+      }
+    } catch (err) {
+      console.warn('[loadNews] 封面签名失败，公告不带图', err);
     }
-    
+
     this.setData({ newsImage });
 
     // 关联猫猫（选填）
-    await this.loadNewsCat(newsList[0]);
+    try {
+      await this.loadNewsCat(newsList[0]);
+    } catch (err) {
+      console.warn('[loadNews] 关联猫猫加载失败', err);
+    }
 
     if (!this.checkNewsVisited()) {
       this.newsModal.showNewsModal();
@@ -1479,15 +1710,22 @@ Page({
     });
   },
   
+  // 「这篇公告看过没」按公告 id 记在本地，**不走 cache**：
+  // 已读是设备级状态，看过就该一直算看过，换了新公告（id 变了）才重新弹。
+  // 原来用 cache.setCacheItem(..., cacheTime.genealogyNews) 而那个值是 0，
+  // setMinutes(+0) 把 expire_date 定成写入那一刻 → 下一次读立刻判过期，
+  // 等于没写，于是每次进首页都弹。
   checkNewsVisited() {
     const news_id = this.data.newsList[0]?._id;
-    return news_id ? cache.getCacheItem(`visit-news-${news_id}`) : false;
+    if (!news_id) return false;
+    // 老版本可能留下过 {item, expire_date} 的结构，读到也当作已读
+    return !!wx.getStorageSync(`visit-news-${news_id}`);
   },
-  
+
   setNewsVisited() {
     const news_id = this.data.newsList[0]?._id;
     if (news_id) {
-      cache.setCacheItem(`visit-news-${news_id}`, true, cache.cacheTime.genealogyNews);
+      wx.setStorageSync(`visit-news-${news_id}`, true);
     }
   },
 

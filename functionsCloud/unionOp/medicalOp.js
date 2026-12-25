@@ -4,7 +4,8 @@ const isManagerHandler = require('./isManager.js')
 const deleteCosFilesHandler = require('./deleteCosFiles.js')
 
 // 记录类型：vaccine 疫苗 / sterilize 绝育 / clinic 就诊 / deworm 驱虫 / injury 伤病 / other 其他
-const MEDICAL_TYPES = ['vaccine', 'sterilize', 'clinic', 'deworm', 'injury', 'other']
+// 清单放在 _medicalTypes.js，新猫申请建档时也读同一份，避免两边漂移
+const { MEDICAL_TYPES } = require('./_medicalTypes.js')
 
 // 医疗记录照片上限（所有类型通用）
 const MAX_PHOTOS = 3
@@ -242,3 +243,7 @@ module.exports = async (ctx) => {
 
   return { msg: '未知操作', result: false }
 }
+
+// 新猫审核通过时会把申请里带的医疗记录批量落库，落完得按同一套规则重算绝育状态
+// （cat.sterilized / sterilized_time 的唯一可信来源就是 sterilize 记录的最早日期）。
+module.exports.syncSterilization = syncSterilization

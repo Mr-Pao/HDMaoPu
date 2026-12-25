@@ -1,0 +1,9 @@
+{
+  "usingComponents": {
+    "no-auth": "/components/noAuth/noAuth",
+    "popup": "/components/popup/popup",
+    "popup-header": "/components/popupHeader/popupHeader"
+  },
+  "navigationBarTitleText": "新猫审核",
+  "enablePullDownRefresh": true
+}

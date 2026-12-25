@@ -49,6 +49,7 @@ Page({
     wx.showLoading({
       title: '加载中...',
     });
+    try {
     var userSearch = this.data.userSearch;
     var query = {};
     if (userSearch) {
@@ -82,6 +83,12 @@ Page({
       users: users
     });
     loading = false;
+    } catch (e) {
+      wx.showToast({ title: '用户加载失败', icon: 'none' });
+    } finally {
+      loading = false;
+      wx.hideLoading();
+    }
   },
 
   async signUserAvatars(users) {
@@ -179,7 +186,7 @@ Page({
         item_id: editingUser._id,
         data: { manager, role },
       });
-      if (res.ok && res.n === 1) {
+      if (res && res.ok !== false) {
         const index = this.data.users.findIndex(user => user._id === editingUser._id);
         if (index !== -1) {
           this.setData({

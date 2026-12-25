@@ -136,7 +136,6 @@ Page({
       ]);
 
       // 为权重计算准备二级关系列表（仅统计数量，详情在展开时懒加载）
-      const firstLevelIdsSet = new Set(ids.concat(center?._id ? [center._id] : []));
       firstCats.forEach(cat => {
         if (!cat) return;
         const raw = Array.isArray(cat.relations) ? cat.relations : [];
@@ -357,6 +356,8 @@ Page({
   },
 
   async expandNode(parentNode) {
+    const expandId = (this._expandRequestId || 0) + 1;
+    this._expandRequestId = expandId;
     // 1) 提取一级节点与连线
     let cleanNodes = this.data.nodes.filter(n => !n.isChild);
     let cleanLines = this.data.lines.filter(l => l.level !== 2);
@@ -389,6 +390,7 @@ Page({
 
     // 计算二级节点 (扇形 + 截断)
     let childrenList = await this.ensureChildren(parentNode.id);
+    if (expandId !== this._expandRequestId) return;
     if (!childrenList || childrenList.length === 0) {
       // 更新被点击的一级节点位置为弹射后坐标，其他取消高亮
       const updatedNodes = cleanNodes.map(n => {
@@ -581,6 +583,7 @@ Page({
   },
 
   resetView() {
+    this._expandRequestId = (this._expandRequestId || 0) + 1;
     // 1) 还原节点位置到 _originX/_originY
     const cleanNodes = this.data.nodes
       .filter(n => !n.isChild)

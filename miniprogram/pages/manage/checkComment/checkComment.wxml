@@ -14,7 +14,7 @@
   </scroll-view>
   <view class="tip" wx:if="{{!pendingCount}}">没有待审核的便利贴啦~</view>
   <view class="tip" wx:elif="{{!campus_list[active_campus]}}">请在上方选择一个校区</view>
-  <block wx:for="{{campus_list[active_campus]}}" wx:key="_id" wx:if="{{index < 20}}">
+  <block wx:for="{{campus_list[active_campus]}}" wx:key="_id">
     <view class='review-card'>
       <view class="info">
         <view class="review-heading">

@@ -1,51 +1,135 @@
-/* miniprogram/pages/science/sciDetail/sciDetail.wxss */
-
-swiper {
-  width: 692rpx;
-  height: 261rpx;
-  margin: 20rpx 29rpx;
-  border-radius: 15rpx;
-  overflow: hidden;
-}
-
-swiper image {
-  width: 692rpx;
-  height: 261rpx;
-  border-radius: 15rpx;
-}
-
-/* 下面是qna环节 */
-.qna {
-  width: 692rpx;
-  margin: 30rpx 29rpx;
-  border-radius: 15rpx;
-  font-size: 30rpx;
-  /* background-color: rgb(229,229,229); */
-  border: 3rpx solid var(--color-primary);
-  padding: 30rpx;
+/* miniprogram/pages/news/sciDetail/sciDetail.wxss */
+page {
+  min-height: 100vh;
+  padding-bottom: calc(var(--space-xl) + env(safe-area-inset-bottom));
   box-sizing: border-box;
+  background-color: var(--dk-bg);
 }
 
-.qna .question {
-  text-align: center;
+/* ═══ 分类分块 ═══ */
+.sci-group {
+  padding: 0 var(--space-lg);
+  margin-top: var(--space-md);
 }
 
-.qna .answer {
-  height: 0;
-  font-size: 26rpx;
-  line-height: 40rpx;
+.sci-g-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  padding: 0 4rpx var(--space-sm);
+}
+
+.sci-g-idx {
+  font-size: 20rpx;
+  font-weight: 700;
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+  border-radius: var(--radius-pill);
+  padding: 4rpx 12rpx;
+}
+
+.sci-g-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 32rpx;
+  font-weight: 800;
+  letter-spacing: -0.6rpx;
+  color: var(--dk-text);
+}
+
+.sci-g-count {
+  font-size: 22rpx;
+  color: var(--dk-text-3);
+}
+
+/* ═══ 问答：默认收起，点开看答案 ═══ */
+.qna {
+  margin-bottom: var(--space-sm);
+  padding: var(--space-md) var(--space-lg);
+  border: 2rpx solid transparent;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-hairline);
+  box-sizing: border-box;
+  transition: border-color var(--duration-fast) ease;
+}
+
+.q-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+
+.q-t {
+  flex: 1;
+  min-width: 0;
+  font-size: 28rpx;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--color-black-light);
+}
+
+.q-arrow {
+  flex: 0 0 auto;
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  color: var(--dk-text-3);
+  transition: transform var(--duration-fast) ease;
+}
+
+.qna.active .q-arrow {
+  transform: rotate(90deg);
+  color: var(--color-primary);
+}
+
+/* 答：收起高度 0，展开用 max-height 过渡（内容再长也不会被截断） */
+.q-a {
+  max-height: 0;
+  margin-top: 0;
   overflow: hidden;
+  font-size: 26rpx;
+  line-height: 1.7;
+  color: var(--dk-text-2);
+  white-space: pre-wrap;
+  transition: max-height var(--duration-base) var(--ease-out), margin-top var(--duration-base) var(--ease-out);
 }
 
 .qna.active {
-  border: 5rpx solid var(--color-primary);
+  border-color: var(--color-primary-light);
 }
 
-.qna.active .question {
-  font-weight: bold;
+.qna.active .q-t {
+  font-weight: 700;
+  color: var(--dk-text);
 }
 
-.qna.active .answer {
-  height: auto;
-  margin-top: 20rpx;
+.qna.active .q-a {
+  max-height: 2000rpx;
+  margin-top: var(--space-sm);
+}
+
+/* ═══ 加载 / 空态 ═══ */
+.sci-loading {
+  padding: var(--space-xl) 0;
+  text-align: center;
+}
+
+.sci-loading image {
+  width: 165.9rpx;
+  height: 90.3rpx;
+}
+
+.sci-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-xl) var(--space-lg);
+  font-size: 24rpx;
+  color: var(--dk-text-3);
+}
+
+.sci-empty .emptyImg {
+  width: 100%;
+  height: 100rpx;
+  margin-bottom: var(--space-md);
 }

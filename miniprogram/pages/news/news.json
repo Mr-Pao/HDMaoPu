@@ -4,5 +4,9 @@
     "cat-chip": "/components/catChip/catChip"
   },
   "navigationBarTitleText": "猫抓板",
-  "enablePullDownRefresh": true
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "backgroundColor": "#f7f6f4",
+  "backgroundColorTop": "#f7f6f4",
+  "backgroundColorBottom": "#f7f6f4"
 }

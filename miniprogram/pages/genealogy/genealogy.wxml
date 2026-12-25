@@ -3,11 +3,15 @@
 <!-- 滚过阈值后把搜索栏收进胶囊那一行 -->
 <wxs src="./collapseNav.wxs" module="nav" />
 
+<!-- 列表图走 COS 缩略图：原图平均 300KB，而卡片图只有 130pt，白下 2/3 的字节 -->
+<wxs src="/utils/cosThumb.wxs" module="th" />
+
 <!-- 根节点挂着按胶囊位置算出的尺寸变量（--nav-bottom、--search-top、--search-area） -->
 <view class='genealogy-root' style='{{navVars}}'>
 
-<!-- 自定义导航栏：小程序名字靠左，和胶囊同一行 -->
+<!-- 自定义导航栏：小程序名字靠左，和胶囊同一行；滚动后淡入磨砂材质（.bar-material 见 app.wxss） -->
 <view class='nav-bar'>
+  <view class='bar-material'><view class="bm-blur1"></view><view class="bm-blur2"></view><view class="bm-blur3"></view><view class="bm-tint"></view></view>
   <view class='nav-l'>
     <text class='nav-k'>MAOPU / CAMPUS CAT</text>
     <text class='nav-t'>{{text_cfg.app_name}}</text>
@@ -53,7 +57,7 @@
 
   <!-- 外层按内容高度做过渡（scroll-view 自身不吃 height 过渡），内层量高度；切页签、展开区域时卡片平滑伸缩 -->
   <view class='filter-body-wrap' style='{{filterBodyH ? "height: " + filterBodyH + "px;" : ""}}'>
-  <scroll-view class='filter-body' scroll-y='1'>
+  <scroll-view class='filter-body' scroll-y='{{filterBodyScroll}}'>
     <view class='filter-body-inner'>
     <!-- 排序：单选列表，当前项打勾 -->
     <view class='sort-list' wx:if='{{sort_tab}}' aria-role="radiogroup" aria-label="排序">
@@ -95,9 +99,10 @@
 </view>
 
 
-<scroll-view enable-flex='1' class='cards' scroll-y='true' enable-back-to-top='true' bindscrolltolower='onReachBottom' bindscroll='{{nav.onScroll}}' bindscrolltoupper='{{nav.onTop}}' upper-threshold='{{navM.off}}' data-m='{{navM}}' lower-threshold='{{main_lower_threshold}}' scroll-top='{{targetScrollTop}}' scroll-with-animation='true'>
+<scroll-view enable-flex='1' class='cards' scroll-y='true' enable-back-to-top='true' refresher-enabled='{{true}}' refresher-triggered='{{refreshing}}' refresher-background='#f7f6f4' refresher-default-style='black' refresher-threshold='45' bindrefresherrefresh='onPullDownRefresh' bindscrolltolower='onReachBottom' bindscroll='{{nav.onScroll}}' bindscrolltoupper='{{nav.onTop}}' upper-threshold='{{navM.off}}' data-m='{{navM}}' lower-threshold='{{main_lower_threshold}}' scroll-top='{{targetScrollTop}}' scroll-with-animation='true'>
   <!-- 给浮动搜索栏让出位置 -->
   <view class='search-spacer'></view>
+
   <!-- 校区外显筛选 -->
   <scroll-view class="h-filter-list h-filter-scroll" scroll-x="1" wx:if="{{filters[0].category.length > 1}}">
     <view class="h-filter-content">
@@ -110,40 +115,95 @@
     </view>
   </scroll-view>
 
-  <!-- 数据看板卡 -->
-  <view class='hero' bindtap='toDashboard'>
-    <view class='hero-head'>
-      <view class='hero-k'>CAMPUS CAT INDEX</view>
-      <view class='hero-link'>
-        <text class='hero-link-t'>数据看板</text>
-        <text class='hero-link-arrow'>›</text>
+  <!-- 数据看板卡：三页轮播，2.5 秒一换。
+       ① CAMPUS CAT INDEX（原来的首屏，结构和样式都没动）
+       ② 猫片墙入口（插在科普前，越靠前越容易被看到）
+       ③ 科普入口 -->
+  <swiper class='hero-swiper' indicator-dots='1' indicator-color='rgba(20,128,31,0.18)' indicator-active-color='rgba(20,128,31,0.62)' circular='1' autoplay='1' interval='2500' duration='480'>
+    <swiper-item>
+      <view class='hero' bindtap='toDashboard'>
+        <view class='hero-head'>
+          <view class='hero-k'>CAMPUS CAT INDEX</view>
+          <view class='hero-link'>
+            <text class='hero-link-t'>数据看板</text>
+            <text class='hero-link-arrow'>›</text>
+          </view>
+        </view>
+        <view class='hero-row'>
+          <view class='hero-cell {{hero_mode === "" ? "on" : ""}}' catchtap='heroFilter' data-type='all'>
+            <text class='hero-n'>{{total_count || catsMax || cats.length}}</text>
+            <text class='hero-k2'>在册</text>
+          </view>
+          <view class='hero-cell {{hero_mode === "adopt" ? "on" : ""}}' catchtap='heroFilter' data-type='adopt'>
+            <text class='hero-n hero-n--accent'>{{adopt_count || 0}}</text>
+            <text class='hero-k2'>待领养</text>
+          </view>
+          <view class='hero-cell {{hero_mode === "new" ? "on" : ""}}' catchtap='heroFilter' data-type='new'>
+            <text class='hero-n'>{{new_count || 0}}</text>
+            <text class='hero-k2'>本月新增</text>
+          </view>
+        </view>
+      </view>
+    </swiper-item>
+    <!-- 第 2 页：猫片墙。背景不是生成的图，是 maintenance/tools/makeWallBanner.mjs
+         拿 photo.jsonl 里的真实照片按喵影墙的几何拼出来的一张 1053×414。
+         换一批照片只要重跑那个脚本（--bands 可选 3/4/5 条带），不用碰页面代码。
+         照片只当纹理，整张卡就是入口。 -->
+    <swiper-item>
+      <view class='hero hero--wall' bindtap='toGallery' aria-role='button' aria-label='猫片墙'>
+        <image class='wall-bg' src='/pages/public/images/genealogy/wall-bg.jpg' mode='aspectFill'></image>
+        <view class='wall-veil'></view>
+        <view class='hero-head'>
+          <view class='hero-k'>CAT GALLERY</view>
+          <view class='hero-link'>
+            <text class='hero-link-t'>去猫片墙</text>
+            <text class='hero-link-arrow'>›</text>
+          </view>
+        </view>
+        <view class='wall-body'>
+          <view class='wall-t'>随手一翻，全是猫</view>
+          <view class='wall-d'>志愿者拍的猫照片，铺满一整墙</view>
+        </view>
+      </view>
+    </swiper-item>
+    <swiper-item>
+      <view class='hero hero--sci' bindtap='toScience' aria-role='button' aria-label='猫咪科普'>
+        <view class='hero-head'>
+          <view class='hero-k'>CAT CARE</view>
+          <view class='hero-link'>
+            <text class='hero-link-t'>去看科普</text>
+            <text class='hero-link-arrow'>›</text>
+          </view>
+        </view>
+        <view class='hero-body'>
+          <view class='hero-t'>新手铲屎官，先看这几条</view>
+          <view class='hero-d'>绝育 · 喂养 · 救助 · 领养，常见问题都在这里</view>
+        </view>
+      </view>
+    </swiper-item>
+  </swiper>
+
+  <!-- 首屏骨架：数据未到时先占位，避免白屏。有缓存可渲染或已出结果时立刻消失 -->
+  <block wx:if="{{cats.length === 0 && loading && !filters_empty}}">
+    <view class="row skeleton" wx:for="{{[1,2]}}" wx:key="*this">
+      <view class="row-pic skeleton-pic"></view>
+      <view class="row-main skeleton-main">
+        <view class="skeleton-line skeleton-line-name"></view>
+        <view class="skeleton-line skeleton-line-trait"></view>
+        <view class="skeleton-line skeleton-line-meta"></view>
       </view>
     </view>
-    <view class='hero-row'>
-      <view class='hero-cell {{hero_mode === "" ? "on" : ""}}' catchtap='heroFilter' data-type='all'>
-        <text class='hero-n'>{{total_count || catsMax || cats.length}}</text>
-        <text class='hero-k2'>在册</text>
-      </view>
-      <view class='hero-cell {{hero_mode === "adopt" ? "on" : ""}}' catchtap='heroFilter' data-type='adopt'>
-        <text class='hero-n hero-n--accent'>{{adopt_count || 0}}</text>
-        <text class='hero-k2'>待领养</text>
-      </view>
-      <view class='hero-cell {{hero_mode === "new" ? "on" : ""}}' catchtap='heroFilter' data-type='new'>
-        <text class='hero-n'>{{new_count || 0}}</text>
-        <text class='hero-k2'>本月新增</text>
-      </view>
-    </view>
-  </view>
+  </block>
 
   <block wx:for='{{cats}}' wx:key="_id">
-    <view class='row {{item.to_star? "row--star": ""}}' bindtap='clickCatCard' bindlongpress='bindManageCat' data-cat_id='{{item._id}}' data-index='{{index}}'>
+    <view class='row {{item.to_star? "row--star": ""}} {{item.missing? "row--missing": ""}}' bindtap='clickCatCard' bindlongpress='bindManageCat' data-cat_id='{{item._id}}' data-index='{{index}}'>
       <view class='row-pic'>
-        <image class='row-img' bindload="bindImageLoaded" mode='aspectFill' src='{{item.photo.photo_compressed || item.photo.photo_id}}' data-index="{{index}}" lazy-load="{{true}}"></image>
+        <image class='row-img' bindload="bindImageLoaded" binderror="bindImageError" mode='aspectFill' src='{{th.thumb(item.photo.photo_compressed || item.photo.photo_id, 400, thumbOn)}}' data-index="{{index}}" lazy-load="{{true}}"></image>
         <view class='row-new' wx:if="{{item.mphoto_new}}">{{text_cfg.genealogy.new_photo_tip}}</view>
         <view class='row-new row-new--empty' wx:elif='{{!item.photo_count_best || item.photo_count_best === 0}}'>{{text_cfg.genealogy.no_photo_tip}}</view>
         <view class='row-hot' wx:if='{{item.popularity != undefined}}'>
           <text class='iconfont icon-fire row-hot-ic'></text>
-          <text class='row-hot-v'>{{(item.popularity || 0) + (item.photo_count_total || 0) * photoPopWeight}}</text>
+          <text class='row-hot-v'>{{item.hot}}</text>
         </view>
       </view>
       <view class='row-main'>
@@ -153,6 +213,7 @@
           <image mode='aspectFill' class='row-sex' wx:if='{{item.gender === "母"}}' src="/pages/public/images/card/card/female.png"></image>
           <view class='row-adopt' wx:if='{{item.adopt}}'>{{adopt_desc[item.adopt]}}</view>
           <view class='row-star' wx:if='{{item.to_star}}'>{{text_cfg.genealogy.to_star_tip}}</view>
+          <view class='row-missing' wx:if='{{item.missing}}'>{{text_cfg.genealogy.missing_tip}}</view>
         </view>
         <view class='row-traits'>
           <view class='row-trait-v' wx:if='{{item.trait_text}}'>{{item.trait_text}}</view>
@@ -171,12 +232,13 @@
           </view>
           <text class='row-score-k'>猫德</text>
         </view>
+        <!-- 三个计数的顺序在详情页保持一致：照片 → 点赞 → 便利贴 -->
         <view class='row-nums'>
-          <text class='row-num'><text class='iconfont icon-chat row-num-ic'></text>{{item.comment_count || 0}}<text class='row-num-k'>便利贴</text></text>
-          <text class='row-sep'>|</text>
           <text class='row-num'><text class='iconfont icon-photo row-num-ic'></text>{{item.photo_count_total || 0}}<text class='row-num-k'>照片</text></text>
           <text class='row-sep'>|</text>
           <text class='row-num'><text class='iconfont icon-heart row-num-ic'></text>{{item.like_count || 0}}<text class='row-num-k'>点赞</text></text>
+          <text class='row-sep'>|</text>
+          <text class='row-num'><text class='iconfont icon-chat row-num-ic'></text>{{item.comment_count || 0}}<text class='row-num-k'>便利贴</text></text>
         </view>
       </view>
     </view>

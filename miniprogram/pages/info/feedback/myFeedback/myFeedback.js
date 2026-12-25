@@ -34,15 +34,16 @@ Page({
     wx.showLoading({
       title: '加载中...',
     });
-    const that = this;
-    const countRes = await app.cloud.db.collection('feedback').count({ _openid: this.jsData.currentUser.openid })
-    that.setData({
-      total: typeof countRes.result === 'number' ? countRes.result : (countRes.result?.total ?? countRes.result?.count ?? 0),
-    });
-    // 清空，loadFeedbacks再填充
-    this.data.feedbacks = [];
-    await this.loadFeedbacks();
-    wx.hideLoading();
+    try {
+      const countRes = await app.cloud.db.collection('feedback').count({ _openid: this.jsData.currentUser.openid });
+      this.setData({ total: typeof countRes.result === 'number' ? countRes.result : (countRes.result?.total ?? countRes.result?.count ?? 0) });
+      this.setData({ feedbacks: [] });
+      await this.loadFeedbacks();
+    } catch (e) {
+      wx.showToast({ title: '反馈加载失败', icon: 'none' });
+    } finally {
+      wx.hideLoading();
+    }
   },
 
   async loadFeedbacks() {
@@ -70,7 +71,10 @@ Page({
    * 页面上拉触底事件的处理函数
    */
   onReachBottom: async function () {
+    if (this.jsData.loading) return;
+    this.jsData.loading = true;
     if (this.data.feedbacks.length == this.data.total) {
+      this.jsData.loading = false;
       wx.showToast({
         title: '已无更多反馈',
         icon: 'none',
@@ -82,8 +86,14 @@ Page({
       title: '加载更多反馈..',
       mask: true
     });
-    await this.loadFeedbacks();
-    wx.hideLoading();
+    try {
+      await this.loadFeedbacks();
+    } catch (e) {
+      wx.showToast({ title: '加载更多失败', icon: 'none' });
+    } finally {
+      this.jsData.loading = false;
+      wx.hideLoading();
+    }
   },
 
   // 点击所属猫猫名称，可以跳转到猫猫详情

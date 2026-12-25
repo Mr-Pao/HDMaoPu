@@ -1,13 +1,32 @@
-<!--miniprogram/pages/science/sciDetail/sciDetail.wxml-->
-<mp-navigation-bar loading="{{loading}}" title="猫咪科普"></mp-navigation-bar>
+<!--miniprogram/pages/news/sciDetail/sciDetail.wxml-->
+<page-nav title="猫猫科普" />
 
-<swiper indicator-dots="1" indicator-active-color="var(--color-primary)" circular="1" current="{{cate_current}}" bindchange="changeCate">
-  <swiper-item wx:for="{{images}}" wx:key="*this">
-    <image src='{{item}}'></image>
-  </swiper-item>
-</swiper>
+<view class="sci-page">
+  <view class="sci-loading" wx:if="{{loading}}">
+    <image src="/pages/public/images/system/loading.gif"></image>
+  </view>
 
-<view class='qna {{item.active? "active": ""}}' wx:for='{{qnas}}' wx:key='_id' bindtap='activateQna' data-index='{{index}}' hidden='{{item.cate != cate_active}}'>
-  <view class='question'>{{item.question}}</view>
-  <view class='answer'><text>{{item.answer}}</text></view>
+  <!-- 五类内容，全部铺在同一页 -->
+  <view class="sci-group" wx:for="{{groups}}" wx:for-item="g" wx:for-index="gi" wx:key="name" id="cate-{{gi}}">
+    <view class="sci-g-head">
+      <text class="sci-g-idx">{{gi + 1}}</text>
+      <text class="sci-g-name">{{g.name}}</text>
+      <text class="sci-g-count">{{g.items.length}} 条</text>
+    </view>
+
+    <view class="qna {{q.active ? 'active' : ''}}" wx:for="{{g.items}}" wx:for-item="q" wx:for-index="ii" wx:key="_id"
+      bindtap="activateQna" data-gi="{{gi}}" data-ii="{{ii}}" aria-role="button" aria-expanded="{{q.active}}">
+      <view class="q-row">
+        <text class="q-t">{{q.question}}</text>
+        <text class="iconfont icon-chevron-right q-arrow"></text>
+      </view>
+      <view class="q-a">{{q.answer}}</view>
+    </view>
+  </view>
+
+  <view class="sci-empty" wx:if="{{!loading && groups.length === 0}}">
+    <image class="emptyImg" src="/pages/public/images/system/nomore.png" lazy-load="true"></image>
+    <text>科普内容还没整理好，晚点再来看看</text>
+  </view>
+
 </view>

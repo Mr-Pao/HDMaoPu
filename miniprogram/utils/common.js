@@ -1,6 +1,5 @@
 // 存放共享功能，避免循环引用
-import { use_private_tencent_cos, sign_expires_tencent_cos } from "../config";
-import COS from '../packages/tencentcloud/cos';
+import { use_private_tencent_cos, cos_thumb_public_read } from "../config";
 import { removeQueryParams, parseQueryParams } from './utils'
 import { getCacheItem, setCacheItem } from "./cache";
 
@@ -66,7 +65,13 @@ async function uploadFile(options) {
   const postURL = data && data.postURL;
   return new Promise((resolve, reject) => {
     if (!postURL || !formData) {
-      reject({ errMsg: 'getURL 失败: ' + ((data && data.errMsg) || '返回为空') });
+      // getURL 拒绝时会把收到的 fileName 一起带回来，摊进报错里，
+      // 否则「forbidden: upload path」看不出到底是哪条路径被拒
+      reject({
+        errMsg: 'getURL 失败: ' + ((data && data.errMsg) || '返回为空')
+          + (data && data.fileName ? '（' + data.fileName + '）' : ''),
+        fileName: data && data.fileName,
+      });
       return;
     }
     wx.uploadFile({
@@ -98,49 +103,25 @@ async function uploadFile(options) {
   });
 };
 
-// 初始化腾讯云 COS
-async function ensureCos() {
-  if (!use_private_tencent_cos) {
-    return undefined;
-  }
-
-  var cos = new COS({
-    SimpleUploadMethod: 'putObject',
-    getAuthorization: async function (options, callback) {
-      var cosTemp = wx.getStorageSync('cosTemp');
-      const app = getApp();
-      if (!cosTemp || (new Date() > new Date(cosTemp.Expiration))) {
-        console.log("开始获取 cosTemp");
-        cosTemp = (await app.cloud.function.invoke('unionOp', { unionAction: 'getTempCOS' })).result
-        wx.setStorageSync('cosTemp', cosTemp);
-      }
-      if (!cosTemp || !cosTemp.Credentials) {
-        callback({
-          TmpSecretId: "empty",
-          TmpSecretKey: "empty",
-          SecurityToken: "empty",
-          ExpiredTime: "3392838427",
-        });
-        return;
-      }
-      callback({
-        TmpSecretId: cosTemp.Credentials.TmpSecretId,
-        TmpSecretKey: cosTemp.Credentials.TmpSecretKey,
-        SecurityToken: cosTemp.Credentials.Token,
-        ExpiredTime: cosTemp.ExpiredTime,
-      });
-    }
-  });
-  return cos;
+// 给 COS 地址拼图片处理参数，拿真正的缩略图。
+// 照片原图平均 280KB，而墙上的格子只有 72~190pt，白下 80% 的字节没意义。
+// 实测同一张 506KB → thumbnail/300x 后 71KB。
+// 前提是地址不带签名：COS 的签名覆盖整个 query，签完再拼参数会 403，
+// 所以这里先剥掉原有 query（可能带过期签名），再拼。
+function cosImageProcess(url, px) {
+  const w = Math.round(px);
+  if (!url || !(w > 0) || !url.includes("myqcloud.com")) return url;
+  return removeQueryParams(url) + "?imageMogr2/thumbnail/" + w + "x";
 }
 
 // COS加密
-async function signCosUrl(inputUrl) {
+// opts.thumb：需要缩略图时传长边像素，例如 { thumb: 300 }
+async function signCosUrl(inputUrl, opts) {
   let url = inputUrl;
   // console.log("[signCosUrl]", url);
   const app = getApp();
   // Demo 模式或无 COS SDK：返回本地占位图，避免 403 / downloadFile 报错
-  if (!app || (app.globalData && app.globalData.demoMode) || !app.cos || !use_private_tencent_cos) {
+  if (!app || (app.globalData && app.globalData.demoMode) || !use_private_tencent_cos) {
     if (url && url.includes('myqcloud.com')) {
       return '/pages/public/images/system/user.png';
     }
@@ -149,6 +130,13 @@ async function signCosUrl(inputUrl) {
   // 不是腾讯云COS的不加密
   if (!url || !url.includes("myqcloud.com")) {
     return url;
+  }
+
+  // 缩略图快捷路径：桶是公开读，不必为每张图调一次云函数。
+  // 喵影墙首屏原本要签 100 张（并发 6，约 17 轮串行云函数往返），
+  // 现在整条链路零往返，顺带还能用上 imageMogr2 把图片体积压掉八成。
+  if (cos_thumb_public_read && opts && opts.thumb) {
+    return cosImageProcess(url, opts.thumb);
   }
 
   // _needResign 是异步，await
@@ -191,78 +179,20 @@ function _cosSignExpiresAt(url) {
     const [start, end] = String(params[key] || '').split(';').map(Number);
     return Number.isFinite(start) && Number.isFinite(end) && start <= now + 60 && end > start ? end : 0;
   });
-  if (params['x-cos-security-token']) {
-    const token = wx.getStorageSync('cosTemp');
-    // 旧缓存没有记录其 STS 到期时间；凭证已轮换时用当前凭证重新签名。
-    if (!token?.Credentials || params['q-ak'] !== token.Credentials.TmpSecretId) return 0;
-    const expires = Number(token.ExpiredTime) || Date.parse(token.Expiration) / 1000;
-    if (!Number.isFinite(expires) || expires <= 0) return 0;
-    ends.push(expires);
-  }
-  return Math.min(...ends);
+  return ends.length ? Math.min(...ends) : 0;
 }
 
 
 // 实际签名操作
 async function _doCosSign(url) {
   const app = getApp();
-  const cosInfo = _getRegionBucketPath(url);
-  return new Promise((resolve, reject) => {
-    app.cos.getObjectUrl({
-      Bucket: cosInfo.bucket, /* 填入您自己的存储桶，必须字段 */
-      Region: cosInfo.region, /* 存储桶所在地域，例如 ap-beijing，必须字段 */
-      Key: cosInfo.filePath, /* 存储在桶里的对象键（例如1.jpg，a/b/test.txt），支持中文，必须字段 */
-      Protocol: "https:",
-      Expires: sign_expires_tencent_cos, // 单位秒
-    }, function (err, data) {
-      if (err) {
-        console.error(err);
-        reject(err)
-        return;
-      }
-      // console.log("[signCosUrl]", data.Url);
-      resolve(data.Url);
-    });
+  const response = await app.cloud.function.invoke('unionOp', {
+    unionAction: 'getSignedCOSURL',
+    url: removeQueryParams(url),
   });
-}
-
-
-// 提取COS的region和bucket字段
-function _getRegionBucketPath(url) {
-  // 返回：{region: 'ap-guangzhou', bucket: 'bucket-name', filePath: "xxx/xxx.xxx"}
-  const regex = /http[s]*:\/\//i;
-  const newUrl = url.replace(regex, '');
-  const items = _splitOnce(newUrl, '/');
-  const firstItems = items[0].split('.');
-
-  if (firstItems[0] !== 'cos') {
-    // 例如：https://bucket-name.cos.ap-guangzhou.myqcloud.com/sample.png
-    const bucket = firstItems[0].trim(); // 去除空白字符
-    return { region: firstItems[2], bucket: bucket, filePath: _decodeKey(items[1]) };
-  }
-
-  // 例如：https://cos.ap-guangzhou.myqcloud.com/bucket-name/sample.png
-  const path = _splitOnce(items[1], '/');
-  const bucket = path[0].trim(); // 去除空白字符
-  return { region: firstItems[1], bucket: bucket, filePath: _decodeKey(path[1]) };
-}
-
-/**
- * URL 里的对象路径是百分号编码的，而 COS 的 Key 要原始字符（支持中文）。
- * 直接拿编码串当 Key，SDK 会再编码一次（%E7 → %25E7），签名与对象键就对不上，
- * 结果是签出来的链接照样 403，前端只能回退默认图。
- */
-function _decodeKey(path) {
-  try {
-    return decodeURIComponent(path);
-  } catch (e) {
-    return path;
-  }
-}
-
-function _splitOnce(str, sep) {
-  const idx = str.indexOf(sep);
-  return [str.slice(0, idx), str.slice(idx + 1)];
+  const result = response && response.result;
+  if (!result || !result.ok || !result.url) throw new Error((result && result.errMsg) || '图片签名失败');
+  return result.url;
 }
 
 // 统计数字的紧凑写法：1000 以下给实数，往上用 K/M，向下截断不四舍五入。
@@ -290,7 +220,6 @@ module.exports = {
   getCurrentUserOpenid,
   downloadFile,
   uploadFile,
-  ensureCos,
   signCosUrl,
   formatTime,
   formatCount,

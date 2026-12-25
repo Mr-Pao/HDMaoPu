@@ -11,11 +11,11 @@ module.exports = async (ctx) => {
     _openid: openid,
     catId: null
   });
-  if (!badge) {
-    return {
-      ok: false
-    };
-  }
+  if (!badge || typeof catId !== 'string' || !catId) return { ok: false, msg: '徽章或猫咪无效' }
+  const { result: cat } = await ctx.cloud.db.collection('cat').findOne({ _id: catId })
+  if (!cat || cat.deleted) return { ok: false, msg: '猫咪不存在' }
+  const { result: equipped } = await ctx.cloud.db.collection('badge').findOne({ _openid: openid, badgeDef, catId })
+  if (equipped) return { ok: true, alreadyEquipped: true }
   await ctx.cloud.db.collection('badge').updateOne({
     _id: badge._id
   }, {

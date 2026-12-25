@@ -94,13 +94,25 @@ module.exports = async (ctx) => {
   // 更新猫的最新照片时间
   async function updateMphoto(cat_id) {
     const today = new Date();
-    return await ctx.cloud.db.collection('cat').updateOne({
+    const { result } = await ctx.cloud.db.collection('cat').updateOne({
       _id: cat_id
     }, {
       $set: {
         mphoto: today
       }
     });
+    // 有新照片过审 = 这只猫确实还在：如果是「自动失踪」标的，顺手恢复。
+    // 条件带 missing_auto:true，人工标的猫（missing_auto 不为 true）不受影响。
+    await ctx.cloud.db.collection('cat').updateOne({
+      _id: cat_id, missing_auto: true
+    }, {
+      $set: {
+        missing: false,
+        missing_time: null,
+        missing_auto: false
+      }
+    });
+    return result;
   }
 
   // 只信服务端按 _id 回查到的照片：客户端传来的 cat_id / best / 文件字段
@@ -185,15 +197,17 @@ module.exports = async (ctx) => {
       await recountBestPhotos(real.cat_id);
     }
   } else if (opType == 'setPher') {
+    const real = await loadPhoto(photo)
+    if (!real) return 'photo not found'
     const photographer = ctx.args.photographer;
-    if (photo.photographer == photographer) {
+    if (real.photographer == photographer) {
       return "same";
     }
-    if (photo.photo_compressed && photo.photo_id != 'deleted') {
+    if (real.photo_compressed && real.photo_id != 'deleted') {
       // 如果原图没有删掉，那么就删除压缩图
-      var photoIDs = [photo.photo_compressed];
-      if (photo.photo_compressed_id) {
-        photoIDs.push(photo.photo_compressed_id);
+      var photoIDs = [real.photo_compressed];
+      if (real.photo_compressed_id) {
+        photoIDs.push(real.photo_compressed_id);
         await deleteFilesHandler(createInternalCtx(ctx, {
           photoIDs: photoIDs
         }));
@@ -205,20 +219,23 @@ module.exports = async (ctx) => {
     }
     // 把压缩图的链接去掉
     await ctx.cloud.db.collection('photo').updateOne({
-      _id: photo._id
+      _id: real._id
     }, {
       $set: {
         photographer: photographer,
-        photo_compressed: ''
+        photo_compressed: '',
+        photo_compressed_id: ''
       }
     });
   } else if (opType == 'transfer') {
     // 转移照片到另一只猫
+    const real = await loadPhoto(photo)
+    if (!real) return 'photo not found'
     const target_cat_id = ctx.args.target_cat_id;
     if (!target_cat_id) {
       return "empty target_cat_id";
     }
-    if (photo.cat_id === target_cat_id) {
+    if (real.cat_id === target_cat_id) {
       return "same cat";
     }
 
@@ -230,9 +247,9 @@ module.exports = async (ctx) => {
       return "target cat not found";
     }
 
-    const source_cat_id = photo.cat_id;
+    const source_cat_id = real.cat_id;
     await ctx.cloud.db.collection('photo').updateOne({
-      _id: photo._id
+      _id: real._id
     }, {
       $set: {
         cat_id: target_cat_id,
@@ -248,10 +265,12 @@ module.exports = async (ctx) => {
     await updateMphoto(target_cat_id);
   } else if (opType == 'setProcess') {
     // 修改数据库中记录的压缩图 URL
+    const real = await loadPhoto(photo)
+    if (!real) return 'photo not found'
     const compressed = ctx.args.compressed;
     const compressedId = ctx.args.compressedId;
-    const res = await ctx.cloud.db.collection('photo').updateOne({
-      _id: photo._id
+    await ctx.cloud.db.collection('photo').updateOne({
+      _id: real._id
     }, {
       $set: {
         photo_compressed: compressed,
@@ -261,4 +280,10 @@ module.exports = async (ctx) => {
   } else {
     return "Unknown type";
   }
+
+  // 成功：显式返回统一契约。
+  // 历史上这里什么都不返回（undefined），而前端 checkPhotos 用 `res.result !== true`
+  // 判定成功 → 成功全被判成失败，照片其实已写库却留在待审列表里，
+  // 表现为「点了批量审核没反应、照片一张都不消失」。老前端对 undefined 宽容，不受影响。
+  return { ok: true, result: true, msg: 'ok' };
 }

@@ -1,0 +1,46 @@
+/* 导航栏：固定在顶部，未滚动时完全透明；滚动后淡入磨砂材质层，底边渐隐不画线 */
+.nt-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  /* 渐隐段长度与猫谱首页一致（首页 .nav-bar 用 160rpx），磨砂的大小和柔度才对得上。
+   * 材质层本身的模糊与配色沿用 app.wxss 的 .bar-material，不在这里另写一套。 */
+  --bar-fade: 96rpx;
+}
+
+.nt-bar.scrolled .bar-material {
+  opacity: 1;
+}
+
+/* 标题：与首页 .nav-title 同款——和胶囊同高、顶边对齐、单行 */
+.nt-title {
+  position: absolute;
+  left: var(--space-lg, 32rpx);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  white-space: nowrap;
+  color: var(--color-text-main, #2b211c);
+  font-size: 38rpx;
+  font-weight: 800;
+  letter-spacing: 2rpx;
+}
+
+/* 标题行右侧（胶囊左边）可放的小按钮 */
+.nt-trailing {
+  position: absolute;
+  display: flex;
+  align-items: center;
+}
+
+.nt-accessory {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+.nt-spacer {
+  flex-shrink: 0;
+}

@@ -179,7 +179,7 @@
     <view class="photo-grid">
       <view class="photo-card" wx:for="{{photo}}" wx:key="_id">
         <view class="photo-container">
-          <image mode="aspectFill" src="{{item.photo_compressed === undefined ? item.photo_id: item.photo_compressed}}" class="photo-image"></image>
+          <image mode="aspectFill" src="{{item.photo_compressed || item.photo_id}}" class="photo-image" lazy-load="true"></image>
           <view class="best-badge" wx:if="{{item.best}}">精选</view>
         </view>
         

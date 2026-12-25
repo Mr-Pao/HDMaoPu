@@ -1,4 +1,7 @@
 {
-  "usingComponents": {},
+  "navigationStyle": "custom",
+  "usingComponents": {
+    "page-nav": "/components/pageNav/pageNav"
+  },
   "navigationBarTitleText": "猫猫科普"
 }

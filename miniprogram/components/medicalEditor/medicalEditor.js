@@ -152,7 +152,8 @@ Component({
     },
 
     async loadPickerUsers(keyword) {
-      if (this._loadingUsers) return;
+      const requestId = (this._userRequestId || 0) + 1;
+      this._userRequestId = requestId;
       this._loadingUsers = true;
       this.setData({ pickerLoading: true });
       try {
@@ -169,7 +170,7 @@ Component({
           }
           return { openid: item.openid || '', name: item.name || '', avatar };
         }));
-        this.setData({ pickerUsers: users.filter(item => item.name) });
+        if (requestId === this._userRequestId) this.setData({ pickerUsers: users.filter(item => item.name) });
       } catch (error) {
         console.error('[medicalEditor] 用户列表加载失败', error);
         wx.showToast({ title: '用户列表加载失败', icon: 'none' });
@@ -196,7 +197,10 @@ Component({
     previewPhoto(e) {
       const views = this.data.photoViews.filter(Boolean);
       if (!views.length) return;
-      wx.previewImage({ current: this.data.photoViews[Number(e.currentTarget.dataset.index) || 0], urls: views });
+      const index = Number(e.currentTarget.dataset.index) || 0;
+      const current = this.data.photoViews[index];
+      if (!current || !views.includes(current)) return;
+      wx.previewImage({ current, urls: views });
     },
 
     removePhoto(e) {

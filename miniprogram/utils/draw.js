@@ -3,18 +3,34 @@ import {compressImage, sleep} from "./utils";
 
 // 初始化canvas接口
 function initCanvas(canvasId) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     console.log("initCanvas start");
+    // 页面处于后台/节点尚未挂载时 exec 回调可能一直不触发，
+    // 调用方 await 会永久挂住，这里必须有兜底结果。
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error('initCanvas 超时：找不到画布节点 ' + canvasId));
+    }, 10000);
     wx.createSelectorQuery()
     .select(canvasId) // 在 WXML 中填入的 id
     .fields({ node: true, size: true })
     .exec((res) => {
         console.log("initCanvas res", res);
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        const node = res && res[0];
+        if (!node || !node.node) {
+          reject(new Error('initCanvas 失败：canvas 节点未就绪'));
+          return;
+        }
         // Canvas 对象
-        const canvas = res[0].node
+        const canvas = node.node
         // Canvas 画布的实际绘制宽高
-        const renderWidth = res[0].width
-        const renderHeight = res[0].height
+        const renderWidth = node.width
+        const renderHeight = node.height
         // Canvas 绘制上下文
         const ctx = canvas.getContext('2d')
 

@@ -7,6 +7,8 @@ import config from "../../../config";
 const app = getApp();
 const defaultAvatarUrl = "/pages/public/images/info/default_avatar.png"
 // 分享的标语
+import { checkCanAchievement, checkCanFeedback } from "../../../utils/user";
+
 const share_text = config.text.app_name + ' - ' + config.text.genealogy.share_tip;
 
 Page({
@@ -15,7 +17,9 @@ Page({
     user: null,
     showEdit: false,
 
-    // 成就展示位
+    // 成就展示位（审核期整块不出现）
+    canAchievement: false,
+    canFeedback: true,
     showcase: [],
     hasUnlockedAchv: false,
     showAchvPicker: false,
@@ -43,6 +47,11 @@ Page({
             action:"/pages/info/myAdoption/myAdoption",
             btnAble: false,
           }, {
+            label:"我的新猫",
+            icon:"icon-cat",
+            action:"/pages/info/myNewCats/myNewCats",
+            btnAble: false,
+          }, {
             label:"信息反馈",
             icon:"icon-mail",
             action:"/pages/info/feedback/feedback",
@@ -64,6 +73,8 @@ Page({
   },
   clickbtn(e) {
     const to = e.currentTarget.dataset.to;
+    // 分享按钮由 open-type="share" 处理，不能当作页面路径跳转。
+    if (to === 'shareApp') return;
     if (this[to] && typeof this[to] === 'function') {
       this[to]();
     }
@@ -116,32 +127,56 @@ Page({
     };
   },
   
-  clearCache() {
-    wx.clearStorageSync();
-    wx.showToast({
-      title: '清理完成',
-    })
+  async clearCache() {
+    // 只清理可重建的展示缓存，保留登录态和云会话，避免清理后莫名掉登录。
+    const preserve = new Set(['clear-all-cache', 'session', 'token', 'user', 'cosTemp', 'alipay-cloud-session']);
+    const keys = (wx.getStorageInfoSync().keys || []).filter(key => !preserve.has(key));
+    for (const key of keys) {
+      if (/^(cat-|photo-|comment-|setting-|cache-|cos-sign-|catAvatar-|like-item-)/.test(key)) wx.removeStorageSync(key);
+    }
+    this.setData({
+      user: null,
+      numFollowCats: 0,
+      showcase: [],
+      hasUnlockedAchv: false,
+      showEdit: false,
+    });
+    try {
+      await this.loadUser();
+      this.setData({ numFollowCats: (this.data.user.followCats || []).length });
+      this.selectComponent('#footprint-overview')?.refresh();
+    } catch (err) {
+      wx.showToast({ title: '缓存已清理，用户信息刷新失败', icon: 'none' });
+      return;
+    }
+    wx.showToast({ title: '清理完成' });
   },
   /**
    * 生命周期函数--监听页面加载
    */
   async onLoad() {
-    await this.loadUser();
-    
-    this.setData({ numFollowCats: (this.data.user.followCats || []).length });
+    try {
+      await this.loadUser();
+    } catch (err) {
+      wx.showToast({ title: '用户信息加载失败，请稍后重试', icon: 'none' });
+    }
+    this.setData({ numFollowCats: ((this.data.user && this.data.user.followCats) || []).length });
 
     // 监听用户信息更新事件
     this.boundLoadUser = this.loadUser.bind(this);
     app.globalData.eventBus.$on('userInfoUpdated', this.boundLoadUser);
 
-    // 加载成就展示位
-    this.loadShowcase();
+    // 受限功能判定：入口不可用时就不必再请求成就数据
+    const [canAchievement, canFeedback] = await Promise.all([checkCanAchievement(), checkCanFeedback()]);
+    this.setData({ canAchievement, canFeedback });
+    if (canAchievement) this.loadShowcase();
   },
 
   // 每个成就类目只展示当前已解锁的最高等级
   async loadShowcase() {
     try {
-      const openid = this.data.user.openid;
+      const openid = this.data.user && this.data.user.openid;
+      if (!openid) return;
       const unlocked = await getUnlockedList();
       const saved = await getShowcase(openid);
       const showcase = resolveShowcase(unlocked, saved).map(item => ({
@@ -247,10 +282,12 @@ Page({
   onShow() {
     // 从成就页返回时刷新展示位
     if (this.data.user) {
-      this.loadShowcase();
+      if (this.data.canAchievement) this.loadShowcase();
       this.loadUser().then(() => {
-        this.setData({ numFollowCats: (this.data.user.followCats || []).length });
+        this.setData({ numFollowCats: ((this.data.user && this.data.user.followCats) || []).length });
         this.selectComponent('#footprint-overview')?.refresh();
+      }).catch(() => {
+        wx.showToast({ title: '用户信息刷新失败', icon: 'none' });
       });
     }
   },

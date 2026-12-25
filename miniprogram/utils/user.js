@@ -17,8 +17,12 @@ const UserTypes = {
 const FuncTypes = {
   uploadPhoto: "uploadPhoto",
   comment: "comment",
+  rating: "rating",
   reward: "reward",
   feedback: "feedback",
+  adopt: "adopt",
+  ads: "ads",
+  achievement: "achievement",
   fullTab: "fullTab",
 }
 
@@ -111,33 +115,123 @@ async function getUserInfoMulti(openids, cacheOptions, retMap) {
   return openids.map(x => res[x]);
 }
 
+// 一个人只会有一个身份，按权限从高到低取第一个命中的：
+// 管理员（manager 等级 ≥1）> 特邀用户（role=1）> 游客。
+// 上游原来是把三种身份分别去比对受限人群，管理员同时带着 role=1 时会被「特邀用户」
+// 那一支判成受限，看起来就是「管理员明明勾了也受限」。
+function roleOf(user) {
+  if (user && user.manager >= 1) return UserTypes.manager;
+  if (user && user.role == 1) return UserTypes.invited;
+  return UserTypes.guest;
+}
+
+// 逗号分隔的配置值转数组，兼容空值与历史数据
+function toList(value) {
+  return String(value == null ? "" : value).split(",").map(i => i.trim()).filter(Boolean);
+}
+
+// 简便审核模式：给提审期准备的总闸。
+//
+// 上游默认是「开」——他们提审时希望受限功能对所有人（含管理员）都消失。
+// 本项目是线上在用的小程序，照抄默认开会让评分、领养、成就、广告位在下次打开时
+// 集体消失（云端还没写过这条设置，等于全部按默认值算），所以这里默认「关」：
+// 没配置过 = 维持原来的按版本/人群/功能清单判定，需要收紧时由管理员在页面设置里打开。
+function isAuditMode(accessCtrl) {
+  return accessCtrl.auditMode === true || accessCtrl.auditMode === "true";
+}
+
+// 自动版本匹配：打开后不再看 ctrlVersion，按运行环境判定受限版本是否生效。
+// 历史数据里可能存的是字符串 "true"。
+function isAutoVersionMatch(accessCtrl) {
+  return accessCtrl.autoVersion === true || accessCtrl.autoVersion === "true";
+}
+
+// 当前是否非正式版：审核 / 体验 / 开发 / 预览都算非正式版。
+// 开发者工具按正式版处理（方便本地开发）；读不到运行环境的旧基础库也按正式版处理（避免误伤线上）。
+function isNonReleaseBuild() {
+  try {
+    if (typeof wx.getDeviceInfo === "function") {
+      if (wx.getDeviceInfo().platform === "devtools") return false;
+    } else if (wx.getSystemInfoSync().platform === "devtools") {
+      return false;
+    }
+    const info = (wx.getAccountInfoSync && wx.getAccountInfoSync().miniProgram) || {};
+    if (!info.envVersion) return false;
+    return info.envVersion !== "release";
+  } catch (e) {
+    return false;
+  }
+}
+
+// 受限版本是否作用于当前版本（ctrlVersion 为空或 "*" 表示不限版本）
+function isVersionControlled(accessCtrl) {
+  if (isAutoVersionMatch(accessCtrl)) {
+    // 自动版本匹配与 ctrlVersion 互斥：只按运行环境判断
+    return isNonReleaseBuild();
+  }
+  const ctrlVersion = accessCtrl.ctrlVersion == null || accessCtrl.ctrlVersion === ""
+    ? "*"
+    : accessCtrl.ctrlVersion;
+  return ctrlVersion == "*" || ctrlVersion == config.app_version;
+}
+
+// 取当前用户，失败（未登录/弱网）按无用户处理，不阻断权限判定
+async function currentUserSafe() {
+  try {
+    return await getUser();
+  } catch (e) {
+    return null;
+  }
+}
+
+// 受限白名单：存的是用户 openid（逗号分隔），命中者不受内容管理限制。
+// 第二个参数兼容用户对象与 openid 字符串两种传法。
+function isInWhiteList(accessCtrl, userOrOpenid) {
+  const list = toList(accessCtrl.whiteList);
+  if (!list.length) return false;
+  const openid = typeof userOrOpenid === "string"
+    ? userOrOpenid
+    : (userOrOpenid && userOrOpenid.openid);
+  return !!openid && list.includes(openid);
+}
+
 async function _checkFuncEnable(funcName) {
   // 对特定人群、特地版本进行控制
   let accessCtrl = await getGlobalSettings("accessCtrl");
   if (!accessCtrl) return true; // Demo/离线模式：默认开启所有功能
-  let { ctrlUser, ctrlVersion, disabledFunc, limitedFunc } = accessCtrl;
 
   // 完全禁用，不需要判断人群/版本
-  if ((disabledFunc || "").split(",").includes(funcName)) {
+  if (toList(accessCtrl.disabledFunc).includes(funcName)) {
     return false;
   }
 
-  const { app_version } = config;
-  if (ctrlVersion != "*" && ctrlVersion != app_version) {
-    // 版本不匹配，限制不生效
+  if (!isVersionControlled(accessCtrl)) {
+    // 版本不匹配（自动版本匹配下即正式版），限制不生效
     return true;
   }
-  const user = await getUser();
-  const isManager = await isManagerAsync();
-  const isInvited = user.role == 1;
-  ctrlUser = (ctrlUser || "").split(",");
-  if ((isManager && ctrlUser.includes(UserTypes.manager))      // 管理员
-    || (isInvited && ctrlUser.includes(UserTypes.invited))     // 特邀用户
-    || (!isManager && !isInvited && ctrlUser.includes(UserTypes.guest))) {   // 游客
-    // 满足人群限制，返回功能是否受限
-    return !(limitedFunc || "").split(',').includes(funcName);
+
+  // 简便审核模式（本项目默认关）：打开后所有受限功能对所有人隐藏，管理员也不例外；
+  // 白名单用户例外。白名单为空时保持原来的短路，少查一次用户。
+  const auditOn = isAuditMode(accessCtrl);
+  const whiteList = toList(accessCtrl.whiteList);
+  if (auditOn && !whiteList.length) {
+    return false;
   }
-  return true;
+
+  const user = await currentUserSafe();
+  if (isInWhiteList(accessCtrl, user)) {
+    // 白名单用户不受内容管理限制
+    return true;
+  }
+  if (auditOn) {
+    return false;
+  }
+
+  if (!toList(accessCtrl.ctrlUser).includes(roleOf(user))) {
+    // 不在受限人群里
+    return true;
+  }
+  return !toList(accessCtrl.limitedFunc).includes(funcName);
 }
 
 // 能否上传照片
@@ -155,6 +249,26 @@ async function checkCanReward() {
   return await _checkFuncEnable(FuncTypes.reward);
 }
 
+// 能否评分
+async function checkCanRating() {
+  return await _checkFuncEnable(FuncTypes.rating);
+}
+
+// 能否提交领养申请
+async function checkCanAdopt() {
+  return await _checkFuncEnable(FuncTypes.adopt);
+}
+
+// 能否展示广告位（激励视频 / banner）
+async function checkCanAds() {
+  return await _checkFuncEnable(FuncTypes.ads);
+}
+
+// 能否进入成就页
+async function checkCanAchievement() {
+  return await _checkFuncEnable(FuncTypes.achievement);
+}
+
 // 能否反馈
 async function checkCanFeedback() {
   return await _checkFuncEnable(FuncTypes.feedback);
@@ -165,13 +279,17 @@ async function checkCanFullTabBar() {
   return await _checkFuncEnable(FuncTypes.fullTab);
 }
 
-// 是否展示弹出公告
+// 是否展示弹出公告。
+//
+// 上游（中大猫谱/喵汪图鉴）的资讯是底部一个 tab，所以它拿「tabBarOrder 里有没有 news」
+// 当开关。本项目把资讯入口从 tabBar 挪到了「关于」页，custom-tab-bar/tab.js 里根本没有
+// news 这个 key，tabBarOrder 永远是 genealogy/followFeed/leaderboard/info 四项，
+// 照抄那套判断的结果就是：公告开关开了也永远弹不出来。
+//
+// 现在改成只认「资讯功能对这个用户开不开」：想要停掉所有弹出公告，把 news 加进
+// accessCtrl.disabledFunc 即可；单条公告弹不弹仍然由资讯的「公告弹窗」开关决定。
 async function checkCanShowNews() {
-  const tabBarOrder = wx.getStorageSync("tabBarOrder");
-  if (!tabBarOrder) {
-    return false;
-  }
-  return tabBarOrder.includes("news");
+  return await _checkFuncEnable("news");
 }
 
 // 设置页面上的userInfo
@@ -250,23 +368,22 @@ async function fillUserInfo(items, openidKey, userInfoKey, cacheOptions) {
     openids.push(openid);
   }
   var res = await getUserInfoMulti(openids, cacheOptions, true);
-  for (var item of items) {
-    if (item[userInfoKey] != undefined) {
-      continue;
-    }
+  await Promise.all(items.map(async item => {
+    if (item[userInfoKey] != undefined) return;
     const openid = item[openidKey];
     item[userInfoKey] = res[openid]?.userInfo;
-    console.log(item[userInfoKey]);
     if (item[userInfoKey]?.avatarUrl) {
       item[userInfoKey].avatarUrl = await signCosUrl(item[userInfoKey].avatarUrl);
     }
-  }
+  }))
   return;
 }
 
 module.exports = {
   UserTypes,
   FuncTypes,
+  isAutoVersionMatch,
+  isInWhiteList,
   getUser,
   getUserInfo,
   getUserInfoMulti,
@@ -274,6 +391,10 @@ module.exports = {
   checkCanUpload,
   checkCanComment,
   checkCanReward,
+  checkCanRating,
+  checkCanAdopt,
+  checkCanAds,
+  checkCanAchievement,
   checkCanFeedback,
   checkCanFullTabBar,
   checkCanShowNews,

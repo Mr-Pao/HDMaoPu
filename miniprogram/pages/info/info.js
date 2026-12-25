@@ -1,7 +1,7 @@
 // miniprogram/pages/info/info.js
-import { isManagerAsync } from "../../utils/user";
-import { text as text_cfg, mpcode_img } from "../../config";
-import { showTab } from "../../utils/page";
+import { isManagerAsync, checkCanAchievement } from "../../utils/user";
+import { text as text_cfg, mpcode_img, app_version } from "../../config";
+import { showTab, tabBarOnScroll } from "../../utils/page";
 import { signCosUrl, formatCount } from "../../utils/common";
 import { fallbackLogo, appLogo } from "../../utils/assets";
 import api from "../../utils/cloudApi";
@@ -9,6 +9,32 @@ import api from "../../utils/cloudApi";
 const share_text = text_cfg.app_name + ' - ' + text_cfg.info.share_tip;
 
 const logo_img = appLogo;
+
+// 把代码包里的图片读出来写到临时目录，返回可给 previewImage 用的本地路径。
+// 包内路径带不带前导 / 因基础库而异，两种都试（同 manage/friendLinks 的 readPackBase64）。
+function packImageToTemp(packPath) {
+  return new Promise((resolve, reject) => {
+    const fs = wx.getFileSystemManager();
+    let buffer = null;
+    let lastError = null;
+    for (const candidate of [packPath, String(packPath).replace(/^\//, "")]) {
+      try {
+        buffer = fs.readFileSync(candidate);
+        break;
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    if (!buffer) return reject(lastError || new Error("读不到小程序码"));
+    const ext = (String(packPath).match(/\.(\w+)$/) || [])[1] || "jpg";
+    fs.writeFile({
+      filePath: `${wx.env.USER_DATA_PATH}/mpcode.${ext}`,
+      data: buffer,
+      success: () => resolve(`${wx.env.USER_DATA_PATH}/mpcode.${ext}`),
+      fail: reject,
+    });
+  });
+}
 
 const app = getApp();
 
@@ -181,8 +207,14 @@ Page({
     friendDetailShow: false,
     friendLinkImgLoaded: false,
     text_cfg: text_cfg,
+    // 版本号只有 config.js 的 app_version 一个真源：这里、上传版本号、设置页的
+    // 「受限版本」下拉都读它，改一处就全同步，不用挨个改
+    app_version: app_version,
+    canAchievement: false, // 审核期「我的成就」入口按权限显示
 
     // 卡片，不需要设计绘制卡片图，只需用放图标即可
+    // 「添加新猫」是这里唯一的「创建」型操作（其余都是查看），单独放在最后一行，
+    // 用 long 占满整行做行动号召；猫片墙已去掉（底部 tab 和首页 hero 都有入口）
     cards: [
       {
         icon: "/pages/public/images/info/btn/user.svg",
@@ -192,6 +224,8 @@ Page({
         icon: "/pages/public/images/info/btn/achievement.svg",
         label: "我的成就",
         path: "/pages/info/myAchievement/myAchievement",
+        // 成就页在审核模式里属于受限功能：入口跟着权限出现，默认不出现
+        needAchievement: true,
       }, {
         icon: "/pages/public/images/info/btn/history.svg",
         label: "版本记录",
@@ -200,6 +234,12 @@ Page({
         icon: "/pages/public/images/info/btn/feedback.svg",
         label: "建议作者",
         contact: true,
+      }, {
+        // 用户自己提交一只还没进猫谱的猫，管理员审核后入谱
+        icon: "/pages/public/images/info/btn/addcat.svg",
+        label: "添加新猫",
+        path: "/pages/genealogy/addCat/addCat",
+        css: "long",
       }
     ],
 
@@ -221,6 +261,12 @@ Page({
             path: "/pages/manage/checkPhotos/checkPhotos",
             num: "numChkPhotos",
             icon: "icon-photo-search"
+          },
+          {
+            name: "新猫审核",
+            path: "/pages/manage/checkNewCats/checkNewCats",
+            num: "numNewCats",
+            icon: "icon-users-plus"
           },
           {
             name: "领养审核",
@@ -337,7 +383,7 @@ Page({
     const { query } = wx.getLaunchOptionsSync();
     console.log("query", query);
     if (query.inviteRole) {
-      this.doInviteRole(options);
+      wx.navigateTo({ url: '/pages/tools/inviteUser/inviteUser?inviteRole=' + encodeURIComponent(String(query.inviteRole)) });
     }
   },
 
@@ -371,9 +417,13 @@ Page({
     const adoptQf = { adopt: 1, deleted: { $ne: 1 } };
     // 所有绝育量
     const sterilizedQf = { sterilized: true, deleted: { $ne: 1 } };
-    // 去除已领养、失踪、去喵星的猫猫
+    // 「现存猫猫」= 还在世的猫，只排除去喵星、失踪、已删除。
+    // **不排除已领养**：被领养走的猫并没有「不存在」，档案、照片、热度都还在猫谱里，
+    // 领养人照样能继续上传照片。把它算作「不存在」会让这个数比「只猫猫」凭空少一截
+    // （2026-12 实测：23 只有效猫里有 5 只打了 adopt=1，于是显示 17，看着像统计坏了）。
+    // 注意：这只是「关于」页的展示口径。数据看板（getCatStats）的「现存」是 TNR 模型里
+    // 「校园内还剩多少只」，必须继续排除已领养，两处不要混为一谈。
     const currentCatsQf = {
-      adopt: { $ne: 1 },
       to_star: { $ne: true },
       missing: { $ne: true },
       deleted: { $ne: 1 }
@@ -401,17 +451,25 @@ Page({
       currentCatsCount: numCurrentCats,
     });
 
+    // 「我的成就」入口是否出现：受限功能判定，不可用就不请求它的红点计数
+    const canAchievement = await checkCanAchievement();
+    if (canAchievement !== this.data.canAchievement) {
+      this.setData({ canAchievement });
+    }
+
     if (!await isManagerAsync()) {
       return;
     }
     // 待处理照片（集合可能尚未创建，safeCount 已逐条容错）
     const imProcessQf = { photo_compressed: { $in: [undefined, ''] }, verified: true };
-    const [numChkPhotos, numChkComments, numFeedbacks, numImProcess, numChkAdoptions] = await Promise.all([
+    const [numChkPhotos, numChkComments, numFeedbacks, numImProcess, numChkAdoptions, numNewCats] = await Promise.all([
       safeCount('photo', { verified: false }),
       safeCount('comment', { needVerify: true }),
       safeCount('feedback', { dealed: false }),
       safeCount('photo', imProcessQf),
       safeCount('adoption', { status: 'pending' }),
+      // 新猫申请：集合可能还没建过（老库没有），safeCount 已经逐条容错
+      safeCount('newCatApply', { state: 'pending' }),
     ]);
     this.setData({
       "nums.numChkPhotos": numChkPhotos,
@@ -419,6 +477,7 @@ Page({
       "nums.numFeedbacks": numFeedbacks,
       "nums.numImProcess": numImProcess,
       "nums.numChkAdoptions": numChkAdoptions,
+      "nums.numNewCats": numNewCats,
       "showCond.manager": true,
     });
   },
@@ -430,6 +489,12 @@ Page({
     return {
       title: share_text
     }
+  },
+
+  // 关于页是整页滚动（page 自己滚，没有 scroll-view），只能靠 onPageScroll 收 tabBar。
+  // 之前漏了这一个回调，所以这一页往上滑胶囊一直不收。
+  onPageScroll(e) {
+    tabBarOnScroll(this, (e && e.scrollTop) || 0);
   },
 
   onShareTimeline: function () {
@@ -468,9 +533,10 @@ Page({
     const { result: friendLinkRes } = await app.cloud.db.collection('setting').findOne({ _id: 'friendLink' });
 
     const { apps } = buildFriendApps(friendLinkRes, selfAppid());
-    for (let i = 0; i < apps.length; i++) {
-      apps[i].logo = await signCosUrl(apps[i].logo);
-    }
+    // 并行签名，友链数量直接决定串行时的等待时长
+    await Promise.all(apps.map(async (item) => {
+      item.logo = await signCosUrl(item.logo);
+    }));
     // 重载时旧行的滚动状态作废；隐藏整块后 friendApps 为空，startFriendMarquee 不会重建这些
     this.stopFriendMarquee();
     this._flOffs = null;
@@ -837,12 +903,21 @@ Page({
   },
 
   async showMpCode(e) {
-    wx.previewImage({
-      urls: [await signCosUrl(mpcode_img)],
-      fail: function (e) {
-        console.error(e)
-      }
-    })
+    try {
+      const url = await signCosUrl(mpcode_img);
+      // 代码包内的图片不能直接交给 previewImage（它只认 http(s) 和本地临时文件），
+      // 先落到临时目录再预览；换成 COS 链接后这里自动走原路
+      const target = /^https?:\/\//.test(url) ? url : await packImageToTemp(url);
+      wx.previewImage({
+        urls: [target],
+        fail: function (e) {
+          console.error(e)
+        }
+      })
+    } catch (err) {
+      console.error(err);
+      wx.showToast({ title: "小程序码加载失败", icon: "none" });
+    }
   },
 
   async showLogo(e) {

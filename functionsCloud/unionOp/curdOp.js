@@ -5,8 +5,13 @@ const serials = require('./achievementSerial.js')
 const { awardMetric } = require('./achievement.js')
 const { createInternalCtx, reviveDates } = require('./_helper.js')
 const isManagerHandler = require('./isManager.js')
+const { recomputeCatRating } = require('./updateCatRating.js')
 const deleteFilesHandler = require('./deleteFiles.js')
 const deleteCosFilesHandler = require('./deleteCosFiles.js')
+// 新猫申请的字段规范化：建档（newCatOp）读的也是这套函数，保证审核页看到的就是最终落库的
+const { cleanRelations, cleanRating, cleanMedical } = require('./_applyClean.js')
+// 猫名查重：和建档端（updateCat / newCatOp.approve）共用一套判定
+const { checkCatName } = require('./_catName.js')
 
 // 写操作的 item_id 必须是非空字符串，且不能以 $ 开头。
 // _adapter.js 的 update/remove 是多文档语义，字符串 id + 存在性回查是防批量改写的关键。
@@ -22,6 +27,9 @@ function sanitizeSettingData(input) {
     for (const key of Object.keys(input)) {
         const lower = key.toLowerCase()
         if (lower === 'hubconfig' || lower.includes('privatekey') || lower.includes('password') || lower.includes('url')) continue
+        // apiKey / secret 类字段一律不进 setting（识猫 apiKey 例外：它由后台写入后被服务端读取，
+        // 但前端读取时会被 dbOp 剥离，见 stripSetting）
+        if (lower.includes('secret')) continue
         out[key] = input[key]
     }
     return out
@@ -34,6 +42,25 @@ function hasPhotoManagerField(data) {
     return Object.keys(data).some(k => PHOTO_MANAGER_FIELDS.includes(k) || k.startsWith('photo_count'))
 }
 
+// 给申请里的猫际关系补一条「猫名快照」给审核页看。
+// 名字只信库里的：申请里的文字直接影响审核判断，不能让申请人自己写一只猫叫什么。
+// 查不到的关系（猫已删 / id 是编的）直接丢掉，免得审核页出现「和 ??? 是朋友」。
+async function attachRelationNames(db, relations) {
+    try {
+        const ids = relations.map(r => r.cat_id)
+        // 最多 3 条关系，不值得为它做投影，整文档取回来更稳（不依赖各平台 projection 对 _id 的默认行为）
+        const { result: cats } = await db.collection('cat').find({ _id: { $in: ids } })
+        const nameOf = new Map()
+        for (const cat of cats || []) nameOf.set(cat._id, cat.name || '')
+        return relations
+            .filter(r => nameOf.get(r.cat_id))
+            .map(r => ({ cat_id: r.cat_id, name: nameOf.get(r.cat_id), type: r.type, alias: r.alias }))
+    } catch (error) {
+        console.error('[newCatApply] relation name lookup fail', error && error.message)
+        return []
+    }
+}
+
 // 操作对应collection需要的等级
 const permissionNeed = {
     "add": {
@@ -44,6 +71,7 @@ const permissionNeed = {
         "feedback": 0,
         "inter": 0,
         "news": 3,
+        "newCatApply": 0,
         "photo": 0,
         "photo_rank": 3,
         "badge_code": 99,
@@ -62,6 +90,7 @@ const permissionNeed = {
         "feedback": 1,
         "inter": 1,
         "news": 1,
+        "newCatApply": 2,
         "photo": 1,
         "photo_rank": 1,
         "badge_code": 3,
@@ -80,6 +109,7 @@ const permissionNeed = {
         "feedback": 1,
         "inter": 1,
         "news": 1,
+        "newCatApply": 2,
         "photo": 1,
         "photo_rank": 1,
         "badge_code": 99,
@@ -167,6 +197,7 @@ module.exports = async (ctx) => {
     }
     const item_id = ctx.args?.item_id;
     var data = reviveDates(ctx.args?.data);
+    let existing = null;
 
     // 写操作：item_id 必须是具体文档 id，且文档必须存在。
     // 没有这两道校验，对象/数组形式的 item_id 会被 _adapter 当成查询条件，
@@ -175,7 +206,8 @@ module.exports = async (ctx) => {
         if (!validItemId(item_id)) {
             return { errMsg: 'invalid item_id', ok: false };
         }
-        const { result: existing } = await ctx.cloud.db.collection(collection).findOne({ _id: item_id });
+        const { result: found } = await ctx.cloud.db.collection(collection).findOne({ _id: item_id });
+        existing = found;
         if (!existing) {
             return { errMsg: 'item not found', ok: false };
         }
@@ -184,6 +216,12 @@ module.exports = async (ctx) => {
     // setting 写入字段白名单：挡住 hubConfig 与含私钥/密码/url 的配置键
     if (collection === 'setting' && ['add', 'update', 'set', 'inc'].includes(operation)) {
         data = sanitizeSettingData(data);
+        // 识猫 apiKey 前端读不到（dbOp 会剥离），管理后台保存时它必然是空串。
+        // 若原样写回会把已配置的 key 抹掉 —— 空值时不覆盖库里的旧值。
+        if (data && data.recognize && typeof data.recognize === 'object'
+            && !data.recognize.apiKey && existing && existing.recognize && existing.recognize.apiKey) {
+            data.recognize = Object.assign({}, data.recognize, { apiKey: existing.recognize.apiKey });
+        }
     }
 
     // photo 的审核/统计字段只有 manager>=2 能改
@@ -196,6 +234,19 @@ module.exports = async (ctx) => {
 
     if (collection === 'user' && operation === 'update') {
         return updateUser(ctx, data || {}, item_id);
+    }
+
+    // 作者只能改内容字段；归属、时间和审核状态由服务端维护。
+    if ((collection === 'feedback' || collection === 'rating') && ['add', 'update'].includes(operation)) {
+        const allowed = collection === 'feedback'
+            ? ['feedbackInfo', 'contactInfo', 'cat_id', 'cat_name', 'dealed', 'repliable']
+            : ['cat_id', 'r1', 'r2', 'r3', 'r4', 'r5']
+        data = pick(data || {}, allowed)
+        if (collection === 'rating') {
+            if (typeof data.cat_id !== 'string' || !data.cat_id) return { ok: false, errMsg: 'cat_id required' }
+            const { result: target } = await ctx.cloud.db.collection('cat').findOne({ _id: data.cat_id })
+            if (!target || target.deleted) return { ok: false, errMsg: 'cat not found' }
+        }
     }
 
     // 检查权限
@@ -219,6 +270,60 @@ module.exports = async (ctx) => {
             data.user_openid = openid;
             data.needVerify = true;
         }
+        // 新猫申请：用户只能填内容字段，审核状态一律由服务端起始化为 pending，
+        // 通过/驳回只走 newCatOp（那边会同时建 cat 和 photo）
+        if (collection === 'newCatApply') {
+            data = pick(data, ['name', 'campus', 'area', 'colour', 'gender', 'characteristics',
+                'tutorial', 'adopt', 'sterilized', 'haunts', 'nickname', 'birthday',
+                'relations', 'rating', 'medical', 'photos', 'user_id']);
+            data.name = typeof data.name === 'string' ? data.name.trim().slice(0, 30) : '';
+            if (!data.name) return { ok: false, errMsg: 'need cat name' };
+            // 查重放在字段清洗之前：名字都不合法就没必要浪费一次全表扫。
+            // 正式猫里已经有同名、或者还有同名申请在排队，都直接打回。
+            const nameDup = await checkCatName(ctx.cloud.db, data.name);
+            if (nameDup) return { ok: false, errMsg: nameDup.msg };
+            data.characteristics = typeof data.characteristics === 'string' ? data.characteristics.trim().slice(0, 300) : '';
+            // 撸猫指南：详情页里独立成一栏，和 characteristics 不是同一个字段
+            data.tutorial = typeof data.tutorial === 'string' ? data.tutorial.trim().slice(0, 300) : '';
+            // 领养状态只认 0/1/2（= config.cat_status_adopt 的下标），其余一律按「未领养」
+            const applyAdopt = Number(data.adopt);
+            data.adopt = applyAdopt === 1 || applyAdopt === 2 ? applyAdopt : 0;
+            // 绝育状态只有两档，只认布尔 true
+            data.sterilized = data.sterilized === true;
+            // 昵称、生日选填。生日是 date picker 给的纯日期字符串，
+            // 和 cat.birthday 同格式（initData 里刻意不把它当 ISO 时间戳复活）
+            data.nickname = typeof data.nickname === 'string' ? data.nickname.trim().slice(0, 20) : '';
+            data.birthday = typeof data.birthday === 'string' ? data.birthday.trim().slice(0, 10) : '';
+            // 猫际关系 / 猫友自评 / 医疗记录也都是选填，规则见 _applyClean.js
+            data.relations = cleanRelations(data.relations);
+            data.rating = cleanRating(data.rating);
+            data.medical = cleanMedical(data.medical);
+            if (data.relations.length) data.relations = await attachRelationNames(ctx.cloud.db, data.relations);
+            data.haunts = Array.isArray(data.haunts)
+                ? data.haunts.filter(v => typeof v === 'string' && v.trim()).slice(0, 3).map(v => v.trim().slice(0, 40))
+                : [];
+            // photos 只留 COS 地址和文件 id，别让客户端把任意对象写进库
+            data.photos = (Array.isArray(data.photos) ? data.photos : [])
+                .filter(p => p && typeof p.photo_id === 'string' && p.photo_id)
+                .slice(0, 3)
+                .map(p => ({ photo_id: p.photo_id, photo_file_id: typeof p.photo_file_id === 'string' ? p.photo_file_id : '' }));
+            if (!data.photos.length) return { ok: false, errMsg: 'need at least one photo' };
+            data.state = 'pending';
+            data.reject_reason = '';
+            data.cat_id = '';
+            // 新集合在老库里还不存在：先建一次（已存在会报错，吞掉），
+            // 否则第一次提交时连下面的 count 都会失败
+            try { await ctx.cloud.db.createCollection('newCatApply'); } catch (e) { /* 已存在 */ }
+            // 防刷：待审申请超过 5 条就不让提交了，避免一条链路刷满审核队列
+            let pendingCount = 0;
+            try {
+                const res = await ctx.cloud.db.collection('newCatApply').count({ _openid: openid, state: 'pending' });
+                pendingCount = (res && res.result) || 0;
+            } catch (e) {
+                pendingCount = 0;
+            }
+            if (pendingCount >= 5) return { ok: false, errMsg: '待审核的申请太多了，等管理员处理完再提交吧' };
+        }
         // 前端可能需要跟据 _openid 字段进行数据库搜索，故手动保存
         if (openid) {
             data._openid = openid;
@@ -231,12 +336,15 @@ module.exports = async (ctx) => {
                 ctx.cloud.db.collection('achievement').insertOne({ ...data, serialNo })
             );
         }
-        return await ctx.cloud.db.collection(collection).insertOne(data);
+        const inserted = await ctx.cloud.db.collection(collection).insertOne(data);
+        if (collection === 'rating') await recomputeCatRating(ctx, data.cat_id);
+        return inserted;
     }
     else if (operation == "update") {  // 更新记录
         let approvedComment = null;
         if (collection === 'comment') {
-            const { result: current } = await ctx.cloud.db.collection('comment').findOne({ _id: item_id });
+            // existing 就是 item_id 对应的文档（见上面写操作前的统一校验），不必再查一次
+            const current = existing;
             if (wasApproved(current) || data.review_action === 'pass'
                 || (data.needVerify === false && data.deleted !== true && data.review_action !== 'delete')) {
                 data.approvedOnce = true;
@@ -249,15 +357,24 @@ module.exports = async (ctx) => {
         if (collection === 'photo') delete data.mdate;
         else data.mdate = new Date();
         const updated = await ctx.cloud.db.collection(collection).updateOne({ _id: item_id }, { $set: data });
+        // 审核通过 / 驳回 / 软删除 / 补图都会让便利贴进出展示列表，猫上的便利贴数要跟着动
+        if (collection === 'comment') await syncCatCommentCount(ctx, existing, data);
+        if (collection === 'rating') {
+            const ratingCatId = data.cat_id || existing.cat_id
+            await recomputeCatRating(ctx, ratingCatId)
+            if (existing.cat_id && existing.cat_id !== ratingCatId) await recomputeCatRating(ctx, existing.cat_id)
+        }
         if (approvedComment) await awardMetric(ctx.cloud.db, approvedComment._openid || approvedComment.user_openid, 'comment');
         return updated;
     }
     else if (operation == "remove") {  // 移除记录
         if (collection === 'comment') {
-            const { result: current } = await ctx.cloud.db.collection('comment').findOne({ _id: item_id });
-            return await ctx.cloud.db.collection('comment').updateOne(
+            const current = existing;
+            const removed = await ctx.cloud.db.collection('comment').updateOne(
                 { _id: item_id }, { $set: { deleted: true, ...(wasApproved(current) ? { approvedOnce: true } : {}), mdate: new Date() } }
             );
+            await syncCatCommentCount(ctx, current, { deleted: true });
+            return removed;
         }
         if (collection == "news") {  // 删除公告关联的图片和封面
             await delete_photo_for_news(item_id);
@@ -339,13 +456,14 @@ async function addLike(ctx, input) {
     }
     // 旧客户端未传 item_type，按现有三种内容查找目标。
     const types = input.item_type ? [input.item_type] : ['photo', 'comment', 'cat'];
-    let targetType;
+    let targetType, targetItem;
     for (const type of types) {
         if (!['photo', 'comment', 'cat'].includes(type)) continue;
         const { result: item } = await db.collection(type).findOne({ _id: input.item_id });
         if (item && !item.deleted && (type !== 'photo' || item.verified === true)
             && (type !== 'comment' || !item.needVerify)) {
             targetType = type;
+            targetItem = item;
             break;
         }
     }
@@ -363,6 +481,18 @@ async function addLike(ctx, input) {
         throw error;
     }
     await db.collection(targetType).updateOne({ _id: input.item_id }, { $inc: { like_count: 1 } });
+    // 照片的赞同时记到宿主猫上：卡片与详情页展示的「点赞」是「这只猫收到的赞」，
+    // 只增减照片自己的 like_count 的话猫上永远是 0。
+    // 这里只保证实时性，漂移（照片被删/换归属）由 timeTrigger.countPhoto 的
+    // $sum(photo.like_count) 覆盖式重算兜底纠偏。
+    if (targetType === 'photo' && targetItem && targetItem.cat_id) {
+        try {
+            await db.collection('cat').updateOne({ _id: targetItem.cat_id }, { $inc: { like_count: 1 } });
+        } catch (error) {
+            // 猫上少记一个赞不该让整次点赞失败，定时任务下一轮会纠正
+            console.error('[addLike] cat like_count sync fail', targetItem.cat_id, error && error.message);
+        }
+    }
     await awardMetric(db, openid, 'like');
     return { ...inserted, ok: true };
 }
@@ -386,7 +516,13 @@ async function incPopularity(ctx, collection, item_id, openid) {
     const now = new Date();
     const windowStart = new Date(now.getTime() - POP_WINDOW_MS);
     const popLog = ctx.cloud.db.collection('popLog');
-    const bump = () => ctx.cloud.db.collection(collection).updateOne({ _id: item_id }, { $inc: { popularity: 1 } });
+    // 猫的热度还要同步推进排序用的复合分（hot_score = popularity + photo_count_total × 默认权重）。
+    // 增量与 popularity 相同，避免每加一次热度都去重算整只猫；权重被管理端改小/改大时
+    // 前端会退回本地算序，不会读到错误的顺序。
+    const bump = () => ctx.cloud.db.collection(collection).updateOne(
+        { _id: item_id },
+        { $inc: collection === 'cat' ? { popularity: 1, hot_score: 1 } : { popularity: 1 } }
+    );
 
     // 原子抢占窗口：条件更新只在「记录已存在且 last_at 在窗口外」时命中。
     // updateOne 的 condition 先 where 再 update，并发下只有一个请求能 matchedCount=1，
@@ -428,4 +564,39 @@ async function incPopularity(ctx, collection, item_id, openid) {
 function wasApproved(comment) {
     return Boolean(comment && (comment.approvedOnce || comment.review_action === 'pass'
         || (comment.needVerify !== true && !comment.deleted && comment.review_action !== 'delete')));
+}
+
+// 便利贴是否计入「猫的便利贴数」：口径与留言板展示完全一致——未删除、非待审核、不带图。
+// add 时服务端强制 needVerify=true，所以新帖一律不计入，只有审核通过后才会进来。
+function countsAsComment(c) {
+    return !!c && c.deleted !== true && c.needVerify !== true && !c.photo_id;
+}
+
+// 便利贴可见性变化时同步猫上的 comment_count。
+// patch 是本次 $set 的字段，合并后重算一次「进/出列表」，只有跨越边界时才动计数。
+async function syncCatCommentCount(ctx, before, patch) {
+    if (!before || !before.cat_id) return;
+    const after = { ...before, ...(patch || {}) };
+    const oldCatId = before.cat_id;
+    const newCatId = after.cat_id || oldCatId;
+    const was = countsAsComment(before);
+    const now = countsAsComment(after);
+    if (oldCatId !== newCatId) {
+        if (was) await adjustCatCommentCount(ctx, oldCatId, -1);
+        if (now) await adjustCatCommentCount(ctx, newCatId, 1);
+        return;
+    }
+    if (was !== now) await adjustCatCommentCount(ctx, oldCatId, now ? 1 : -1);
+}
+
+// 计数只走 $inc。减一必须带 comment_count > 0 条件：并发的审核/删除可能重复扣减，不能变负。
+// 计数是给排序用的加速字段，写失败不能连累便利贴本身的主操作，所以吞掉异常。
+async function adjustCatCommentCount(ctx, catId, delta) {
+    if (!catId || !delta) return;
+    const filter = delta > 0 ? { _id: catId } : { _id: catId, comment_count: { $gt: 0 } };
+    try {
+        await ctx.cloud.db.collection('cat').updateOne(filter, { $inc: { comment_count: delta } });
+    } catch (error) {
+        console.error('[curdOp] comment_count adjust fail', catId, delta, error && error.message);
+    }
 }

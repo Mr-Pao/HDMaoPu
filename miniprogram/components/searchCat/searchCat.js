@@ -52,9 +52,9 @@ Component({
     },
 
     async doSearchCat() {
-      if (!this.data.filters_input || this.data.jsData.loading) {
-        return false;
-      }
+      if (!this.data.filters_input) return false;
+      const requestId = (this._searchRequestId || 0) + 1;
+      this._searchRequestId = requestId;
       this.data.jsData.loading = true;
       wx.showLoading({
         title: '搜索中...',
@@ -87,9 +87,7 @@ Component({
           cats[i]._disabled = Array.isArray(this.properties.disabledIds) && this.properties.disabledIds.includes(cats[i]._id);
           cats[i]._isSelf = !!this.properties.selfId && (cats[i]._id === this.properties.selfId);
         }
-        this.setData({
-          searchCats: cats,
-        });
+        if (requestId === this._searchRequestId) this.setData({ searchCats: cats });
       } catch (err) {
         console.error('搜索猫猫失败:', err);
         wx.showToast({ title: '搜索失败，请重试', icon: 'none' });

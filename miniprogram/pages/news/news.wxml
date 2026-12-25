@@ -1,8 +1,9 @@
 <!--miniprogram/pages/news/news.wxml-->
 
 <view class='news-root' style='{{navVars}}'>
-  <!-- 自绘导航栏：英文小标题 + 大标题，和猫谱首页同一套风格 -->
-  <view class='nav-bar'>
+  <!-- 自绘导航栏：英文小标题 + 大标题，和猫谱首页同一套风格；滚动后淡入磨砂材质 -->
+  <view class='nav-bar {{navScrolled ? "scrolled" : ""}}'>
+    <view class='bar-material bar-material--solid'><view class="bm-blur1"></view><view class="bm-blur2"></view><view class="bm-blur3"></view><view class="bm-tint"></view></view>
     <view class='nav-l'>
       <text class='nav-k'>CAMPUS BOARD</text>
       <text class='nav-t'>猫抓板</text>

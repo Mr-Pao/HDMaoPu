@@ -15,7 +15,9 @@
 
 const crypto = require('crypto')
 
-const TEST_KEY = process.env.TEST_KEY || 'maopu-dev-test'
+// 未配置 TEST_KEY 时一律拒绝：默认口令等于没有口令，这个函数能签发任意 openid 的登录态，
+// 一旦误部署到线上就是后门。部署前必须在函数环境变量里配一个随机串。
+const TEST_KEY = (process.env.TEST_KEY || '').trim()
 const VERSION = 'v1'
 const SESSION_COLLECTION = 'session'
 const SESSION_TTL_MS = 7 * 24 * 3600 * 1000
@@ -38,8 +40,11 @@ function fail(msg) {
 }
 
 function checkKey(event) {
-  if (event.key !== TEST_KEY) return false
-  return true
+  if (!TEST_KEY) return false
+  const given = Buffer.from(String(event.key || ''))
+  const expected = Buffer.from(TEST_KEY)
+  if (given.length !== expected.length) return false
+  return crypto.timingSafeEqual(given, expected)
 }
 
 async function dbAction(payload) {

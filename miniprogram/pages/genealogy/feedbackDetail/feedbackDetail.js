@@ -1,6 +1,6 @@
 import { getCurrentPath, shareTo } from "../../../utils/utils";
 import { getPageUserInfo, checkCanFeedback } from "../../../utils/user";
-import { requestNotice, sendNotifyChkFeeedback } from "../../../utils/msg";
+import { requestNotice } from "../../../utils/msg";
 import { text as text_cfg } from "../../../config";
 import api from "../../../utils/cloudApi";
 const app = getApp();
@@ -86,6 +86,7 @@ Page({
   },
 
   async bindSubmit(e) {
+    if (this.jsData && this.jsData.submitting) return;
     var submitData = e.detail.value;
     if (!submitData.feedbackInfo) {
       wx.showToast({
@@ -104,10 +105,10 @@ Page({
       return false;
     }
 
-    wx.showLoading({
-      title: '正在提交...',
-      mask: true,
-    })
+    this.jsData = this.jsData || {};
+    this.jsData.submitting = true;
+    wx.showLoading({ title: '正在提交...', mask: true })
+    try {
     var data = {
       openid: this.data.user.openid,
       openDate: api.getDate(),
@@ -117,7 +118,7 @@ Page({
     };
     if (this.data.cat != undefined) {
       data.cat_id = this.data.cat._id;
-      data.cat_name = this.data.cat_name;
+      data.cat_name = this.data.cat.name;
     }
     const res = await api.curdOp({
       operation: "add",
@@ -126,21 +127,18 @@ Page({
     });
 
     console.log("curdOp(add-feedback) result:", res);
-    if (!res.ok) {
-      console.log('repliable record fail:\n');
-      return;
+    if (!res || res.ok === false) throw new Error((res && res.errMsg) || '反馈提交失败');
+    this.setData({ feedbackId: res.insertedId });
+    try { await this.askNotice(); } catch (e) { console.warn('订阅消息更新失败', e); }
+    // 提醒管理员有新反馈：收件人在服务端算，客户端发不了别人的订阅消息
+    try { await api.notifyManagers('feedback'); } catch (e) { console.warn('通知发送失败', e); }
+    wx.showToast({ title: '收到你的反馈啦', icon: 'success', duration: 1000 });
+    } catch (e) {
+      wx.showToast({ title: e.message || '反馈提交失败', icon: 'none' });
+    } finally {
+      this.jsData.submitting = false;
+      wx.hideLoading();
     }
-    this.setData({
-      feedbackId: res.insertedId
-    });
-    await this.askNotice();
-    wx.hideLoading();
-    await sendNotifyChkFeeedback();
-    wx.showToast({
-      title: '收到你的反馈啦',
-      icon: 'success',
-      duration: 1000
-    })
   },
 
   async askNotice() {

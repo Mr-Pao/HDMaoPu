@@ -1,3 +1,6 @@
 {
-  "usingComponents": {}
+  "usingComponents": {
+    "page-nav": "/components/pageNav/pageNav"
+  },
+  "navigationStyle": "custom"
 }

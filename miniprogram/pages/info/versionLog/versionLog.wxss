@@ -135,6 +135,22 @@ page { background: var(--dk-bg); }
   line-height: 1.6;
 }
 
+/* 开源代码团队：放在卡片顶部，与下方内容用一条淡线隔开 */
+.team-line {
+  font-size: 26rpx;
+  color: var(--dk-text-2);
+  line-height: 46rpx;
+}
+
+.team-line-top {
+  padding-bottom: 20rpx;
+  border-bottom: 1rpx solid var(--dk-line);
+}
+
+.desc-mid {
+  margin-top: 20rpx;
+}
+
 /* 版本记录：一条一行头（版本号 + 日期），下面跟条目 */
 .v-head {
   display: flex;

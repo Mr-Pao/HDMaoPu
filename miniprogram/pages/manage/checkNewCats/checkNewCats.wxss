@@ -1,0 +1,99 @@
+@import "../adminPage.wxss";
+@import "/pages/public/wxss/review.wxss";
+@import "/pages/public/wxss/tag.wxss";
+@import "/pages/public/wxss/formControls.wxss";
+@import "/pages/public/wxss/iconfont.wxss";
+
+page {
+  box-sizing: border-box;
+  padding: var(--space-md) var(--space-lg)
+    calc(140rpx + env(safe-area-inset-bottom));
+  background: var(--color-gray-light);
+}
+
+.apply-card {
+  margin-bottom: var(--space-md);
+}
+
+/* 第一张图铺满卡片顶部，圆角跟卡片走（.form-section 内边距是 --space-lg，圆角 --radius-xl） */
+.apply-photos {
+  position: relative;
+  margin: calc(-1 * var(--space-lg)) calc(-1 * var(--space-lg)) var(--space-md);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  overflow: hidden;
+  background: var(--color-gray-light);
+}
+
+.apply-photo {
+  display: block;
+  width: 100%;
+  height: 320rpx;
+}
+
+/* 多张时右上角标一个数量，暗示可以点开看全部 */
+.apply-photo-count {
+  position: absolute;
+  right: var(--space-sm);
+  bottom: var(--space-sm);
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 22rpx;
+  line-height: 1.4;
+}
+
+.apply-title {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: var(--color-black-light);
+}
+
+.apply-meta {
+  margin-top: var(--space-xs);
+  color: var(--color-gray-max);
+  font-size: 25rpx;
+  line-height: 1.5;
+}
+
+.apply-dot {
+  margin: 0 10rpx;
+}
+
+.apply-line {
+  margin-top: var(--space-xs);
+  color: var(--color-black-min);
+  font-size: 25rpx;
+  line-height: 1.5;
+}
+
+.apply-strong {
+  font-weight: 600;
+}
+
+.apply-desc {
+  display: block;
+  font-size: 26rpx;
+  line-height: 1.6;
+  color: var(--color-black-min);
+  word-break: break-all;
+}
+
+.apply-user {
+  margin-top: var(--space-sm);
+  color: var(--color-gray-max);
+  font-size: 23rpx;
+}
+
+.apply-reject {
+  color: var(--color-red-dark);
+}
+
+/* 弹层里的封面图 */
+.draft-cover {
+  display: block;
+  width: 100%;
+  height: 300rpx;
+  border-radius: var(--radius-md);
+  background: var(--color-gray-light);
+}

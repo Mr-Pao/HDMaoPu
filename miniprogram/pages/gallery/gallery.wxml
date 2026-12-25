@@ -1,3 +1,6 @@
+<!-- 猫猫状态胶囊：文案与色调统一由 catStatus.wxs 产出，和首页/详情页同一套 -->
+<wxs src="/utils/catStatus.wxs" module="cs" />
+
 <view class="page">
   <!-- 漂流墙：从屏幕最上沿铺到底部，图片横向缓慢漂移 -->
   <view class="stage" wx:if="{{!loading && rows.length}}">
@@ -7,7 +10,7 @@
         wx:for="{{rows}}"
         wx:for-item="row"
         wx:for-index="ri"
-        wx:key="ri"
+        wx:key="id"
         style="flex-grow: {{row.grow}};"
       >
         <view
@@ -21,11 +24,10 @@
             wx:for-index="ci"
             wx:key="key"
             bindtap="preview"
-            data-url="{{pic.full}}"
-            data-catid="{{pic.cat_id}}"
+            data-i="{{pic.i}}"
             style="animation-delay: {{(ci % 12) * 45}}ms;"
           >
-            <image class="cell-img" src="{{pic.thumb}}" mode="aspectFill"></image>
+            <image class="cell-img" src="{{pic.thumb}}" mode="aspectFill" lazy-load="true"></image>
             <view class="cell-veil"></view>
           </view>
         </view>
@@ -42,6 +44,10 @@
   <!-- HUD：不占布局，只贴一行极轻的标识 -->
   <view class="hud" style="top: {{statusBarHeight + 14}}px;">
     <view class="hud-row">
+      <!-- 猫片改成从「关于」进之后不再是 tab 页，得自己给一个返回口 -->
+      <view class="hud-back" hover-class="hud-back-hover" bindtap="goBack" aria-role="button" aria-label="返回">
+        <text class="iconfont icon-chevron-left"></text>
+      </view>
       <view class="hud-dot"></view>
       <text class="hud-kicker">CAT GALLERY</text>
       <text class="hud-sep">/</text>
@@ -53,11 +59,10 @@
   <!-- 墙的注解 -->
   <text class="wall-tip" wx:if="{{!loading && rows.length}}">点任意一张看大图</text>
 
-  <!-- 底部独立入口 -->
+  <!-- 底部独立入口：总张数在 HUD 上已经有了，这里只留按钮 -->
   <view class="dock" wx:if="{{!loading && rows.length}}">
     <view class="all-btn" hover-class="all-btn-hover" bindtap="reshuffle">
       <text class="all-text">换一批</text>
-      <text class="all-num">{{total}}</text>
       <text class="all-arrow">›</text>
     </view>
   </view>
@@ -72,33 +77,59 @@
     <text class="empty-sub">等猫友们上传之后，这里会变成一面猫猫墙</text>
   </view>
 
-  <!-- 大图浮层：图下直接给猫咪基本信息 -->
-  <view class="viewer" wx:if="{{viewer.show}}" catchtouchmove="noop">
-    <view class="viewer-mask" bindtap="closeViewer"></view>
-    <image class="viewer-img" src="{{viewer.url}}" mode="aspectFit" bindtap="closeViewer"></image>
-    <view class="viewer-bar">
-      <view class="viewer-cat" wx:if="{{viewer.brief && viewer.brief.name}}" hover-class="viewer-hover" bindtap="toCatDetail">
-        <view class="viewer-top">
-          <text class="viewer-cat-name">{{viewer.brief.name}}</text>
-          <text class="viewer-score">{{viewer.brief.score}}</text>
-          <text class="viewer-score-k">猫德</text>
+  <!-- 点开一张：复用首页卡片的排布（照片 + 压在图上的猫信息 + 图下星级 + 底栏点赞），弹层不铺满屏 -->
+  <popup show="{{viewer.show}}" position="center" max-height="82vh" footer="{{true}}" bind:close="closeViewer" style="--popup-background: var(--color-surface);">
+    <view class="pc">
+      <view class="pc-photo">
+        <image class="pc-img" src="{{viewer.url}}" mode="aspectFill"></image>
+        <!-- 右上角磨砂胶囊，同首页照片上的「新照片 / 管理」 -->
+        <view class="pc-close" hover-class="pc-hover" hover-stay-time="80" bindtap="closeViewer" aria-role="button" aria-label="关闭">
+          <text class="iconfont icon-close"></text>
         </view>
-        <view class="viewer-meta" wx:if="{{viewer.brief.where || viewer.brief.colour || viewer.brief.gender}}">
-          <text wx:if="{{viewer.brief.where}}">{{viewer.brief.where}}</text>
-          <text wx:if="{{viewer.brief.colour}}">{{viewer.brief.colour}}</text>
-          <text wx:if="{{viewer.brief.gender}}">{{viewer.brief.gender}}</text>
-        </view>
-        <view class="viewer-tags" wx:if="{{viewer.brief.tags.length}}">
-          <text class="viewer-tag" wx:for="{{viewer.brief.tags}}" wx:key="*this">{{item}}</text>
-          <text class="viewer-tag viewer-tag--num">{{viewer.brief.photos}} 张照片</text>
-        </view>
-        <view class="viewer-go">
-          <text class="viewer-go-t">进入猫咪详情</text>
-          <text class="viewer-go-a">›</text>
+
+        <!-- 照片底部渐隐层：名字、状态、花色与位置、署名，和首页卡片同一套排布 -->
+        <view class="pc-overlay" wx:if="{{viewer.brief.name}}">
+          <view class="pc-head">
+            <text class="pc-name">{{viewer.brief.name}}</text>
+            <image class="pc-gender" mode="aspectFill" wx:if="{{viewer.brief.gender === '公'}}" src="/pages/public/images/card/card/male.png"></image>
+            <image class="pc-gender" mode="aspectFill" wx:if="{{viewer.brief.gender === '母'}}" src="/pages/public/images/card/card/female.png"></image>
+          </view>
+          <view class="pc-chips">
+            <view class="cat-status-rows" wx:if="{{cs.list(viewer.brief.cat, 'list', text_cfg, adopt_desc).length}}">
+              <view wx:for="{{cs.rows(viewer.brief.cat, 'list', text_cfg, adopt_desc)}}" wx:for-item="row" wx:key="key"
+                    class="cat-status-list cat-status-joined">
+                <view wx:for="{{row.items}}" wx:for-item="st" wx:key="key"
+                      class="tag cat-status-tag status-{{st.tone}}"><text>{{st.text}}</text></view>
+              </view>
+            </view>
+            <view class="tag pc-chip" wx:if="{{viewer.brief.colour}}">{{viewer.brief.colour}}</view>
+            <view class="tag pc-chip" wx:if="{{viewer.brief.where}}"><text class="iconfont icon-map-pin"></text>{{viewer.brief.where}}</view>
+          </view>
+          <view class="pc-credit" wx:if="{{viewer.credit}}">{{viewer.credit}}</view>
         </view>
       </view>
-      <view class="viewer-note" wx:else>这张照片还没挂到猫咪档案上</view>
-      <view class="viewer-close" hover-class="viewer-hover" bindtap="closeViewer">关闭</view>
+
+      <view class="pc-info">
+        <view class="pc-foot" wx:if="{{viewer.brief.name}}">
+          <view class="pc-stars">
+            <view class="pc-star {{viewer.brief.cat.rating.avgScore >= j + 1 ? '' : 'gray'}}" wx:for="{{[1,2,3,4,5]}}" wx:for-item="y" wx:for-index="j" wx:key="*this">
+              <image src="/pages/public/images/button/rating_star.svg" mode="aspectFill" />
+            </view>
+            <text class="pc-score">{{viewer.brief.score}}</text>
+          </view>
+          <text class="pc-count" wx:if="{{viewer.brief.photos}}">共 {{viewer.brief.photos}} 张</text>
+        </view>
+        <text class="pc-note" wx:else>这张照片还没挂到猫咪档案上</text>
+      </view>
     </view>
-  </view>
+
+    <view slot="footer" class="pc-actions">
+      <view class="pc-like {{viewer.liked ? 'on' : ''}}" hover-class="pc-hover" hover-stay-time="80" bindtap="likePhoto" aria-role="button" aria-label="{{viewer.liked ? '已赞' : '点赞这张照片'}}">
+        <text class="iconfont {{viewer.liked ? 'icon-heart-filled' : 'icon-heart'}}"></text>
+        <text class="pc-like-num" wx:if="{{viewer.likes > 0}}">{{viewer.likes}}</text>
+      </view>
+      <view class="pc-go" hover-class="pc-hover" hover-stay-time="80" wx:if="{{viewer.brief.cat_id}}" bindtap="toCatDetail">进猫咪主页</view>
+      <view class="pc-go ghost" hover-class="pc-hover" hover-stay-time="80" wx:else bindtap="closeViewer">关闭</view>
+    </view>
+  </popup>
 </view>

@@ -1,0 +1,226 @@
+<!--miniprogram/pages/genealogy/addCat/addCat.wxml-->
+<view class="form-page">
+  <!-- 后台关掉了「上传照片」：这条链路也一起停掉 -->
+  <view class="form-section" wx:if="{{!canUpload}}">
+    <view class="form-state">暂时还提交不了，请联系管理员 TAT...</view>
+  </view>
+
+  <block wx:else>
+    <view class="form-section" wx:if="{{!isAuth}}">
+      <profile-prompt context="添加一只新猫" bind:edit="getUInfo" />
+    </view>
+
+    <block wx:else>
+      <!-- 提交人 -->
+      <view class="form-section form-context">
+        <image class="context-avatar" src="{{user.userInfo.avatarUrl || '/pages/public/images/system/user.png'}}" mode="aspectFill" />
+        <view class="context-copy">
+          <view>{{user.userInfo.nickName || '猫友'}}</view>
+          <view class="field-hint">由你提交，管理员审核后入谱</view>
+        </view>
+        <button class="profile-edit-button" bindtap="getUInfo" aria-label="修改个人信息"><text class="iconfont icon-edit"></text></button>
+      </view>
+
+      <!-- 照片 -->
+      <view class="form-section">
+        <view class="section-title">照片</view>
+        <view class="field-hint">1~{{maxPhotos}} 张，拍清楚脸和花色，审核更快</view>
+        <view class="image-grid">
+          <view class="image-cell" wx:for="{{photos}}" wx:key="path">
+            <image class="image-thumb" src="{{item.path}}" mode="aspectFill" data-index="{{index}}" bindtap="previewImg" />
+            <view class="image-remove" data-index="{{index}}" catchtap="removeImg" aria-role="button" aria-label="删掉这张">
+              <text class="iconfont icon-close"></text>
+            </view>
+          </view>
+          <view class="image-upload image-upload-tile" wx:if="{{photos.length < maxPhotos}}" bindtap="chooseImg" aria-role="button" aria-label="添加照片">
+            <text class="iconfont icon-photo-up upload-icon"></text>
+            <view class="upload-label">加照片</view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 识猫建议：传了第一张照片就比对一次，命中就提醒别重复建档。
+           识别失败/未配置时整块不出现，绝不拿「没查成」当「猫谱里没有」。 -->
+      <view class="form-section suggest-panel" wx:if="{{recognizing || suggestState}}">
+        <view class="suggest-loading" wx:if="{{recognizing}}">
+          <view class="suggest-dot"></view>
+          <text>正在翻猫谱，看看是不是同一只…</text>
+        </view>
+
+        <block wx:elif="{{suggestState === 'hit'}}">
+          <view class="section-title">猫谱里好像有它</view>
+          <view class="field-hint">可能是同一只，点开确认一下，别重复建档啦</view>
+          <view class="suggest-row" wx:for="{{suggestList}}" wx:key="_id" data-id="{{item._id}}" bindtap="tapSuggest" hover-class="suggest-row-hover">
+            <image wx:if="{{item.photo}}" class="suggest-thumb" src="{{item.photo}}" mode="aspectFill" />
+            <view wx:else class="suggest-thumb suggest-thumb-empty"><text class="iconfont icon-cat"></text></view>
+            <view class="suggest-copy">
+              <view class="suggest-name">{{item.name}}</view>
+              <view class="suggest-meta">{{item.campus}}<text wx:if="{{item.campus}}"> · </text>像 {{item.probText}}</view>
+            </view>
+            <text class="iconfont icon-chevron-right suggest-arrow"></text>
+          </view>
+        </block>
+
+        <block wx:elif="{{suggestState === 'none'}}">
+          <view class="section-title">识猫库里没对上号</view>
+          <view class="field-hint">可能是新猫，也可能它还没登记进识猫库。确定是新猫就继续往下填。</view>
+        </block>
+      </view>
+
+      <!-- 它是什么猫 -->
+      <view class="form-section">
+        <view class="section-title">这是只什么猫</view>
+
+        <!-- 花色排在名字前面：骰子起名是按花色挑词库的，先选花色再摇才不会给出不搭的名字。
+             用图标网格代替 picker：新手认图比认字快，不用记「银渐层」这种词。 -->
+        <view class="field-label field-required">花色</view>
+        <view class="colour-grid">
+          <view
+            wx:for="{{colourOptions}}"
+            wx:key="val"
+            class="colour-cell {{colourVal === item.val ? 'is-on' : ''}}"
+            data-val="{{item.val}}"
+            bindtap="pickColour"
+            hover-class="colour-cell-hover"
+            hover-stay-time="50"
+            aria-role="button"
+            aria-label="{{item.name}}"
+          >
+            <image wx:if="{{item.icon}}" class="colour-icon" src="{{item.icon}}" mode="aspectFit" />
+            <view class="colour-name">{{item.name}}</view>
+          </view>
+        </view>
+
+        <view class="field-label spaced-label field-required">名字</view>
+        <view class="name-row">
+          <input class="field-input name-input" type="text" maxlength="30" placeholder="先给它起个名字" value="{{name}}" bindinput="inputName" />
+          <!-- 骰子：摇一个没被占用的名字 -->
+          <view class="name-dice {{nameRolling ? 'rolling' : ''}}" bindtap="rollName" hover-class="name-dice-hover" hover-stay-time="60" aria-role="button" aria-label="随机起个名字">
+            <image class="dice-img" src="/pages/public/images/genealogy/dice.svg" />
+          </view>
+        </view>
+        <!-- 名字被占用了就在这儿说：别让用户填完整张表、传完照片，提交时才被拒 -->
+        <view class="field-hint name-dup" wx:if="{{nameDupMsg}}">{{nameDupMsg}}</view>
+
+        <view class="field-label spaced-label field-required">校区</view>
+        <picker mode="selector" range="{{campusList}}" value="{{campusIndex}}" bindchange="pickCampus">
+          <view class="field-picker">{{campusList[campusIndex] || '选择校区'}}<view class="picker-arrow"></view></view>
+        </picker>
+
+        <view class="field-label spaced-label">性别</view>
+        <picker mode="selector" range="{{genderList}}" value="{{genderIndex}}" bindchange="pickGender">
+          <view class="field-picker">{{genderList[genderIndex]}}<view class="picker-arrow"></view></view>
+        </picker>
+
+        <view class="field-label spaced-label">昵称</view>
+        <input class="field-input" type="text" maxlength="20" placeholder="选填，大家平时怎么叫它" value="{{nickname}}" bindinput="inputNickname" />
+
+        <view class="field-label spaced-label">生日</view>
+        <view class="field-inline">
+          <picker mode="date" value="{{birthday}}" bindchange="pickBirthday">
+            <view class="field-picker {{birthday ? '' : 'placeholder'}}">{{birthday || '选填，不知道就空着'}}<view class="picker-arrow"></view></view>
+          </picker>
+          <view class="field-clear" wx:if="{{birthday}}" bindtap="clearBirthday" aria-role="button" aria-label="清空生日">清除</view>
+        </view>
+
+        <view class="field-label spaced-label">常在哪儿出没</view>
+        <input class="field-input" type="text" maxlength="40" placeholder="选填，比如「三食堂后门」" value="{{location}}" bindinput="inputLocation" />
+
+        <view class="field-label spaced-label">还有什么特征</view>
+        <textarea class="description-input" maxlength="300" placeholder="选填：毛色分布、怕不怕人、有没有剪耳…" value="{{characteristics}}" bindinput="inputDesc" />
+
+        <view class="field-label spaced-label">撸猫指南</view>
+        <textarea class="description-input" maxlength="300" placeholder="选填：喜欢被摸哪里、给不给抱、用什么能把它引过来…" value="{{tutorial}}" bindinput="inputTutorial" />
+
+        <view class="field-label spaced-label">领养状态</view>
+        <picker mode="selector" range="{{adoptList}}" value="{{adoptIndex}}" bindchange="pickAdopt">
+          <view class="field-picker">{{adoptList[adoptIndex]}}<view class="picker-arrow"></view></view>
+        </picker>
+
+        <view class="field-label spaced-label">绝育状态</view>
+        <picker mode="selector" range="{{sterilizedList}}" value="{{sterilizedIndex}}" bindchange="pickSterilized">
+          <view class="field-picker">{{sterilizedList[sterilizedIndex]}}<view class="picker-arrow"></view></view>
+        </picker>
+      </view>
+
+      <!-- 猫际关系：只存 cat_id + 关系名，详情页会用 cat_id 重新查猫和头像 -->
+      <view class="form-section">
+        <view class="section-title">猫际关系</view>
+        <view class="field-hint">选填，最多 3 条。比如它是谁的妈妈、和谁是好朋友</view>
+
+        <view class="mini-row" wx:for="{{relationList}}" wx:key="cat_id">
+          <view class="mini-row-main">
+            <text class="mini-row-name">{{item.name}}</text>
+            <text class="mini-row-tag">{{item.type}}</text>
+          </view>
+          <view class="mini-row-del" data-index="{{index}}" catchtap="removeRelation" aria-role="button" aria-label="删掉这条关系">
+            <text class="iconfont icon-close"></text>
+          </view>
+        </view>
+
+        <view class="add-line" wx:if="{{relationList.length < 3}}" bindtap="openRelationPicker" aria-role="button">
+          <text class="iconfont icon-plus"></text>加一条关系
+        </view>
+      </view>
+
+      <!-- 猫友评分：申请人先打分，入谱后其他人还能继续评。
+           用星级而不是下拉，和详情页「评分详情」的展示完全同构 -->
+      <view class="form-section">
+        <view class="section-title">猫友评分</view>
+        <view class="field-hint">选填，点星星给 1~5 分；再点一次同一颗星可以取消。五个维度要么都打，要么都不打</view>
+
+        <view class="rate-row" wx:for="{{ratingDims}}" wx:key="key" wx:for-index="i">
+          <text class="rate-name">{{item.name}}</text>
+          <view class="stars">
+            <!-- 五颗星：用数字数组而不是 "*"*5，wx:key 才是唯一的 -->
+            <view class="one-star {{ratingScores[i] >= j + 1 ? '' : 'gray'}}"
+                  wx:for="{{[1,2,3,4,5]}}" wx:for-item="s" wx:key="*this" wx:for-index="j"
+                  data-i="{{i}}" data-j="{{j}}" bindtap="pickRating"
+                  aria-role="button" aria-label="{{item.name}}打 {{j + 1}} 分">
+              <image src="/pages/public/images/button/rating_star.svg" mode="aspectFill" />
+            </view>
+            <text class="rate-score {{ratingScores[i] ? '' : 'placeholder'}}">{{ratingScores[i] ? ratingScores[i] + '.0' : '未评'}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 医疗记录：只记类型/日期/备注，照片入谱后在猫猫管理里补 -->
+      <view class="form-section">
+        <view class="section-title">医疗记录</view>
+        <view class="field-hint">选填，最多 3 条。疫苗本、绝育单这类照片等入谱后再传</view>
+
+        <view class="med-item" wx:for="{{medicalList}}" wx:key="key">
+          <view class="med-head">
+            <picker mode="selector" range="{{medicalTypes}}" value="{{item.typeIndex}}" data-index="{{index}}" bindchange="pickMedicalType">
+              <view class="field-picker med-type">{{medicalTypes[item.typeIndex]}}<view class="picker-arrow"></view></view>
+            </picker>
+            <picker mode="date" value="{{item.record_date}}" data-index="{{index}}" bindchange="pickMedicalDate">
+              <view class="field-picker med-date">{{item.record_date || '选日期'}}<view class="picker-arrow"></view></view>
+            </picker>
+            <view class="mini-row-del" data-index="{{index}}" catchtap="removeMedical" aria-role="button" aria-label="删掉这条记录">
+              <text class="iconfont icon-close"></text>
+            </view>
+          </view>
+          <input class="field-input med-note" type="text" maxlength="60" placeholder="备注，比如「第一针」" value="{{item.note}}" data-index="{{index}}" bindinput="inputMedicalNote" />
+        </view>
+
+        <view class="add-line" wx:if="{{medicalList.length < 3}}" bindtap="addMedical" aria-role="button">
+          <text class="iconfont icon-plus"></text>加一条医疗记录
+        </view>
+      </view>
+
+      <view class="form-section">
+        <view class="field-hint">提交后要等管理员核对，避免重复建同一只猫。</view>
+        <!-- 识别没完时按钮不可点：它慢起来可能几十秒，用户填完就点的话，
+             建议等于白做。给一个明确的出口，愿意等就等，不想等就跳过。 -->
+        <button class="form-button primary submit-btn" bindtap="submit" disabled="{{submitting || !photos.length || recognizing}}" loading="{{submitting}}">{{recognizing ? '正在比对猫谱…' : '提交审核'}}</button>
+        <view class="skip-recognize" wx:if="{{recognizing}}" bindtap="skipRecognize" aria-role="button">跳过比对，直接提交</view>
+      </view>
+    </block>
+  </block>
+</view>
+
+<modifyUserInfo show="{{showEdit}}" bind:close="closeEdit" bind:userInfoUpdated="onUserInfoUpdated"></modifyUserInfo>
+
+<!-- 选关系目标猫：复用猫猫管理里的搜索组件，避免手输名字对不上 -->
+<searchCat show="{{relationPickShow}}" bind:select="onRelationCatSelected" bind:close="closeRelationPicker"></searchCat>

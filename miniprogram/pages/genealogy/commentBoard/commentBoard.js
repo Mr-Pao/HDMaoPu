@@ -278,6 +278,7 @@ Page({
       });
 
       console.log("curdOp(add-Comment) result): ", res, user);
+      if (!res || res.ok === false) throw new Error((res && res.errMsg) || '张贴失败');
       // 插入最新便利贴 + 清空输入框
       console.log(item);
       item.userInfo = user.userInfo;
@@ -408,11 +409,11 @@ Page({
       return false;
     }
 
-    await api.curdOp({
-      operation: "remove",
-      collection: "comment",
-      item_id: comment_id
-    });
+    const removed = await api.curdOp({ operation: 'remove', collection: 'comment', item_id: comment_id });
+    if (!removed || removed.ok === false) {
+      wx.showToast({ title: (removed && removed.errMsg) || '删除失败', icon: 'none' });
+      return;
+    }
 
     wx.showToast({
       title: '删除成功',
@@ -424,17 +425,12 @@ Page({
     })
   },
 
+  // 待审便利贴堆积到阈值就提醒管理员，判断全在云函数（普通用户发不了订阅消息给别人）
   async ifSendNotifyVeriftMsg() {
-    const subMsgSetting = (await app.cloud.db.collection('setting').findOne({ _id: 'subscribeMsg' })).result;
-    const triggerNum = subMsgSetting.verifyPhoto.triggerNum;  //几条未审核才触发
-    // console.log("triggerN",triggerNum);
-    var numUnchkPhotos = (await app.cloud.db.collection('comment').count({
-      needVerify: true
-    })).result;
-
-    if (numUnchkPhotos >= triggerNum) {
-      await sendNotifyVertifyNotice(numUnchkPhotos);
-      console.log("toSendNVMsg");
+    try {
+      await api.notifyManagers('comment');
+    } catch (e) {
+      console.log('通知检查跳过:', e.message);
     }
   },
 

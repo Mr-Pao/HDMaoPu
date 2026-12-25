@@ -185,12 +185,13 @@ function staleGenerated(objects, badgeKey, keepKeys = [], { now = Date.now(), mi
 async function listObjects(cos, common, prefix) {
   const objects = [];
   let marker = '';
-  for (;;) {
+  for (let round = 0; round < 1000; round++) {
     const data = await cosCall(cos, 'getBucket', { ...common, Prefix: prefix, Marker: marker, MaxKeys: 1000 });
     objects.push(...(data.Contents || []));
     if (data.IsTruncated !== 'true' || !data.NextMarker) return objects;
     marker = data.NextMarker;
   }
+  throw new Error('COS 对象分页读取超过安全上限');
 }
 
 async function deleteObjects(cos, common, keys) {

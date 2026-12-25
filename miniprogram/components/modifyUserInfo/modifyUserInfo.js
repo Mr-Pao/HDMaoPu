@@ -157,10 +157,12 @@ Component({
       console.log(user);
 
       // 更新数据库的userInfo
-      await api.userOp({
-        op: 'update',
-        user: user
-      });
+      const saved = await api.userOp({ op: 'update', user });
+      if (!saved || saved.ok === false) {
+        wx.hideLoading();
+        wx.showToast({ title: (saved && saved.errMsg) || '保存失败', icon: 'none' });
+        return;
+      }
 
       wx.hideLoading();
 

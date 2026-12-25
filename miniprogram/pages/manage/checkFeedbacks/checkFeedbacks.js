@@ -29,6 +29,7 @@ Page({
     if (await checkAuth(this, 1)) {
       this.reload();
       // 监听反馈更新时间
+      this.handleFeedbackUpdate = this.handleFeedbackUpdate.bind(this);
       app.globalData.eventBus.$on('feedbackUpdated', this.handleFeedbackUpdate);
     }
   },
@@ -170,15 +171,14 @@ Page({
     }
 
     console.log('[bindCheck] - 确认反馈处理');
-    await api.curdOp({
-      operation: 'update',
-      collection: "feedback",
-      item_id: feedback._id,
-      data: {
-        dealed: true,
-        dealDate: api.getDate()
-      }
+    const res = await api.curdOp({
+      operation: 'update', collection: 'feedback', item_id: feedback._id,
+      data: { dealed: true, dealDate: api.getDate() },
     });
+    if (!res || res.ok === false) {
+      wx.showToast({ title: (res && res.errMsg) || '处理失败', icon: 'none' });
+      return;
+    }
 
     console.log("[bindCheck] - 反馈已处理：" + feedback._id);
     // 直接从列表里去掉这个反馈，不完全加载了

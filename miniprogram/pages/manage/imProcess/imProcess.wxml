@@ -1,3 +1,6 @@
+<!-- 二级页导航栏：返回按钮 + 标题，滚动后淡入磨砂（组件自带占位） -->
+<page-nav title="图片处理" />
+
 <canvas style="width: 1200px; height: 1200px; left: 1000px; position: fixed;" id="bigPhoto" type="2d"></canvas>
 <view class="content-page processing-page" wx:if="{{auth}}">
   <!-- 原图预览区域 -->

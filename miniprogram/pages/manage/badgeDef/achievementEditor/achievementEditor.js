@@ -452,10 +452,12 @@ Page({
         let pending = result.pending;
         // 素材已生成完，停止轮询，避免进度被旧状态覆盖
         if (pending) stopGenerationWatch(this);
-        while (pending) {
+        let rounds = 0;
+        while (pending && rounds++ < 200) {
           this.setData({ generation: { label: '整理历史编号', step: 5, total: 6 } });
           pending = (await callCatalog('prepareBadge', { key: form.key, generationId })).pending;
         }
+        if (pending) throw new Error('成就已保存，历史编号仍未整理完成，请再次保存继续');
       }
       stopGenerationWatch(this);
       this.setData({ generation: { label: '保存完成', status: 'complete' } });

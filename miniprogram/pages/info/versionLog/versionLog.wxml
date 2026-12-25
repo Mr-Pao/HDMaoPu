@@ -11,7 +11,9 @@
 
   <view class="block">
     <view class="block-tag">开源代码</view>
-    <view class="desc">
+    <view class="team-line team-line-top">程序开发：渔政、蓝卷、XD、zJ、ArcherJo、yw、lauzeyu、xuannfx、LightHouse-1024</view>
+
+    <view class="desc desc-mid">
       <text>小程序代码开源啦，用AI快速部署！</text>
     </view>
     <view class="source-row" bindtap="copyOpenSourceLink" aria-label="复制开源链接">
@@ -28,13 +30,6 @@
       <text class="release-tag {{need_update ? 'is-new' : ''}}">{{need_update ? '上游有新版' : '最新'}}</text>
     </view>
     <view class="release-tip" wx:if="{{need_update}}">当前 {{local_version}} · 需维护者同步上游代码后重新发布</view>
-  </view>
-
-  <view class="block">
-    <view class="block-tag">开源代码团队</view>
-    <view class="desc">
-      <text>程序开发：渔政、蓝卷、XD、zJ、ArcherJo、yw、lauzeyu、xuannfx、LightHouse-1024\n</text>
-    </view>
   </view>
 
   <view class="block">

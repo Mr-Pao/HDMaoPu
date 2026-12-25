@@ -2,6 +2,9 @@
 
 在**开发环境**里系统性验证 `unionOp` / `timeTrigger` 的行为。只跑在 mock 数据上，可以留下垃圾数据、可以改坏数据，但**不做清空集合**这类操作——那既不符合云函数的正常用法，也会让下一轮测试没数据可用。
 
+前置：云端 `testRunner` 必须配置环境变量 `TEST_KEY`（随机长串），本地用 `MAOPU_TEST_KEY` 传同一个值。
+函数端没有默认口令，没配会直接拒绝所有请求。
+
 ```bash
 npm run test:cloud                     # 跑全部
 npm run test:cloud -- --only=trigger   # 只跑某组（支持逗号分隔）
@@ -20,9 +23,9 @@ npm run test:cloud -- --deploy         # 先把 function/ 同步到 functionsClo
 | `10-user` | userOp.get 幂等创建、提权、改昵称、updateRole（改自己 vs 改别人）、isManager、getUserStats |
 | `20-curd` | 增删改查权限与字段白名单、软删、`_openid` 注入、photo 的 verified 强制 false、计数器 inc、更新不存在的记录 |
 | `30-cat` | 建猫 / 改名 / 软删、catRelationOp（正反关系）、关注取关、评分汇总、getCatStats / getCatLocations / getCatTrajectory |
-| `40-media` | getURL 预签名、getTempCOS、managePhoto（history / check / setBest）、commentCheck、getMpCode |
+| `40-media` | getURL 预签名、旧版兼容 getTempCOS（只读公开目录）、managePhoto（history / check / setBest）、commentCheck、getMpCode |
 | `50-business` | getAllSci、成就榜 / 成就目录、疫苗 / 病历 / 领养、勋章发放与兑换码、关系规则、管理端列表 |
-| `60-trigger` | timeTrigger 全量执行、countPhoto / getTempCOS 结构、**照片处理全链路（下载 → 压缩 → 水印 → 上传 → 回写）**、榜单写入 rankDailyGate、同日重复触发跳过 |
+| `60-trigger` | timeTrigger 全量执行、countPhoto / getTempCOS 结构、**照片处理全链路（下载 → 压缩 → 上传 → 回写）**、榜单写入 rankDailyGate、同日重复触发跳过 |
 
 ## 实现要点
 
@@ -54,4 +57,4 @@ python -u wb_code/cptDeploy.py cloudbase fn deploy testRunner -e maopu --create
 
 - `getMpCode` 依赖微信接口，未配置 / 额度用尽时记 skip，不算代码缺陷。
 - `commentCheck` 同理，只看有没有平台层异常。
-- 测试会真的往 COS 上传压缩图和水印图（`/compressed`、`/watermark`），开发桶里留下的对象不会自动清理。
+- 测试会真的往 COS 上传压缩图（`/compressed`），桶里留下的对象不会自动清理。

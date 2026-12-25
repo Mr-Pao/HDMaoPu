@@ -470,6 +470,8 @@ Component({
 
       try {
         const catId = this.properties.selectedCat._id;
+        const requestId = (this._relationRequestId || 0) + 1;
+        this._relationRequestId = requestId;
         // 检查缓存
         if (globalRelationsCache[catId]) {
           const cached = globalRelationsCache[catId];
@@ -510,6 +512,7 @@ Component({
             }
         }
 
+        if (requestId !== this._relationRequestId || this.properties.selectedCat?._id !== catId) return;
         // 更新缓存
         globalRelationsCache[catId] = cat;
 
@@ -623,14 +626,10 @@ Component({
           });
         }
 
-        await api.curdOp({
-          operation: "update",
-          collection: "cat",
-          item_id: cat._id,
-          data: {
-            relations: relations
-          }
+        const saved = await api.curdOp({
+          operation: 'update', collection: 'cat', item_id: cat._id, data: { relations },
         });
+        if (!saved || saved.ok === false) throw new Error((saved && saved.errMsg) || '保存失败');
 
         // 统一后端：此处仅保存顺序变更，不再尝试同步目标猫反向关系
 

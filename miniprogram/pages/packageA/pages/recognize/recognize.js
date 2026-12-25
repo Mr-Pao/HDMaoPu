@@ -9,6 +9,9 @@ import {
   loadFilter,
   getGlobalSettings
 } from "../../../../utils/page";
+import {
+  checkCanAds
+} from "../../../../utils/user";
 
 import drawUtils from "../../../../utils/draw";
 import { signPhotoUrls } from "../../../../utils/cat";
@@ -32,8 +35,12 @@ Page({
   data: {
     cameraAuth: false,
     devicePosition: 'back', // 前置/后置摄像头
-    photoPath: null, // 用户选择的照片的路径
-    photoBase64: null, // 用户选择的照片的base64编码，用于设置background-image
+    // 用户选择的照片的本地临时路径，直接喂给 <image> 预览。
+    // 早期版本把整张原图转 base64 塞进 data 当 background-image，
+    // 真机拍照单张 2~4MB，base64 后 3~5MB，远超 setData 的 1MB 上限，
+    // setData 失败会中断回调，后面的 recognizePhoto() 根本没执行——
+    // 表现就是「点了拍照完全没反应」。这里不再存 base64。
+    photoPath: null,
     campusList: ['所有校区'],
     campusIndex: 0,
     campusIndexOld: 0,
@@ -42,12 +49,20 @@ Page({
     colourList: ['所有花色'],
     colourIndex: 0,
     catList: [], // 展示的猫猫列表
-    showResultBox: false, // 用来配合动画延时展示resultBox
+    showResultBox: false, // 结果区的显隐
+    // 识别中：卡内显示进度条 + 候选骨架，替代原来盖住整屏的 loading 遮罩。
+    // 识别要等好几秒，遮罩下面既看不见在干什么，也没法重新取景。
+    recognizing: false,
+    scanStage: '', // 当前阶段的提示文案（处理照片 / 比对 / 猫谱核对）
     resultTitle: '', // 结果区标题（认出来 / 没认出来 / 没猫）
     showNoCatIcon: false, // 没检测到猫时显示提示图标
     showAdBox: true, // 展示banner广告
+    canAds: false, // 广告位是否对当前用户开放（审核期整体收起）
     ad: {},
     text_cfg: text_cfg,
+    // 自绘导航栏：胶囊尺寸机型各异，只能在 JS 里读，算好挂成 CSS 变量
+    navVars: '',
+    navScrolled: false, // 滚起来后给导航栏淡入磨砂材质
 
     // 领养状态
     adopt_desc: cat_status_adopt,
@@ -59,6 +74,11 @@ Page({
     lastSearch: null,
     // 接口返回的候选猫猫（已查过本地 cat 集合），展示的结果为在此基础上筛选。
     recognizeResults: [],
+    // 每次识别/重置递增，旧请求不得覆盖新照片或新筛选结果。
+    requestGeneration: 0,
+    // 当前是否有 loading 弹层（wx.showLoading/wx.showToast 共用同一层，
+    // 必须自己记状态，否则 hideLoading 会把刚弹出的 toast 一起关掉）。
+    loading: false,
   },
 
   async onLoad() {
@@ -68,9 +88,15 @@ Page({
       this.jsData = {
         canvasSideLen: 720,
         lastSearch: null,
-        recognizeResults: []
+        recognizeResults: [],
+        requestGeneration: 0,
+        loading: false
       };
     }
+    // 老实例残留（onLoad 兜底走的旧对象）也补齐字段，避免 undefined 判断出错
+    if (typeof this.jsData.loading !== 'boolean') this.jsData.loading = false;
+
+    this.initNavMetrics();
 
     var res = await loadFilter();
     console.log('filterRes:', res);
@@ -81,9 +107,11 @@ Page({
 
     this.checkAuth();
 
-    // 设置广告ID
-    const ads = await getGlobalSettings('ads') || {};
+    // 设置广告ID（审核期关掉广告位就整个不加载，banner 也不会出现）
+    const canAds = await checkCanAds();
+    const ads = canAds ? (await getGlobalSettings('ads') || {}) : {};
     this.setData({
+      canAds,
       ad: {
         banner: ads.recognize_banner
       },
@@ -91,8 +119,43 @@ Page({
   },
 
   onShow() {
+    // 自绘导航栏：状态栏文字固定深色。别的页面（如猫猫详情）会临时改成白字，
+    // 部分真机会带到后面的页面，这里每次显示都纠回来。
+    wx.setNavigationBarColor({
+      frontColor: '#000000',
+      backgroundColor: '#f7f6f4',
+      animation: { duration: 0 },
+    });
     // 从聊天素材打开时自动识别（scene 1173）
     this.recognizeChatImage();
+  },
+
+  // 胶囊位置因机型而异，只能运行时读；算好后以 CSS 变量挂到根节点，供导航栏和占位使用。
+  // --nav-bottom：胶囊那一行的底边（px），大标题从这儿往下排，不会压到返回键
+  // --nav-h：整条导航栏高度 = 胶囊行 + 标题块（kicker 18rpx + 间距 6 + 标题 56rpx + 底留白 24rpx）
+  initNavMetrics() {
+    const win = wx.getWindowInfo();
+    const capsule = wx.getMenuButtonBoundingClientRect();
+    const statusBar = win.statusBarHeight || 20;
+    const platform = (wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync()).platform;
+    const rowHeight = platform === 'android' ? 48 : 44;
+    const navBottom = Math.max(statusBar + rowHeight, capsule.bottom + (capsule.top - statusBar));
+    const titleBlock = Math.round(104 * win.windowWidth / 750); // rpx → px
+    this.setData({
+      navVars: `--cap-top: ${capsule.top}px; --cap-h: ${capsule.height}px; --nav-bottom: ${navBottom}px; --nav-h: ${navBottom + titleBlock}px;`,
+    });
+  },
+
+  // 页面整页滚动：越过 2px 就算滚起来了，只在跨阈值时 setData
+  onPageScroll(e) {
+    const scrolled = (e.scrollTop || 0) > 2;
+    if (scrolled !== this.data.navScrolled) this.setData({ navScrolled: scrolled });
+  },
+
+  navBack() {
+    // 从分享卡片 / 聊天素材直接进来时没有上一页，回首页
+    if (getCurrentPages().length > 1) wx.navigateBack();
+    else wx.switchTab({ url: '/pages/genealogy/genealogy' });
   },
 
   recognizeChatImage() {
@@ -110,11 +173,17 @@ Page({
       // 已经识别了
       return;
     }
+    try {
+      // 只校验文件可读，不再整张转 base64 塞进 data（见 data.photoPath 注释）
+      wx.getFileSystemManager().accessSync(chatImage);
+    } catch (err) {
+      this.toastTip(text_cfg.recognize.network_tip);
+      return;
+    }
     this.reset();
     //从聊天素材打开，识别素材图片
     this.setData({
       photoPath: chatImage,
-      photoBase64: wx.getFileSystemManager().readFileSync(chatImage, 'base64')
     });
     this.recognizePhoto();
   },
@@ -128,21 +197,30 @@ Page({
   },
 
   async reqCamAuth() {
-    let setting = await wx.getSetting();
-    if (setting.authSetting['scope.camera'] === false) {
-      // 拒绝过授权，这时无法弹窗唤起授权，只能跳转到设置页面
-      await wx.openSetting();
-    } else {
-      // 未申请过，唤起弹窗授权
-      await wx.authorize({
-        scope: 'scope.camera'
-      });
+    try {
+      let setting = await wx.getSetting();
+      if (setting.authSetting['scope.camera'] === false) {
+        // 拒绝过授权，这时无法弹窗唤起授权，只能跳转到设置页面
+        await wx.openSetting();
+      } else {
+        // 未申请过，唤起弹窗授权
+        await wx.authorize({
+          scope: 'scope.camera'
+        });
+      }
+    } catch (err) {
+      // 用户点了拒绝 / 关闭了设置页：保持在页面上，可以点「从相册选择」继续
+      console.log('reqCamAuth:', err && err.errMsg);
     }
     this.checkAuth(); // 重新检查授权情况
   },
 
   takePhoto() {
     if (!this.data.cameraAuth) {
+      // 快门按钮在未授权时不再 disabled（点了没任何反馈最容易被当成「功能坏了」），
+      // 优先引导用户去开权限。
+      this.toastTip(text_cfg.recognize.camera_auth_tip);
+      this.reqCamAuth();
       return;
     }
     const that = this;
@@ -150,22 +228,57 @@ Page({
     ctx.takePhoto({
       quality: 'high',
       success: (res) => {
+        if (!res || !res.tempImagePath) {
+          that.toastTip(text_cfg.recognize.photo_fail_tip);
+          return;
+        }
         that.setData({
           photoPath: res.tempImagePath,
-          photoBase64: wx.getFileSystemManager().readFileSync(res.tempImagePath, 'base64')
         });
         that.recognizePhoto();
+      },
+      fail: (err) => {
+        // 相机未 bindinitdone / 被其他页面占用 / 无摄像头权限，都可能失败。
+        // 原来没有 fail 回调，失败时页面毫无动静。
+        console.warn('takePhoto fail:', err);
+        const errMsg = (err && err.errMsg) || '';
+        if (errMsg.indexOf('auth') !== -1 || errMsg.indexOf('permission') !== -1) {
+          that.toastTip(text_cfg.recognize.camera_auth_tip);
+          that.checkAuth();
+          return;
+        }
+        that.toastTip(text_cfg.recognize.photo_fail_tip);
       }
     });
   },
 
+  // wx.showLoading 与 wx.showToast 是同一个弹层：
+  // 弹 toast 后再 hideLoading 会把 toast 一起关掉，用户看到的就是「什么都没发生」。
+  // 所有 loading 都走这两个方法，并在 toastTip 里先收 loading。
+  showLoading(title) {
+    if (!this.jsData) return;
+    this.jsData.loading = true;
+    wx.showLoading({ title: title || '加载中...', mask: true });
+  },
+
+  hideLoading() {
+    if (!this.jsData || !this.jsData.loading) return;
+    this.jsData.loading = false;
+    wx.hideLoading();
+  },
+
   toastTip(title, duration) {
-    wx.showToast({
-      icon: 'none',
-      title: title,
-      duration: duration || 2500,
-      mask: true
-    });
+    if (!title) title = text_cfg.recognize.network_tip;
+    this.hideLoading();
+    // 原生检查里 wx.showToast 的 icon 只允许 success/error/loading/none
+    setTimeout(() => {
+      wx.showToast({
+        icon: 'none',
+        title: title,
+        duration: duration || 2500,
+        mask: true
+      });
+    }, 30);
   },
 
   // 把 MeowID 的响应统一成候选数组。
@@ -179,73 +292,94 @@ Page({
   },
 
   async recognizePhoto() {
-    wx.showLoading({
-      title: '翻阅猫谱中...',
-      mask: true
+    const generation = ++this.jsData.requestGeneration;
+    const isCurrent = () => generation === this.jsData.requestGeneration;
+    // 不走 wx.showLoading：那层遮罩会盖住整页，用户在等待中既看不到进度、
+    // 也没法退回重拍。进度交给 #scanBox 的卡内状态（见 wxml）。
+    this.setData({
+      recognizing: true,
+      scanStage: text_cfg.recognize.scan_compress_tip,
     });
 
-    let compressPhotoPath;
     try {
-      compressPhotoPath = await this.compressPhoto();
-    } catch (err) {
-      wx.hideLoading();
-      this.toastTip(text_cfg.recognize.network_tip);
-      return;
-    }
-
-    // MeowID 平台（Cloudflare 后面）经常要几十秒才回，且偶发连接重置，
-    // 所以这里失败会重试一次；4xx 是确定性错误，不重试。
-    let lastErr = null;
-    for (let attempt = 1; attempt <= MAX_UPLOAD_ATTEMPTS; attempt++) {
-      let resp;
+      let compressPhotoPath;
       try {
-        resp = await this.callRecognizeCat(compressPhotoPath);
+        compressPhotoPath = await this.compressPhoto();
       } catch (err) {
-        lastErr = err;
-        continue;
-      }
-
-      // 云函数中转层没配置好（缺 MEOWID_API_KEY 等）时直接提示，不重试
-      if (!resp || resp.ok === false) {
-        const errMsg = (resp && resp.errMsg) || '';
-        if (errMsg.indexOf('未配置') !== -1) {
-          wx.hideLoading();
-          this.toastTip(text_cfg.recognize.no_config_tip);
-          return;
+        console.warn('compressPhoto fail:', err);
+        if (isCurrent()) {
+          const isDev = __wxConfig.envVersion !== 'release';
+          const reason = err && (err.errMsg || err.message);
+          this.toastTip(isDev && reason
+            ? text_cfg.recognize.compress_fail_tip + '（' + reason + '）'
+            : text_cfg.recognize.compress_fail_tip);
         }
-        if (errMsg.indexOf('too large') !== -1) {
-          wx.hideLoading();
-          this.toastTip(text_cfg.recognize.too_large_tip);
-          return;
-        }
-        lastErr = { errMsg };
-        continue;
-      }
-
-      const statusCode = resp.statusCode;
-      const body = resp.body;
-      if (statusCode == 200 && body) {
-        this.loadRecognizeResult(body);
         return;
       }
-      if (statusCode != 200 && statusCode < 500) {
-        wx.hideLoading();
-        this.toastTip(this.describeError(statusCode, body), 3500);
-        wx.reportMonitor('recognizeCatPhotoError', 1);
-        return;
+      if (!isCurrent()) return;
+      // 照片处理完了，接下来是最大的一段时间：等 MeowID 推理
+      this.setData({ scanStage: text_cfg.recognize.scan_compare_tip });
+
+      // MeowID 平台冷启动较慢，网络/5xx 失败重试一次；4xx 不重试。
+      let lastErr = null;
+      for (let attempt = 1; attempt <= MAX_UPLOAD_ATTEMPTS && isCurrent(); attempt++) {
+        let resp;
+        try {
+          resp = await this.callRecognizeCat(compressPhotoPath);
+        } catch (err) {
+          lastErr = err;
+          continue;
+        }
+        if (!isCurrent()) return;
+
+        if (!resp || resp.ok === false) {
+          const errMsg = (resp && resp.errMsg) || '';
+          if (errMsg.indexOf('未配置') !== -1) {
+            this.toastTip(text_cfg.recognize.no_config_tip);
+            return;
+          }
+          if (errMsg.indexOf('too large') !== -1) {
+            this.toastTip(text_cfg.recognize.too_large_tip);
+            return;
+          }
+          lastErr = { errMsg };
+          continue;
+        }
+
+        const statusCode = resp.statusCode;
+        const body = resp.body;
+        if (statusCode == 200 && body) {
+          // 推理结果拿到了，剩下的是在猫谱里按 cat_id 逐只核对、取照片
+          if (isCurrent()) this.setData({ scanStage: text_cfg.recognize.scan_check_tip });
+          await this.loadRecognizeResult(body, generation);
+          return;
+        }
+        if (statusCode != 200 && statusCode < 500) {
+          this.toastTip(this.describeError(statusCode, body), 3500);
+          wx.reportMonitor('recognizeCatPhotoError', 1);
+          return;
+        }
+        lastErr = { errMsg: 'HTTP ' + statusCode };
       }
-      lastErr = { errMsg: 'HTTP ' + statusCode };
+      if (!isCurrent()) return;
+
+      const errMsg = (lastErr && lastErr.errMsg) || '';
+      const isDev = __wxConfig.envVersion !== 'release';
+      const tip = isDev && errMsg
+        ? text_cfg.recognize.network_tip + '（' + errMsg + '）'
+        : text_cfg.recognize.network_tip;
+      this.toastTip(tip, isDev ? 6000 : 2500);
+      wx.reportMonitor('recognizeCatPhotoError', 1);
+    } catch (err) {
+      if (isCurrent()) this.toastTip(text_cfg.recognize.network_tip);
+    } finally {
+      if (isCurrent()) {
+        this.hideLoading();
+        // 正常出结果的情况已经由 applyFilterAndShow 一起收掉了（同一次 setData，
+        // 免得先收进度条、半秒后才出结果，中间闪一下空白）。这里兜住报错分支。
+        if (this.data.recognizing) this.setData({ recognizing: false });
+      }
     }
-
-    wx.hideLoading();
-    // 非正式版把底层 errMsg 一起显示：超时、网络等问题只有看原文才分得清
-    const errMsg = (lastErr && lastErr.errMsg) || '';
-    const isDev = __wxConfig.envVersion !== 'release';
-    const tip = isDev && errMsg
-      ? text_cfg.recognize.network_tip + '（' + errMsg + '）'
-      : text_cfg.recognize.network_tip;
-    this.toastTip(tip, isDev ? 6000 : 2500);
-    wx.reportMonitor('recognizeCatPhotoError', 1);
   },
 
   // 把压缩后的照片转 base64，交给云函数 recognizeCat 中转调 MeowID。
@@ -324,7 +458,8 @@ Page({
     return compressPhotoPath;
   },
 
-  async loadRecognizeResult(resp) {
+  async loadRecognizeResult(resp, generation) {
+    if (generation !== this.jsData.requestGeneration) return;
     const candidates = this.extractCandidates(resp);
     const faceDetected = candidates.some(c => c && c.face_detected);
     this.jsData.lastSearch = {
@@ -349,10 +484,13 @@ Page({
     });
 
     // 并行查本地猫谱，查不到的（本地没注册这只猫）直接丢掉
-    const cats = await Promise.all(matches.map(m => this.getCatInfo(m)));
+    const cats = await Promise.all(matches.map(m => this.getCatInfo(m).catch(() => null)));
+    if (generation !== this.jsData.requestGeneration) return;
     this.jsData.recognizeResults = cats.filter(c => !!c);
 
-    await this.applyFilterAndShow();
+    // silent：识别流程里已经有卡内进度了，这里再弹一次「筛选中...」
+    // 会在结果出现前闪一层全屏遮罩
+    await this.applyFilterAndShow(generation, { silent: true });
   },
 
   catFilter(res) {
@@ -363,6 +501,7 @@ Page({
     if (isNaN(value) || value < 0) {
       value = this.data[type + 'Index'];
     }
+    this.jsData.requestGeneration++;
     this.setData({
       [type + 'IndexOld']: this.data[type + 'Index'],
       lastFilterType: type,
@@ -382,67 +521,80 @@ Page({
     });
   },
 
-  async applyFilterAndShow() {
-    wx.showLoading({
-      title: '筛选中...',
-    });
+  async applyFilterAndShow(generation = this.jsData.requestGeneration, options = {}) {
+    const isCurrent = () => generation === this.jsData.requestGeneration;
+    // 用户手动换筛选条件时要给个「在筛」的反馈；识别流程内部调用则不用（卡内已有进度）
+    if (!options.silent) this.showLoading('筛选中...');
+    try {
+      const filtered = this.filterCatList();
+      const lastSearch = this.jsData.lastSearch || {};
 
-    const filtered = this.filterCatList();
-    const lastSearch = this.jsData.lastSearch || {};
-
-    if (filtered.length === 0) {
-      wx.hideLoading();
-      // 筛选没结果时回滚选项；识别本身没结果是正常情况，不回滚
-      if (this.jsData.recognizeResults.length > 0 && this.data.lastFilterType) {
+      if (filtered.length === 0) {
+        // 筛选没结果时回滚选项；识别本身没结果是正常情况，不回滚。
+        if (this.jsData.recognizeResults.length > 0 && this.data.lastFilterType) {
+          this.setData({
+            [this.data.lastFilterType + 'Index']: this.data[this.data.lastFilterType + "IndexOld"]
+          });
+          this.toastTip('找不到这样的猫猫，试试换个选项吧', 2000);
+          return false;
+        }
         this.setData({
-          [this.data.lastFilterType + 'Index']: this.data[this.data.lastFilterType + "IndexOld"]
+          catList: [],
+          showNoCatIcon: !lastSearch.faceDetected,
+          resultTitle: lastSearch.faceDetected ? text_cfg.recognize.unrecognized_tip : '',
+          showResultBox: true,
+          // 和 showResultBox 放在同一次 setData：分两次收会先闪一下空白
+          recognizing: false,
         });
-        this.toastTip('找不到这样的猫猫，试试换个选项吧', 2000);
         return false;
       }
+
+      const displayList = [];
+      for (let index = 0; index < filtered.length && index < MAX_DISPLAY; index++) {
+        const catInfo = filtered[index];
+        try {
+          catInfo.photo = await this.getCatPhoto(catInfo);
+        } catch (err) {
+          catInfo.photo = null;
+        }
+        if (!isCurrent()) return false;
+        // 横滑卡太窄，放不下 catStatus 那排胶囊，压成一行「公 · 已绝育」提前算好
+        catInfo.meta = this.cardMeta(catInfo);
+        displayList.push(catInfo);
+      }
+
       this.setData({
-        catList: [],
-        showNoCatIcon: !lastSearch.faceDetected,
-        // 没检测到猫时只靠上方的 tip 图标行提示，标题留空避免文案重复；
-        // 检测到猫但没匹配上时，才用标题提示「没录入猫谱」。
-        resultTitle: lastSearch.faceDetected
-          ? text_cfg.recognize.unrecognized_tip
-          : '',
-        showResultBox: false,
-      });
-      // 结果区上移的动画留一点时间
-      const that = this;
-      setTimeout(() => {
-        that.setData({ showResultBox: true });
-      }, 300);
-      return false;
-    }
-
-    const displayList = [];
-    for (let index = 0; index < filtered.length && index < MAX_DISPLAY; index++) {
-      const catInfo = filtered[index];
-      catInfo.photo = await this.getCatPhoto(catInfo);
-      displayList.push(catInfo);
-    }
-
-    wx.hideLoading();
-    this.setData({
-      catList: displayList,
-      showNoCatIcon: false,
-      resultTitle: displayList.length === 1
-        ? text_cfg.recognize.single_cat_rec_tip
-        : text_cfg.recognize.multi_cat_rec_tip,
-      showResultBox: false,
-    });
-
-    // 在布局完成上移后展示resultBox
-    const that = this;
-    setTimeout(() => {
-      that.setData({
+        catList: displayList,
+        showNoCatIcon: false,
+        resultTitle: displayList.length === 1
+          ? text_cfg.recognize.single_cat_rec_tip
+          : text_cfg.recognize.multi_cat_rec_tip,
         showResultBox: true,
+        recognizing: false,
       });
-    }, 500);
-    return true;
+      return true;
+    } catch (err) {
+      if (isCurrent()) this.toastTip(text_cfg.recognize.network_tip);
+      return false;
+    } finally {
+      if (isCurrent()) this.hideLoading();
+    }
+  },
+
+  // 候选卡的副标题：卡只有 300rpx 宽，塞不下 catStatus 那排胶囊标签，
+  // 压成一行「公 · 已绝育」。措辞仍从 config 取，不在模板里硬编码。
+  cardMeta(cat) {
+    const parts = [];
+    if (cat.adopt === 1 || cat.adopt === 2) {
+      const adopt = this.data.adopt_desc && this.data.adopt_desc[cat.adopt];
+      if (adopt) parts.push(adopt);
+    }
+    if (cat.gender) parts.push(cat.gender);
+    if (cat.sterilized === true) parts.push(text_cfg.detail_cat.sterilized_true);
+    else if (cat.sterilized === false) parts.push(text_cfg.detail_cat.sterilized_false);
+    if (cat.missing) parts.push(text_cfg.genealogy.missing_tip);
+    else if (cat.to_star) parts.push(text_cfg.genealogy.to_star_tip);
+    return parts.join(' · ');
   },
 
   // MeowID 的 cat_id 是建档时服务端生成的，猫谱本地主键是 _id。
@@ -497,29 +649,43 @@ Page({
   },
 
   async choosePhoto() {
-    var res = await wx.chooseMedia({
-      count: 1,
-      mediaType: ['image'],
-      sizeType: ["compressed"],
-      sourceType: ['album'],
-    })
+    let res;
+    try {
+      res = await wx.chooseMedia({
+        count: 1,
+        mediaType: ['image'],
+        sizeType: ["compressed"],
+        sourceType: ['album'],
+      });
+    } catch (err) {
+      // 用户取消选择会 reject（errMsg 含 cancel），属于正常操作，不提示
+      console.log('chooseMedia:', err && err.errMsg);
+      return;
+    }
 
+    if (!res || !res.tempFiles || !res.tempFiles.length) return;
     const filePath = res.tempFiles[0].tempFilePath;
-    this.setData({
-      photoPath: filePath,
-      photoBase64: wx.getFileSystemManager().readFileSync(filePath, 'base64')
-    });
+    this.setData({ photoPath: filePath });
     this.recognizePhoto();
   },
 
+  onUnload() {
+    this.jsData.requestGeneration++;
+    this.hideLoading();
+  },
+
   reset() {
+    this.jsData.requestGeneration++;
+    this.hideLoading();
     this.jsData.recognizeResults = [];
     this.jsData.lastSearch = null;
     this.setData({
       photoPath: null,
-      photoBase64: null,
       catList: [],
       showResultBox: false,
+      // 识别途中点重拍：进度块要一起收掉，否则会留在新取景框下面
+      recognizing: false,
+      scanStage: '',
       resultTitle: '',
       showNoCatIcon: false,
       campusIndex: 0,
@@ -558,6 +724,16 @@ Page({
     const catId = e.currentTarget.dataset.catId;
     wx.navigateTo({
       url: '/pages/genealogy/detailCat/detailCat?cat_id=' + catId,
+    });
+  },
+
+  // 结果里都没有这只猫 → 带着这张照片去填新猫表，省得用户再选一次图。
+  // addCat 收到 photo 只是塞进照片位，不会自动再跑一次识猫（刚在这儿比过了）。
+  tapReportNewCat() {
+    const photo = this.data.photoPath;
+    const base = '/pages/genealogy/addCat/addCat';
+    wx.navigateTo({
+      url: photo ? base + '?photo=' + encodeURIComponent(photo) : base,
     });
   },
 

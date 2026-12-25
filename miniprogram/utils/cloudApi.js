@@ -164,6 +164,21 @@ async function getBadge(options) {
     unionAction: "getBadge",
   })).result
 }
+// 获取徽章抽取概率（按实际存在的等级折算，公开只读）
+async function getBadgeProbs() {
+  const app = getApp();
+  return (await app.cloud.function.invoke('unionOp', {
+    unionAction: "getBadgeProbs",
+  })).result
+}
+// 保存各等级抽取概率（管理员）
+async function setBadgeWeights(weights) {
+  const app = getApp();
+  return (await app.cloud.function.invoke('unionOp', {
+    weights,
+    unionAction: "setBadgeWeights",
+  })).result
+}
 // 添加app实例获取
 async function giveBadge(options) {
   const app = getApp();
@@ -340,13 +355,39 @@ async function getURL(options) {
   })).result;
 }
 
-async function getTempCOS(options) {
+// 新猫审核：approve 会在服务端一次建出 cat + 转正照片，reject 只标状态
+async function newCatOp(options) {
   const app = getApp();
-  console.log("getTempCOS", options, app);
+  const openid = await getCurrentUserOpenid();
   return (await app.cloud.function.invoke('unionOp', {
     ...options,
-    unionAction: "getTempCOS",
-  })).result;
+    openid: openid,
+    unionAction: "newCatOp",
+  })).result
+}
+
+// 猫名查重预检：填名字的时候就问一次，别等提交被拒、更别等管理员审批时才发现撞名。
+// 服务端判定在 unionOp/_catName.js，与提交、建档、审批共用同一份规则。
+// 不需要登录态（服务端把它列在 PUBLIC_ACTIONS 里），所以不传 openid。
+async function checkCatName(name) {
+  const app = getApp();
+  return (await app.cloud.function.invoke('unionOp', {
+    unionAction: "checkCatName",
+    name: String(name || ""),
+  })).result
+}
+
+// 提醒管理员：待审内容堆到阈值时给管理员发订阅消息。
+// 收件人由服务端自己查（只查 manager>=2），客户端只说哪一类 ——
+// 普通用户没有给别人发订阅消息的权限，所以这一步必须走服务端。
+async function notifyManagers(kind) {
+  const app = getApp();
+  const openid = await getCurrentUserOpenid();
+  return (await app.cloud.function.invoke('unionOp', {
+    kind,
+    openid,
+    unionAction: "notifyManagers",
+  })).result
 }
 
 // 识别猫脸
@@ -380,6 +421,8 @@ module.exports = {
   updateCat,
   getDate,
   getBadge,
+  getBadgeProbs,
+  setBadgeWeights,
   giveBadge,
   genBadgeCode,
   loadBadgeCode,
@@ -396,7 +439,9 @@ module.exports = {
   manageRelationRules,
   initVaccineTypes,
   getURL,
-  getTempCOS,
   catFace,
+  newCatOp,
+  checkCatName,
+  notifyManagers,
   getCurrentUserOpenid
 };

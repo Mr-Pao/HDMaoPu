@@ -1,19 +1,7 @@
 const { createInternalCtx } = require('./_helper.js')
 const isManagerHandler = require('./isManager.js')
 
-module.exports = async (ctx) => {
-  // 重算评分会改写猫的汇总字段，只有 manager>=1 能调用
-  const isManager = await isManagerHandler(createInternalCtx(ctx, {
-    openid: ctx.args.openid,
-    req: 1
-  }))
-  if (!isManager) {
-    return { ok: false, errMsg: 'not a manager' }
-  }
-
-  let {
-    cat_id
-  } = ctx.args
+async function recomputeCatRating(ctx, cat_id) {
 
   // 统计数量
   let {
@@ -59,7 +47,8 @@ module.exports = async (ctx) => {
 
   // 没有任何评分时 aggregate 返回空数组，直接取 data[0] 会抛异常导致整函数 500
   if (!Array.isArray(data) || !data[0]) {
-    return { ok: false, errMsg: 'no rating data' }
+    await ctx.cloud.db.collection('cat').updateOne({ _id: cat_id }, { $set: { rating: { count: 0, scores: {}, avgScore: 0, avgScoreDisp: '0.0' } } })
+    return { ok: true }
   }
 
   let avgScore = calculateAverage([data[0].r1, data[0].r2, data[0].r3, data[0].r4, data[0].r5]);
@@ -78,7 +67,15 @@ module.exports = async (ctx) => {
       rating
     }
   })
+  return { ok: true }
 }
+
+module.exports = async (ctx) => {
+  const isManager = await isManagerHandler(createInternalCtx(ctx, { openid: ctx.args.openid, req: 1 }))
+  if (!isManager) return { ok: false, errMsg: 'not a manager' }
+  return recomputeCatRating(ctx, ctx.args.cat_id)
+}
+module.exports.recomputeCatRating = recomputeCatRating
 
 function calculateAverage(arr) {
   const sum = arr.reduce((acc, curr) => acc + curr, 0);

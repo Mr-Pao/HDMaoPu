@@ -15,7 +15,16 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 export const ROOT = path.resolve(HERE, '../../..')
 
 export const TEST_OPENID = 'o_test_maopu_suite'
-export const TEST_KEY = 'maopu-dev-test'
+// 与云端 testRunner 的环境变量 TEST_KEY 保持一致；函数端不再有默认口令，
+// 没配就直接拒绝，避免误部署后成为「能签发任意 openid 登录态」的后门。
+export const TEST_KEY = (process.env.MAOPU_TEST_KEY || '').trim()
+
+export function requireTestKey() {
+  if (!TEST_KEY) {
+    throw new Error('缺少 MAOPU_TEST_KEY：请在云端 testRunner 的环境变量里配置 TEST_KEY，'
+      + '本地设置同名变量 MAOPU_TEST_KEY=<同一个值> 后再跑测试')
+  }
+}
 
 function loadConfig() {
   const file = path.join(ROOT, 'miniprogram/appSecret.js')
@@ -74,6 +83,7 @@ export function createClient() {
   }
 
   async function login() {
+    requireTestKey()
     const raw = await call('testRunner', { action: 'issueSession', key: TEST_KEY, openid: TEST_OPENID }, 20000)
     const session = JSON.parse(raw)
     if (!session.ok) throw new Error('签发测试登录态失败: ' + session.errMsg)
@@ -94,6 +104,7 @@ export function createClient() {
   }
 
   async function runner(payload) {
+    requireTestKey()
     const raw = await call('testRunner', Object.assign({ key: TEST_KEY }, payload), 20000)
     const out = JSON.parse(raw)
     if (!out.ok) throw new Error('testRunner.' + payload.action + ' 失败: ' + out.errMsg)
@@ -103,6 +114,9 @@ export function createClient() {
   const db = {
     async find(collection, filter = {}, options = {}) {
       return (await runner(Object.assign({ action: 'db', op: 'find', collection, filter }, options))).rows
+    },
+    async aggregate(collection, pipeline = []) {
+      return (await runner({ action: 'db', op: 'aggregate', collection, pipeline })).rows
     },
     async findOne(collection, filter = {}) {
       return (await runner({ action: 'db', op: 'findOne', collection, filter })).row

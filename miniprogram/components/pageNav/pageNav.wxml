@@ -1,0 +1,11 @@
+<!-- 二级页自定义导航栏：左侧返回按钮与右侧胶囊同高同款，标题居中；
+     滚动后淡入滚动边缘材质（.bar-material 见 app.wxss）。overlay 时不占位，内容从栏下方开始铺（插画、画布类页面） -->
+<view class="pn-bar {{scrolled || autoScrolled ? 'scrolled' : ''}}" style="height: {{navH}}px;">
+  <view class="bar-material"><view class="bm-blur1"></view><view class="bm-blur2"></view><view class="bm-blur3"></view><view class="bm-tint"></view></view>
+  <view class="pn-back" style="top: {{capTop}}px; left: {{sideGap}}px; width: {{capH}}px; height: {{capH}}px;" bindtap="back" aria-role="button" aria-label="返回">
+    <text class="icon-chevron-left pn-chevron"></text>
+  </view>
+  <view class="pn-title {{titleMode === 'always' || scrolled || autoScrolled ? 'show' : ''}}" style="top: {{capTop}}px; height: {{capH}}px; left: {{sideW}}px; right: {{sideW}}px;" aria-role="heading">{{title}}</view>
+</view>
+<!-- 占位顶部放一条 4px 的哨兵：页面一滚动它就离开屏幕，导航栏据此自动淡入材质，页面不用写滚动处理 -->
+<view wx:if="{{!overlay}}" class="pn-spacer" style="height: {{navH}}px;"><view class="pn-sentinel"></view></view>

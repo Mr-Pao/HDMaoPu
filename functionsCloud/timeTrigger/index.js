@@ -29,11 +29,29 @@
 //         display.autoFillSkip 里的不补），只补不删
 //   v1.22 自动补充改默认开：display.displayV<2 的老记录按开处理，站长明确关过的才不补
 //   v1.23 移除照片水印：photoProcess 只出压缩图，wmRender.js/字体/opentype 依赖一并删除
+//   v1.24 入口鉴权加服务端密钥；未配置触发器参数时退化为 4 分钟限频，避免照片处理停摆
+//   v1.26 countPhoto 候选条件补 photo_count_at 缺失：定时器停摆过的存量猫原来永远
+//         进不了候选，photo_count_total / hot_score 会一直停在导入时的旧值（表现为
+//         「传了照片热度不涨」）；新增 only=count_photo 手动入口
+//   v1.27 countPhoto 增加 like_count 汇总（= 该猫所有已过审照片的点赞之和，卡片/详情页
+//         的「点赞」口径），并支持 force 忽略水位全量重算（回填历史数据）
+//   v1.28 新增自动失踪（autoMissing.js）：超过 N 天无新数据的猫自动标 missing，
+//         内部按天守门；人工标的猫不会被自动改回
+//   v1.29 自动失踪改以照片库真实日期为主依据：实测 22/25 只猫的 cat.mphoto
+//         与真实照片日期不符（导入数据写的是假值），只看 mphoto 会永久漏判
+//   v1.30 自动失踪改按 photo.shooting_date（拍摄时间）判，且**有照片时不再掺
+//         update_time / create_date**：这批猫是批量导入的，导入那一下把全库
+//         update_time / create_date 统一刷成 2026-11-01，一掺进去照片其实是
+//         1 月的猫就全算「42 天前刚活跃」，6 个月规则永远不触发（金被银床即为此）
 
 const countPhotoHandler = require('./countPhoto.js')
+// 自动失踪：超过 N 天没有任何新数据的猫标成「失踪」（内部按天守门）
+const autoMissingHandler = require('./autoMissing.js')
 const getBadgeRankHandler = require('./getBadgeRank.js')
 const getPhotoRankHandler = require('./getPhotoRank.js')
 const getTempCOSHandler = require('./getTempCOS.js')
+// 一次性运维入口：回填 cat 的排序加速字段（comment_count / hot_score）
+const backfillCountersHandler = require('./backfillCounters.js')
 const hubReportHandler = require('./hubReport.js')
 const photoProcessHandler = require('./photoProcess.js')
 const {
@@ -43,7 +61,7 @@ const {
     createHttpClient,
 } = require('./_adapter.js')
 
-const FUNCTION_VERSION = 'v1.22'
+const FUNCTION_VERSION = 'v1.30'
 const RANK_GATE_ID = 'rankDailyGate'
 
 // 北京时间今日日期串（如 2026-09-18）
@@ -51,17 +69,51 @@ function beijingToday() {
     return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)
 }
 
-async function rankAlreadyRanToday(ctx, today) {
+async function claimRankRun(ctx, today) {
+    try {
+        await ctx.cloud.db.collection('setting').insertOne({ _id: RANK_GATE_ID, lastRunDate: today, lastRunAt: new Date(), rankRunning: true })
+        return true
+    } catch (e) {
+        // 已存在守门记录时走条件更新；只有真实冲突才继续。
+    }
+    const { result: claimed } = await ctx.cloud.db.collection('setting').updateOne(
+        { _id: RANK_GATE_ID, $or: [{ lastRunDate: { $ne: today } }, { lastRunDate: null }] },
+        { $set: { lastRunDate: today, lastRunAt: new Date(), rankRunning: true } }
+    )
+    if (claimed && claimed.matchedCount) return true
     const { result: gate } = await ctx.cloud.db.collection('setting').findOne({ _id: RANK_GATE_ID })
-    return !!(gate && gate.lastRunDate === today)
+    return !gate || gate.lastRunDate !== today
 }
 
 async function markRankRan(ctx, today) {
     await ctx.cloud.db.collection('setting').findOneAndUpdate(
         { _id: RANK_GATE_ID },
-        { $set: { lastRunDate: today, lastRunAt: new Date() } },
+        { $set: { lastRunDate: today, lastRunAt: new Date(), rankRunning: false } },
         { upsert: true }
     )
+}
+
+// 无密钥调用（多半是触发器参数还没配 __serverKey）的限频闸门。
+// 只在 setting 里记一个毫秒时间戳，避免日期类型混写。
+// 4 分钟一次 ≈ 原本 5 分钟一次的调度节奏，恶意调用拿不到额外算力。
+const TRIGGER_GATE_ID = 'triggerRateGate'
+const MIN_TRIGGER_INTERVAL_MS = 4 * 60 * 1000
+
+async function claimTriggerSlot(ctx) {
+    const nowMs = Date.now()
+    const db = ctx.cloud.db.collection('setting')
+    const { result: updated } = await db.updateOne(
+        { _id: TRIGGER_GATE_ID, atMs: { $lt: nowMs - MIN_TRIGGER_INTERVAL_MS } },
+        { $set: { atMs: nowMs } }
+    )
+    if (updated && updated.matchedCount) return true
+    try {
+        await db.insertOne({ _id: TRIGGER_GATE_ID, atMs: nowMs })
+        return true
+    } catch (e) {
+        // 记录已存在且未到间隔：拒绝本次
+        return false
+    }
 }
 
 exports.main = async (event, context) => {
@@ -71,16 +123,6 @@ exports.main = async (event, context) => {
     if (args.deploy_test === true || args.deploy_test === 'true') {
         return FUNCTION_VERSION
     }
-
-    // __serverKey 鉴权（内部通道）：带了 key 但不对 → 直接拒绝。
-    // 定时触发器不带 __serverKey（控制台触发器参数留空 {}），控制台试运行 / 测试套件
-    // 同样不带 key，因此「缺失 key」必须放行，否则会把定时任务自己拦死。
-    // 这只拦「带了错误 key」的调用，缺失 key 与定时触发无法区分，属已知残留。
-    const serverKey = process.env.OSS_SECRET_KEY
-    if (args.__serverKey !== undefined && String(args.__serverKey) !== String(serverKey)) {
-        return { ok: false, errMsg: 'forbidden: bad __serverKey' }
-    }
-
 
     // 定时触发没有用户身份，openid 恒为 null，子 handler 依赖这一点（见 Readme）
     const ctx = {
@@ -101,9 +143,42 @@ exports.main = async (event, context) => {
         appId: String((context && context.appId) || ''),
     }
 
+    // 首选服务端密钥：部署定时触发器时在触发器参数里配 __serverKey（值＝环境变量 OSS_SECRET_KEY）。
+    // 触发器参数还没配好时不能直接拒绝，否则照片处理会整体停摆；
+    // 这种无密钥调用退化为限频模式，4 分钟最多一次，与正常调度等价。
+    const serverKey = process.env.OSS_SECRET_KEY
+    const authorized = !!serverKey && String(args.__serverKey || '') === String(serverKey)
+    if (!authorized) {
+        const allowed = await claimTriggerSlot(ctx)
+        if (!allowed) {
+            return { ok: true, skipped: 'throttled: missing __serverKey' }
+        }
+    }
+
     // 管理页「立即上报」走这条路：只跑友链上报，不拖照片处理那 45s
     if (args.only === 'hub') {
         return { hub: await hubReportHandler(ctx, FUNCTION_VERSION) }
+    }
+
+    // 一次性运维入口：发布新排序前手动跑一次，给历史猫补 comment_count / hot_score。
+    // 放在鉴权之后，因此没有 __serverKey 时会受 4 分钟限频闸门保护。
+    if (args.only === 'backfill_counters') {
+        return await backfillCountersHandler(ctx)
+    }
+
+    // 手动只跑照片计数（热度用的 photo_count_total / hot_score）。
+    // 定时器停摆过、或改了照片归属之后，用它补一次即可；不会顺带跑照片压缩。
+    // force=true 忽略 photo_count_at 水位，把全部猫重算一遍 —— 用于新字段回填
+    // （like_count 改成「照片点赞总和」）和纠正水位已推进但数字仍错的猫。
+    if (args.only === 'count_photo') {
+        const force = args.force === true || args.force === 'true'
+        return await countPhotoHandler(ctx, { force })
+    }
+
+    // 自动失踪：dry_run=true 只看名单不写库；days 可临时换阈值；force 忽略当日守门。
+    // 上线前先用 dry_run 跑一次，确认名单没有误伤再放开。
+    if (args.only === 'auto_missing') {
+        return await autoMissingHandler(ctx)
     }
 
     const tasks = [
@@ -112,19 +187,32 @@ exports.main = async (event, context) => {
         photoProcessHandler(ctx),
         // 友链上报内部自己按天 gate；失败不 throw，避免拖垮其他任务
         hubReportHandler(ctx, FUNCTION_VERSION).catch((e) => 'hub failed: ' + (e && e.message)),
+        // 自动失踪同样自己按天 gate（每天最多一次）；失败不拖垮照片处理
+        autoMissingHandler(ctx).catch((e) => 'autoMissing failed: ' + (e && e.message)),
     ]
 
     const today = beijingToday()
     const force = ctx.args && ctx.args.force_rank === true
-    if (force || !(await rankAlreadyRanToday(ctx, today))) {
-        // 今天还没算过（或被强制触发）：算榜 → 成功后才盖章，失败则下次触发自动重试
+    if (force || (await claimRankRun(ctx, today))) {
+        // 原子占位后算榜；失败清除占位，下次触发可重试。
         tasks.push((async () => {
-            const res = await Promise.allSettled([
-                getBadgeRankHandler(ctx),
-                getPhotoRankHandler(ctx),
-            ])
-            await markRankRan(ctx, today)
-            return res
+            try {
+                const res = await Promise.allSettled([
+                    getBadgeRankHandler(ctx),
+                    getPhotoRankHandler(ctx),
+                ])
+                if (res.some(item => item.status === 'rejected')) {
+                    throw new Error('rank task failed; retry on next trigger')
+                }
+                await markRankRan(ctx, today)
+                return res
+            } catch (e) {
+                await ctx.cloud.db.collection('setting').updateOne(
+                    { _id: RANK_GATE_ID, lastRunDate: today },
+                    { $set: { rankRunning: false, lastRunDate: null, lastRankError: String(e.message || e) } }
+                )
+                throw e
+            }
         })())
     } else {
         tasks.push(Promise.resolve('rank skipped: already updated today'))

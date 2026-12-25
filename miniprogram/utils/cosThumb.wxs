@@ -1,0 +1,23 @@
+/**
+ * 给 COS 地址拼缩略图参数（wxs 版）。
+ *
+ * 为什么放在 wxml 渲染层做：首页列表和详情页相册的照片来自好几条路径
+ * （首查 / 分页 / 单猫刷新 / 头像批量补 / 上拉加载），在 JS 里每个 setData 点
+ * 都补一个 photo_thumb 字段很容易漏；wxs 在渲染时统一算，一处生效。
+ *
+ * 开关由页面传进来（值取自 config.cos_thumb_public_read），wxs 自己读不到 config。
+ * 桶一旦关了公开读，把 config 里那个开关改 false，这里就会原样返回地址。
+ */
+function thumb(url, px, on) {
+  if (!on || !url) return url;
+  // 本地占位图（/pages/public/images/...）和别家域名原样返回
+  if (url.indexOf('myqcloud.com') < 0) return url;
+  // COS 签名覆盖整个 query，先剥掉（历史数据里可能带过期签名）再拼，否则 403
+  var q = url.indexOf('?');
+  if (q >= 0) url = url.substring(0, q);
+  return url + '?imageMogr2/thumbnail/' + px + 'x';
+}
+
+module.exports = {
+  thumb: thumb,
+};

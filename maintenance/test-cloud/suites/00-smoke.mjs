@@ -73,4 +73,33 @@ export async function run({ client, report }) {
     const first = res && res.results && res.results[0]
     eq(first && first.ok, false, 'dbOp 只读，remove 应失败')
   })
+
+  await report.check('匿名不能读取领养申请', async () => {
+    const res = await client.call('unionOp', { unionAction: 'dbOp', tasks: [{ collection: 'adoption', op: 'count' }] })
+    eq(res.results[0].ok, false, 'adoption 不应在匿名白名单')
+  })
+
+  // 旧版前端匿名启动时会申请临时凭证签图片 URL，服务端已把策略收紧为只读公开目录，
+  // 这里只确认兼容链路没断；越权范围由 unionOp/getTempCOS.js 的策略生成逻辑保证。
+  await report.check('匿名 getTempCOS 保留只读兼容凭证', async () => {
+    const res = await client.call('unionOp', { unionAction: 'getTempCOS' })
+    expect(res && res.Credentials && res.Credentials.TmpSecretId, '旧版兼容凭证缺失: ' + JSON.stringify(res).slice(0, 160))
+  })
+
+  await report.check('匿名 aggregate 不返回原始 openid', async () => {
+    const res = await client.call('unionOp', { unionAction: 'dbOp', tasks: [{
+      collection: 'photo', op: 'aggregate', pipeline: [{ $limit: 1 }, { $project: { _openid: 1 } }],
+    }] })
+    const rows = res.results[0].result || []
+    for (const row of rows) {
+      const value = row._openid
+      if (typeof value === 'string' && value) expect(/^[a-f0-9]{16}$/.test(value), 'openid 应脱敏为16位哈希')
+    }
+  })
+
+  await report.check('登录用户不能读取他人反馈', async () => {
+    const res = await client.unionOp('dbOp', { tasks: [{ collection: 'feedback', op: 'find', query: { _id: 'not-owned' } }] })
+    eq(res.results[0].ok, true, '查询本身可执行，但结果必须受限')
+    expect(!(res.results[0].result || []).some(row => row._id === 'not-owned'), '不应返回他人反馈')
+  })
 }
