@@ -15,6 +15,12 @@ Page({
     need_update: false,
     update_log: [
       {
+        version: "v5.2.24",
+        content: [
+          "首页卡片：修正计数行与照片底部的对齐（去掉文字行盒留白）"
+        ],
+        time: "2026/12/25"
+      }, {
         version: "v5.2.23",
         content: [
           "首页卡片：除名字外文字整体放大一号，计数行贴底与照片底部对齐"

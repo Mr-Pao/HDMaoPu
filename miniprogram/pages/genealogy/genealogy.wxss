@@ -1315,7 +1315,7 @@ scroll-view {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 2rpx 0;
+  padding: 2rpx 0 0 0; /* 底部不留内边距：计数行最下沿 = 照片下沿 */
 }
 
 .row-top {
@@ -1461,19 +1461,26 @@ scroll-view {
 /* 计数行：照片 → 点赞 → 便利贴（顺序与详情页一致） */
 .row-nums {
   display: flex;
-  align-items: baseline;
-  margin-top: auto; /* 贴到卡片底部，与左侧照片下沿对齐 */
+  align-items: center;
+  /* 贴到卡片底部，与左侧照片下沿对齐；line-height:1 去掉行盒上下留白，
+     文字/图标的视觉下沿直接贴住行底，不再比照片底高几像素 */
+  margin-top: auto;
   padding-top: 10rpx;
+  line-height: 1;
+  /* 数字无降部，字形下沿比行盒底高约半字高差；translate 不影响布局高度，只把整行压到照片下沿 */
+  transform: translateY(5rpx);
 }
 
 .row-num {
   font-size: 26rpx;
+  line-height: 1;
   font-weight: 700;
   color: var(--dk-accent-2);
 }
 
 .row-num-k {
   font-size: 20rpx;
+  line-height: 1;
   font-weight: 400;
   color: var(--dk-text-3);
   margin-left: 4rpx;
@@ -1482,11 +1489,13 @@ scroll-view {
 .row-num-ic {
   margin-right: 4rpx;
   font-size: 22rpx;
+  line-height: 1;
   color: var(--dk-accent-2);
 }
 
 .row-sep {
   font-size: 19rpx;
+  line-height: 1;
   color: rgba(16, 22, 15, 0.20);
   margin: 0 12rpx;
 }
