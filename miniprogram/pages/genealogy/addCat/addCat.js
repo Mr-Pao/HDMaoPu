@@ -9,8 +9,8 @@ import { isDemoMode } from "../../../utils/demo";
 // 订阅消息：新猫审核结果复用「审核结果通知」模板（与照片审核同一套配置）
 import { requestNotice } from "../../../utils/msg";
 import api from "../../../utils/cloudApi";
-// 领养状态的三档文案与全站一致（猫猫管理、详情页标签都用它）
-import { cat_status_adopt } from "../../../config";
+// 状态标签的文案直接写在 addCat.wxml（只有 3 个正向标签）；
+// 领养三档的完整文案仍在 config.cat_status_adopt，供管理页/详情页/筛选使用
 // 医疗记录的类型选项（疫苗/绝育/就诊/驱虫/伤病/其他），与猫猫管理同一套
 import { MEDICAL_TYPES } from "../../../utils/medical";
 // 评分维度（猫德/颜值/社交/干饭/活力 → r1..r5）：用公共定义，别在这里再抄一份
@@ -22,8 +22,6 @@ import { COLOUR_OPTIONS } from "../../../utils/colourOptions";
 
 const app = getApp();
 
-// 领养状态选项（下标即 cat.adopt 的取值）
-const ADOPT_STATES = cat_status_adopt;
 // 关系最多几条：新猫一次报太多关系，审核时也没法逐条核对
 const MAX_RELATIONS = 3;
 // 医疗记录最多几条，同上
@@ -95,11 +93,11 @@ Page({
     characteristics: "",
     // 撸猫指南：详情页「撸猫指南」那一栏，与 characteristics 分开存
     tutorial: "",
-    // 领养状态对应 config.cat_status_adopt 的下标（0 未领养 / 1 已领养 / 2 寻找领养中）；
-    // 绝育状态只有两档，映射成 false / true
-    adoptList: ADOPT_STATES,
+    // 状态标签只列「偏离默认」的正向状态：已绝育 / 寻找领养中 / 已领养。
+    // 都不选即默认普通在校猫（未领养、未绝育），所以不出现「未领养」「待绝育」这类默认标签。
+    // adoptIndex 仍是 cat.adopt 的下标（0 未领养 / 1 已领养 / 2 寻找领养中，天然互斥）；
+    // sterilizedIndex 仍是 0 待绝育 / 1 已绝育
     adoptIndex: 0,
-    sterilizedList: ["待绝育", "已绝育"],
     sterilizedIndex: 0,
     // 昵称、生日（选填）：详情页有这两栏，建档时随 cat 文档一起写
     nickname: "",
@@ -691,14 +689,16 @@ Page({
     this.setData({ [`medicalList[${index}].note`]: e.detail.value });
   },
 
-  // 领养状态：下标即 cat.adopt 的值，不做文案→数值的二次映射
+  // 领养状态标签（寻找领养中 / 已领养）：下标即 cat.adopt 的值，再点一次取消回「未领养」
   pickAdopt(e) {
-    this.setData({ adoptIndex: Number(e.currentTarget.dataset.index) });
+    const idx = Number(e.currentTarget.dataset.index);
+    this.setData({ adoptIndex: this.data.adoptIndex === idx ? 0 : idx });
   },
 
-  // 绝育状态：0 待绝育 / 1 已绝育，提交时转成 false / true
+  // 绝育标签（已绝育）：1 <-> 0 切换，提交时转成 true / false
   pickSterilized(e) {
-    this.setData({ sterilizedIndex: Number(e.currentTarget.dataset.index) });
+    const idx = Number(e.currentTarget.dataset.index);
+    this.setData({ sterilizedIndex: this.data.sterilizedIndex === idx ? 0 : idx });
   },
 
   pickCampus(e) {

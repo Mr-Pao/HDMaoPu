@@ -62,35 +62,12 @@
   font-weight: 500;
 }
 
-/* ── 状态标签（领养 / 绝育合并成一个区块）──
-   picker 下拉要「点开再看」，选项本来就 2~3 个，直接平铺成标签一眼看全。
-   两行共用左侧窄行标（领养 / 绝育），不再各占一个字段标题。
-   选中同样用绿边框+浅绿底，不单靠颜色深浅区分。 */
-.status-block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.tag-row {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-}
-
-.tag-row-label {
-  flex-shrink: 0;
-  width: 56rpx;
-  font-size: 24rpx;
-  color: var(--color-gray-max);
-  line-height: 1.2;
-}
-
+/* ── 状态标签（已绝育 / 寻找领养中 / 已领养）──
+   只列偏离默认的正向状态，未选即默认的普通在校猫，所以没有「未领养」「待绝育」。
+   picker 下拉要「点开再看」，这里直接平铺成标签一眼看全。
+   选中用绿边框+浅绿底，不单靠颜色深浅区分。 */
 .tag-group {
-  flex: 1;
-  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
   gap: 12rpx;
 }
 
@@ -98,8 +75,8 @@
   flex: 1;
   min-width: 0;
   box-sizing: border-box;
-  height: 80rpx;
-  line-height: 76rpx;
+  height: 88rpx;
+  line-height: 84rpx;
   padding: 0 8rpx;
   border: 2rpx solid transparent;
   border-radius: var(--radius-md);

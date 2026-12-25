@@ -135,9 +135,10 @@ Page({
         item.locationText = (item.haunts || [])[0] || "";
         item.stateText = item.state === "approved" ? "已建档" : item.state === "rejected" ? "已驳回" : "待审核";
         item.stateClass = item.state === "approved" ? "status-approved" : item.state === "rejected" ? "status-rejected" : "status-pending";
-        // 申请人填的领养状态：下标即 cat.adopt，建档时由 newCatOp 原样带过去
+        // 申请人填的领养状态：下标即 cat.adopt，建档时由 newCatOp 原样带过去。
+        // 只显示正向状态（已领养 / 寻找领养中）；未领养是默认值，不显示
         const adoptIdx = Number(item.adopt) || 0;
-        item.adoptText = cat_status_adopt[adoptIdx] || cat_status_adopt[0];
+        item.adoptText = adoptIdx ? (cat_status_adopt[adoptIdx] || "") : "";
         // 昵称、生日（选填）：建档时原样带进 cat 文档
         item.nicknameText = item.nickname || "";
         item.birthdayText = item.birthday || "";

@@ -31,11 +31,12 @@
     </view>
 
     <view class="apply-line" wx:if="{{item.locationText}}">常在 <text class="apply-strong">{{item.locationText}}</text></view>
-    <!-- 申请人填的状态：建档时原样带进 cat 文档（审核页不编辑这三项） -->
-    <view class="apply-line" wx:if="{{item.adoptText}}">
-      <text class="apply-strong">{{item.adoptText}}</text>
-      <text class="apply-dot">·</text>
-      <text>{{item.sterilized ? '已绝育' : '待绝育'}}</text>
+    <!-- 申请人填的状态：只显示正向状态（已绝育 / 寻找领养中 / 已领养），
+         都没填即默认的普通在校猫，这一行不显示。建档时原样带进 cat 文档（审核页不编辑这三项） -->
+    <view class="apply-line" wx:if="{{item.adoptText || item.sterilized}}">
+      <text class="apply-strong" wx:if="{{item.adoptText}}">{{item.adoptText}}</text>
+      <text class="apply-dot" wx:if="{{item.adoptText && item.sterilized}}">·</text>
+      <text wx:if="{{item.sterilized}}">已绝育</text>
     </view>
     <view class="review-bubble user-bubble" wx:if="{{item.characteristics}}"><text class="apply-desc" selectable="{{true}}">{{item.characteristics}}</text></view>
     <view class="review-bubble user-bubble" wx:if="{{item.tutorial}}"><text class="apply-desc" selectable="{{true}}">撸猫指南：{{item.tutorial}}</text></view>

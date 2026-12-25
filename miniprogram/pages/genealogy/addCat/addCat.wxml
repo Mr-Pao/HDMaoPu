@@ -158,39 +158,35 @@
         <textarea class="description-input" maxlength="300" placeholder="选填：喜欢被摸哪里、给不给抱、用什么能把它引过来…" value="{{tutorial}}" bindinput="inputTutorial" />
 
         <view class="field-label spaced-label">状态</view>
-        <view class="status-block">
-          <view class="tag-row">
-            <view class="tag-row-label">领养</view>
-            <view class="tag-group">
-              <view
-                wx:for="{{adoptList}}"
-                wx:key="*this"
-                class="tag-cell {{adoptIndex === index ? 'is-on' : ''}}"
-                data-index="{{index}}"
-                bindtap="pickAdopt"
-                hover-class="tag-cell-hover"
-                hover-stay-time="50"
-                aria-role="button"
-                aria-label="领养状态：{{item}}"
-              >{{item}}</view>
-            </view>
-          </view>
-          <view class="tag-row">
-            <view class="tag-row-label">绝育</view>
-            <view class="tag-group">
-              <view
-                wx:for="{{sterilizedList}}"
-                wx:key="*this"
-                class="tag-cell {{sterilizedIndex === index ? 'is-on' : ''}}"
-                data-index="{{index}}"
-                bindtap="pickSterilized"
-                hover-class="tag-cell-hover"
-                hover-stay-time="50"
-                aria-role="button"
-                aria-label="绝育状态：{{item}}"
-              >{{item}}</view>
-            </view>
-          </view>
+        <view class="field-hint">选填，符合才点；不选即默认的普通在校猫（未领养、待绝育）</view>
+        <view class="tag-group">
+          <view
+            class="tag-cell {{sterilizedIndex === 1 ? 'is-on' : ''}}"
+            data-index="1"
+            bindtap="pickSterilized"
+            hover-class="tag-cell-hover"
+            hover-stay-time="50"
+            aria-role="button"
+            aria-label="已绝育"
+          >已绝育</view>
+          <view
+            class="tag-cell {{adoptIndex === 2 ? 'is-on' : ''}}"
+            data-index="2"
+            bindtap="pickAdopt"
+            hover-class="tag-cell-hover"
+            hover-stay-time="50"
+            aria-role="button"
+            aria-label="寻找领养中"
+          >寻找领养中</view>
+          <view
+            class="tag-cell {{adoptIndex === 1 ? 'is-on' : ''}}"
+            data-index="1"
+            bindtap="pickAdopt"
+            hover-class="tag-cell-hover"
+            hover-stay-time="50"
+            aria-role="button"
+            aria-label="已领养"
+          >已领养</view>
         </view>
       </view>
 
