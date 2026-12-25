@@ -249,8 +249,8 @@ Page({
         key: "devteam",
         icon: "icon-users-plus",
         label: "开发团队",
-        desc: "认识一下作者",
-        action: "scrollWorks",
+        desc: "作者与版本记录",
+        path: "/pages/info/versionLog/versionLog",
       },
     ],
 
@@ -539,7 +539,7 @@ Page({
     wx.navigateTo({ url });
   },
 
-  // 「更多服务」：有 path 的走 clickbtn 的通用跳转；友邻校园 / 开发团队滚到本页对应区块
+  // 「更多服务」：有 path 的走 clickbtn 的通用跳转；友邻校园滚到本页「友邻校园」区块
   tapService(e) {
     const key = e.currentTarget.dataset.key;
     const item = (this.data.services || []).find(s => s.key === key);
@@ -549,7 +549,6 @@ Page({
       return;
     }
     if (item.action === "scrollFriends") this.scrollToBlock("#friend-links", "还没有友邻校园~");
-    if (item.action === "scrollWorks") this.scrollToBlock("#other-works");
   },
 
   // 整页滚动到指定区块（关于页是 page 自己滚，不用 scroll-view）

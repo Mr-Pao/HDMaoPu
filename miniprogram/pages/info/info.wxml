@@ -34,7 +34,7 @@
   </view>
 </view>
 
-<!-- 更多服务：列表行（照设计稿）。友邻校园 / 开发团队滚到本页对应区块；信息反馈走微信客服会话 -->
+<!-- 更多服务：列表行（照设计稿）。友邻校园滚到本页「友邻校园」区块；信息反馈走微信客服会话 -->
 <view class="mine-title">更多服务</view>
 <view class="mine-card service-list">
   <block wx:for="{{services}}" wx:key="key">
@@ -68,7 +68,7 @@
 </view>
 
 <block wx:if="{{friendApps.length}}">
-  <view class='block-name' id="friend-links">友情链接</view>
+  <view class='block-name' id="friend-links">友邻校园</view>
 
   <view class="content-card friend-links">
     <view wx:for="{{flRows}}" wx:for-item="row" wx:for-index="ri" wx:key="key"
@@ -118,7 +118,7 @@
 
 <!-- 友链详情：点卡片任意位置都是打开这张详情卡，跳转只从卡片里的按钮走 -->
 <popup style="--popup-background: var(--color-surface);" show="{{friendDetailShow}}" footer="{{true}}" bind:close="closeFriendDetail">
-  <popup-header slot="header" title="友情链接" bind:close="closeFriendDetail" />
+  <popup-header slot="header" title="友邻校园" bind:close="closeFriendDetail" />
   <view class="fd-body" wx:if="{{friendDetail}}">
     <image class="fd-logo" mode="aspectFit" src="{{friendDetail.logo}}" bindtap="previewFriendLogo" />
     <view class="fd-name">{{friendDetail.name}}</view>
