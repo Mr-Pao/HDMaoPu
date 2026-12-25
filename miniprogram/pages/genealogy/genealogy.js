@@ -56,6 +56,18 @@ function isNewPhotoCat(cat) {
   return !Number.isFinite(visitedMs) || visitedMs < modified;
 }
 
+// 卡片图角标「新照片 · 刚刚 / N分钟前」：一天内给相对时间，更久退回短日期
+function newPhotoRel(ts, fallback) {
+  const ms = ts instanceof Date ? ts.getTime() : new Date(ts).getTime();
+  if (!Number.isFinite(ms)) return fallback || "";
+  const diff = Date.now() - ms;
+  if (diff < 0) return "刚刚";
+  if (diff < 60 * 1000) return "刚刚";
+  if (diff < 60 * 60 * 1000) return Math.floor(diff / 60000) + "分钟前";
+  if (diff < 24 * 60 * 60 * 1000) return Math.floor(diff / 3600000) + "小时前";
+  return fallback || "";
+}
+
 Page({
   data: {
     cats: [],
@@ -317,6 +329,20 @@ Page({
   onShow: function () {
     showTab(this);
     this.refreshNewPhotoFlags();
+    // 管理员可能在设置页刚开关了审核模式/功能开关，回到列表页时重新对一遍入口显隐
+    this.refreshFuncFlags();
+  },
+
+  // 卡片上的「上传照片 / 便利贴墙」按钮是否显示，由功能开关决定（审核模式关闭即隐藏）
+  async refreshFuncFlags() {
+    try {
+      const [canUpload, canComment] = await Promise.all([checkCanUpload(), checkCanComment()]);
+      if (canUpload !== this.data.canUpload || canComment !== this.data.canComment) {
+        this.setData({ canUpload: !!canUpload, canComment: !!canComment });
+      }
+    } catch (e) {
+      console.warn('刷新功能开关失败:', e);
+    }
   },
 
   // 从详情页返回后，刚看过的那只猫不该再顶着「新照片」标签。
@@ -664,14 +690,21 @@ Page({
         // 卡片上花色单独成胶囊，特征行只放其余描述
         d.traits_string = [].concat(d.characteristics || []).filter(Boolean).join('，'); // 可能是数组也可能是字符串
         d.trait_text = d.traits_string;
+        // 卡片性格行：优先用新猫上报/管理里打过的性格标签（主动靠近、警惕性高…），
+        // 老数据没有 personality 就退回原来的 characteristics 文本
+        d.trait_line = (Array.isArray(d.personality) && d.personality.length)
+          ? d.personality.join('、')
+          : d.traits_string;
         
         if (d.mphoto) {
           const modified_date = new Date(d.mphoto);
           d.mphoto_ago = formatShortDate(modified_date, today);
+          d.mphoto_rel = newPhotoRel(d.mphoto, d.mphoto_ago);
           // 与「新照片置顶」共用同一个判定：7 天内 + 没在照片更新后点进去看过
           d.mphoto_new = isNewPhotoCat(d);
         } else {
           d.mphoto_new = false;
+          d.mphoto_rel = "";
         }
       });
       

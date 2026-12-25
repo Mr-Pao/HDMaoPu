@@ -31,6 +31,9 @@ function list(cat, scope, cfg, adoptDesc) {
       text: cat.sterilized ? cfg.detail_cat.sterilized_true : cfg.detail_cat.sterilized_false,
       tone: cat.sterilized ? 'approved' : 'pending'
     });
+  } else if (scope === 'list' && cat.sterilized) {
+    // 卡片口径同「未领养」：未绝育是默认态不显示，已绝育才亮正向标签
+    items.push({ key: 'sterilized', text: cfg.detail_cat.sterilized_true, tone: 'approved' });
   }
   if (cat.to_star) {
     items.push({ key: 'to_star', text: cfg.genealogy.to_star_tip, tone: 'cancelled' });

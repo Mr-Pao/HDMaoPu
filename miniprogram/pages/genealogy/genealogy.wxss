@@ -1242,17 +1242,16 @@ scroll-view {
   margin-top: 8rpx;
 }
 
-/* ---------- 左图右文猫卡 ---------- */
+/* ---------- 猫卡：左图右文（照设计稿） ---------- */
 .row {
   width: calc(100% - 48rpx);
   display: flex;
   align-items: stretch;
-  margin: 0 24rpx 18rpx 24rpx;
+  margin: 0 24rpx 20rpx 24rpx;
   padding: 20rpx;
   background-color: var(--dk-card);
-  border: 1rpx solid rgba(20, 128, 31, 0.14);
-  border-radius: 32rpx;
-  box-shadow: 0 3rpx 14rpx rgba(12, 95, 3, 0.05);
+  border-radius: 30rpx;
+  box-shadow: 0 4rpx 18rpx rgba(12, 95, 3, 0.06);
   box-sizing: border-box;
 }
 
@@ -1260,21 +1259,24 @@ scroll-view {
   background-color: rgba(12, 95, 3, 0.03);
 }
 
+/* 左图：拉伸到与右侧内容等高，尺寸 ≈ 内容高度；圆角 24rpx */
 .row-pic {
   position: relative;
-  width: 260rpx;
-  height: 260rpx;
-  flex: 0 0 260rpx;
-  margin-right: 24rpx;
-  border-radius: 26rpx;
+  width: 208rpx;
+  min-height: 208rpx;
+  flex: 0 0 208rpx;
+  margin-right: 20rpx;
+  border-radius: 24rpx;
   overflow: hidden;
   background-color: rgba(12, 95, 3, 0.06);
 }
 
 .row-img {
-  width: 260rpx;
-  height: 260rpx;
-  border-radius: 26rpx;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
   display: block;
 }
 
@@ -1282,65 +1284,50 @@ scroll-view {
   filter: grayscale(0.7) brightness(0.82);
 }
 
+/* 图片左下角胶囊：深色半透明底白字（新照片 · 刚刚 / N分钟前） */
 .row-new {
   position: absolute;
-  left: 0;
-  bottom: 0;
-  font-size: 17rpx;
-  letter-spacing: 1rpx;
+  left: 10rpx;
+  bottom: 10rpx;
+  max-width: calc(100% - 20rpx);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 6rpx 14rpx;
+  border-radius: 999rpx;
+  background-color: rgba(28, 32, 26, 0.62);
   color: #FFFFFF;
-  background-color: var(--dk-accent);
-  padding: 5rpx 14rpx;
-  border-radius: 0 14rpx 0 14rpx;
-  font-weight: 700;
+  font-size: 18rpx;
+  line-height: 24rpx;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .row-new--empty {
-  color: rgba(255, 255, 255, 0.92);
-  background-color: rgba(16, 22, 15, 0.62);
+  background-color: rgba(16, 22, 15, 0.52);
   font-weight: 400;
-}
-
-/* 热度：卡片右上角，放在 row-top 末尾，与名字同一行垂直居中；无背景、深色字 */
-.row-hot {
-  margin-left: auto;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  font-size: 26rpx;
-  line-height: 1;
-}
-
-.row-hot-ic {
-  color: #FF8C42;
-  font-size: 28rpx;
-  margin-right: 6rpx;
-}
-
-.row-hot-v {
-  color: var(--dk-text);
-  font-size: 26rpx;
-  font-weight: 700;
 }
 
 .row-main {
   flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 4rpx 0 2rpx 0;
+  justify-content: center;
   min-width: 0;
 }
 
 .row-top {
   display: flex;
   align-items: center;
+  min-width: 0;
 }
 
 .row-name {
-  font-size: 40rpx;
+  font-size: 38rpx;
   line-height: 46rpx;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.5rpx;
   color: var(--dk-text);
   overflow: hidden;
@@ -1351,169 +1338,154 @@ scroll-view {
 .row-sex {
   width: 26rpx;
   height: 26rpx;
-  margin-left: 10rpx;
-  opacity: 0.65;
-}
-
-.row-adopt {
-  margin-left: 12rpx;
-  font-size: 18rpx;
-  letter-spacing: 1rpx;
-  color: #FFFFFF;
-  background-color: var(--dk-accent-2);
-  border: 1rpx solid var(--dk-accent-2);
-  border-radius: var(--dk-radius-pill);
-  padding: 4rpx 14rpx;
-  font-weight: 700;
-}
-
-.row-star {
   margin-left: 8rpx;
-  font-size: 18rpx;
-  letter-spacing: 1rpx;
-  color: var(--dk-text-3);
-  background-color: rgba(12, 95, 3, 0.06);
-  border-radius: var(--dk-radius-pill);
-  padding: 4rpx 14rpx;
+  flex-shrink: 0;
 }
 
-/* 失踪状态角标：灰色胶囊（结构与已领养角标一致） */
-.row-missing {
-  margin-left: 12rpx;
-  font-size: 18rpx;
-  letter-spacing: 1rpx;
-  color: #9B9B9B;
-  background-color: rgba(155, 155, 155, 0.10);
-  border: 1rpx solid rgba(155, 155, 155, 0.30);
-  border-radius: var(--dk-radius-pill);
-  padding: 4rpx 14rpx;
-  font-weight: 700;
-}
-
-.row-traits {
-  margin-top: 12rpx;
-  min-width: 0;
-}
-
-.row-trait-v {
-  flex: 1;
-  min-width: 0;
-  font-size: 21rpx;
-  line-height: 30rpx;
-  color: var(--dk-text-2);
-  overflow: hidden;
-  word-break: break-all;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.row-trait-v--empty {
-  color: var(--dk-text-3);
-}
-
-.row-meta {
+/* 热度：右上角，橙色火苗 + 深色数字 */
+.row-hot {
+  margin-left: auto;
+  padding-left: 12rpx;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  min-width: 0;
-  margin-top: 12rpx;
+  line-height: 1;
 }
 
-.row-chip {
-  flex: 0 0 auto;
-  margin-right: 12rpx;
-  padding: 2rpx 12rpx;
-  font-size: 19rpx;
+.row-hot-ic {
+  color: #F59A23;
+  font-size: 28rpx;
+  margin-right: 4rpx;
+}
+
+.row-hot-v {
+  color: var(--dk-text);
+  font-size: 24rpx;
+  font-weight: 700;
+}
+
+/* 状态标签行：已绝育(浅绿) / 寻找领养中、已领养(暖色) / 返回喵星、已失踪(灰) */
+.row-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  margin-top: 8rpx;
+}
+
+.row-tag {
+  padding: 4rpx 14rpx;
+  border-radius: 10rpx;
+  font-size: 20rpx;
   line-height: 28rpx;
-  letter-spacing: 0.5rpx;
-  color: var(--dk-accent);
-  background-color: var(--dk-accent-soft);
-  border-radius: var(--dk-radius-pill);
+  font-weight: 500;
+  background-color: var(--color-gray-normal);
+  color: var(--dk-text-2);
   white-space: nowrap;
 }
 
-.row-meta-t {
+.row-tag--pending {
+  background-color: var(--color-status-pending-bg);
+  color: var(--color-status-pending-text);
+}
+
+.row-tag--approved {
+  background-color: var(--color-status-success-bg);
+  color: var(--color-green-dark);
+}
+
+.row-tag--cancelled {
+  background-color: var(--color-gray-normal);
+  color: var(--dk-text-3);
+}
+
+/* 花色胶囊：浅灰绿小方块（编号/品种暂未建字段，不硬造） */
+.row-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx;
+  margin-top: 8rpx;
+}
+
+.row-chip {
+  padding: 4rpx 12rpx;
+  border-radius: 8rpx;
+  font-size: 20rpx;
+  line-height: 28rpx;
+  background-color: rgba(12, 95, 3, 0.07);
+  color: var(--dk-text-2);
+  white-space: nowrap;
+}
+
+/* 常驻地 */
+.row-loc {
+  display: flex;
+  align-items: center;
+  margin-top: 8rpx;
+  min-width: 0;
+}
+
+.row-loc-ic {
+  flex-shrink: 0;
+  font-size: 24rpx;
+  color: var(--dk-text-2);
+  margin-right: 6rpx;
+}
+
+.row-loc-t {
   flex: 1;
   min-width: 0;
   font-size: 22rpx;
-  line-height: 28rpx;
-  letter-spacing: 0.5rpx;
+  line-height: 30rpx;
   color: var(--dk-text-2);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.row-meta-ic {
-  margin-right: 6rpx;
-  font-size: 22rpx;
-  color: var(--dk-accent-2);
+/* 性格一行：单行截断 */
+.row-trait-line {
+  margin-top: 6rpx;
+  font-size: 21rpx;
+  line-height: 30rpx;
+  color: var(--dk-text-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.row-score {
+.row-trait-line--empty {
+  color: var(--dk-text-3);
+}
+
+/* 底部两按钮：浅绿底、深绿字，等宽平分；功能关闭时对应按钮不渲染 */
+.row-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 14rpx;
+}
+
+.row-action {
+  flex: 1;
+  min-width: 0;
+  height: 58rpx;
   display: flex;
   align-items: center;
-  margin-top: 12rpx;
-}
-
-.row-score-v {
-  font-size: 30rpx;
-  line-height: 32rpx;
-  font-weight: 700;
-  color: var(--dk-accent-2);
-  min-width: 66rpx;
-}
-
-.row-bar {
-  flex: 1;
-  height: 10rpx;
-  border-radius: 6rpx;
-  background-color: rgba(20, 128, 31, 0.16);
-  overflow: hidden;
-  margin-right: 12rpx;
-}
-
-.row-bar-fill {
-  height: 10rpx;
-  border-radius: 6rpx;
-  background-image: linear-gradient(90deg, var(--dk-accent-2), #1FA34A);
-}
-
-.row-score-k {
-  font-size: 18rpx;
-  letter-spacing: 1rpx;
-  color: var(--dk-text-3);
-}
-
-.row-nums {
-  display: flex;
-  align-items: baseline;
-  margin-top: 12rpx;
-}
-
-.row-num {
+  justify-content: center;
+  gap: 8rpx;
+  border-radius: 16rpx;
+  background-color: #E9F1E2;
+  color: var(--dk-accent);
   font-size: 24rpx;
-  font-weight: 700;
-  color: var(--dk-accent-2);
+  font-weight: 500;
+  line-height: 1;
 }
 
-.row-num-k {
-  font-size: 18rpx;
-  font-weight: 400;
-  color: var(--dk-text-3);
-  margin-left: 4rpx;
+.row-action-hover {
+  opacity: 0.72;
 }
 
-.row-num-ic {
-  margin-right: 4rpx;
-  font-size: 20rpx;
-  color: var(--dk-accent-2);
-}
-
-.row-sep {
-  font-size: 17rpx;
-  color: rgba(16, 22, 15, 0.20);
-  margin: 0 12rpx;
+.row-action-ic {
+  font-size: 26rpx;
 }
 
 /* 首屏骨架屏：只在「还没有数据可渲染」时出现，形状对齐真实卡片，避免加载后跳动。

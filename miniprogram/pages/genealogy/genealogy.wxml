@@ -6,6 +6,9 @@
 <!-- 列表图走 COS 缩略图：原图平均 300KB，而卡片图只有 130pt，白下 2/3 的字节 -->
 <wxs src="/utils/cosThumb.wxs" module="th" />
 
+<!-- 状态标签：文案与色调统一由 catStatus.wxs 产出（卡片口径 list） -->
+<wxs src="/utils/catStatus.wxs" module="cs" />
+
 <!-- 根节点挂着按胶囊位置算出的尺寸变量（--nav-bottom、--search-top、--search-area） -->
 <view class='genealogy-root' style='{{navVars}}'>
 
@@ -199,7 +202,11 @@
     <view class='row {{item.to_star? "row--star": ""}}' bindtap='clickCatCard' bindlongpress='bindManageCat' data-cat_id='{{item._id}}' data-index='{{index}}'>
       <view class='row-pic'>
         <image class='row-img' bindload="bindImageLoaded" binderror="bindImageError" mode='aspectFill' src='{{th.thumb(item.photo.photo_compressed || item.photo.photo_id, 400, thumbOn)}}' data-index="{{index}}" lazy-load="{{true}}"></image>
-        <view class='row-new' wx:if="{{item.mphoto_new}}">{{text_cfg.genealogy.new_photo_tip}}</view>
+        <!-- 新照片角标：深色半透明胶囊「新照片 · 刚刚 / N分钟前」 -->
+        <view class='row-new' wx:if="{{item.mphoto_new}}">
+          <text>{{text_cfg.genealogy.new_photo_tip}}</text>
+          <text wx:if="{{item.mphoto_rel || item.mphoto_ago}}"> · {{item.mphoto_rel || item.mphoto_ago}}</text>
+        </view>
         <view class='row-new row-new--empty' wx:elif='{{!item.photo_count_best || item.photo_count_best === 0}}'>{{text_cfg.genealogy.no_photo_tip}}</view>
       </view>
       <view class='row-main'>
@@ -207,38 +214,36 @@
           <text class='row-name'>{{item.name}}</text>
           <image mode='aspectFill' class='row-sex' wx:if='{{item.gender === "公"}}' src="/pages/public/images/card/card/male.png"></image>
           <image mode='aspectFill' class='row-sex' wx:if='{{item.gender === "母"}}' src="/pages/public/images/card/card/female.png"></image>
-          <view class='row-adopt' wx:if='{{item.adopt}}'>{{adopt_desc[item.adopt]}}</view>
-          <view class='row-star' wx:if='{{item.to_star}}'>{{text_cfg.genealogy.to_star_tip}}</view>
-          <view class='row-missing' wx:if='{{item.missing}}'>{{text_cfg.genealogy.missing_tip}}</view>
           <view class='row-hot' wx:if='{{item.popularity != undefined}}'>
             <text class='iconfont icon-fire row-hot-ic'></text>
             <text class='row-hot-v'>{{item.hot}}</text>
           </view>
         </view>
-        <view class='row-traits'>
-          <view class='row-trait-v' wx:if='{{item.trait_text}}'>{{item.trait_text}}</view>
-          <view class='row-trait-v row-trait-v--empty' wx:else>{{text_cfg.genealogy.traits_empty_tip}}</view>
+        <!-- 状态标签行：已领养 / 寻找领养中 / 已绝育 / 返回喵星 / 已失踪，默认态不占位 -->
+        <view class='row-tags' wx:if='{{item.sterilized || item.adopt === 1 || item.adopt === 2 || item.to_star || item.missing}}'>
+          <view class='row-tag row-tag--{{t.tone}}' wx:for='{{cs.list(item, "list", text_cfg, adopt_desc)}}' wx:for-item='t' wx:key='key'>{{t.text}}</view>
         </view>
-        <view class='row-meta'>
-          <text class='row-chip' wx:if='{{item.colour}}'>{{item.colour}}</text>
-          <text class='row-meta-t'>
-            <text class='iconfont icon-map-pin row-meta-ic'></text>{{item.area ? item.campus + ' ' + item.area : (item.campus || '-')}}
-          </text>
+        <!-- 花色胶囊 -->
+        <view class='row-chips' wx:if='{{item.colour}}'>
+          <text class='row-chip'>{{item.colour}}</text>
         </view>
-        <view class='row-score'>
-          <text class='row-score-v'>{{item.rating.avgScoreDisp || '0.0'}}</text>
-          <view class='row-bar'>
-            <view class='row-bar-fill' style='width: {{(item.rating.avgScore || 0) / 5 * 100}}%'></view>
+        <!-- 常驻地 -->
+        <view class='row-loc'>
+          <text class='iconfont icon-map-pin row-loc-ic'></text>
+          <text class='row-loc-t'>{{item.area ? item.campus + ' ' + item.area : (item.campus || '-')}}</text>
+        </view>
+        <!-- 性格一行（优先性格标签，老数据退回特征描述） -->
+        <view class='row-trait-line {{item.trait_line ? "" : "row-trait-line--empty"}}'>{{item.trait_line || text_cfg.genealogy.traits_empty_tip}}</view>
+        <!-- 卡片直达两个功能入口：审核模式下功能关闭时按钮隐藏，两个都关则整行不渲染 -->
+        <view class='row-actions' wx:if='{{canUpload || canComment}}'>
+          <view class='row-action' wx:if='{{canUpload}}' catchtap='clickUploadBtn' data-cat_id='{{item._id}}' hover-class='row-action-hover' aria-role="button" aria-label="上传照片">
+            <text class='iconfont icon-photo-plus row-action-ic'></text>
+            <text>上传照片</text>
           </view>
-          <text class='row-score-k'>猫德</text>
-        </view>
-        <!-- 三个计数的顺序在详情页保持一致：照片 → 点赞 → 便利贴 -->
-        <view class='row-nums'>
-          <text class='row-num'><text class='iconfont icon-photo row-num-ic'></text>{{item.photo_count_total || 0}}<text class='row-num-k'>照片</text></text>
-          <text class='row-sep'>|</text>
-          <text class='row-num'><text class='iconfont icon-heart row-num-ic'></text>{{item.like_count || 0}}<text class='row-num-k'>点赞</text></text>
-          <text class='row-sep'>|</text>
-          <text class='row-num'><text class='iconfont icon-chat row-num-ic'></text>{{item.comment_count || 0}}<text class='row-num-k'>便利贴</text></text>
+          <view class='row-action' wx:if='{{canComment}}' catchtap='clickCommentBtn' data-cat_id='{{item._id}}' hover-class='row-action-hover' aria-role="button" aria-label="便利贴墙">
+            <text class='iconfont icon-message row-action-ic'></text>
+            <text>便利贴墙</text>
+          </view>
         </view>
       </view>
     </view>
