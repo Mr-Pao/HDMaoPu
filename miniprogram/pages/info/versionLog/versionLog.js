@@ -12,6 +12,12 @@ Page({
     online_time: "",
     update_log: [
       {
+        version: "v5.2.31",
+        content: [
+          "关于页「更多服务」：开发团队副标题改为显示当前版本号（自动跟随 app_version 更新）"
+        ],
+        time: "2026/12/26"
+      }, {
         version: "v5.2.30",
         content: [
           "关于页「更多服务」：信息反馈副标题改为「联系作者」，开发团队副标题改为「版本号」"

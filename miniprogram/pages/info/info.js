@@ -102,7 +102,7 @@ Page({
         key: "devteam",
         icon: "icon-users-plus",
         label: "开发团队",
-        desc: "版本号",
+        desc: app_version,
         path: "/pages/info/versionLog/versionLog",
       },
     ],
