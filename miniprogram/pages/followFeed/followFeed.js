@@ -202,6 +202,26 @@ Page({
   /**
    * 生命周期函数--监听页面初次渲染完成
    */
+  // 顶部四入口：公告跳猫抓板、课堂跳猫猫科普；乐园/招募暂未上线先占位
+  openHub(e) {
+    const key = e.currentTarget.dataset.key;
+    if (key === "notice") {
+      wx.navigateTo({ url: "/pages/news/news" });
+      return;
+    }
+    if (key === "class") {
+      wx.navigateTo({ url: "/pages/news/sciDetail/sciDetail" });
+      return;
+    }
+    if (key === "park") {
+      wx.showToast({ title: "猫咪乐园即将上线", icon: "none" });
+      return;
+    }
+    if (key === "recruit") {
+      wx.showToast({ title: "猫友招募即将上线", icon: "none" });
+    }
+  },
+
   onReady() {
 
   },

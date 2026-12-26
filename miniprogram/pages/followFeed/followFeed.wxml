@@ -42,6 +42,38 @@
     <!-- 导航栏占位：随滚动移出屏幕，让内容能升到磨砂层下面 -->
     <view class="nav-spacer"></view>
 
+    <!-- 顶部四入口块（2×2，照乐园设计稿）：公告/课堂跳现有页，乐园/招募暂未上线占位 -->
+    <view class="hub-grid">
+      <view class="hub-card hub-card--notice" bindtap="openHub" data-key="notice" hover-class="hub-card-hover" aria-role="button" aria-label="猫咪公告">
+        <view class="hub-icon iconfont icon-message"></view>
+        <view class="hub-body">
+          <view class="hub-title">猫咪公告</view>
+          <view class="hub-sub">资讯 · 活动</view>
+        </view>
+      </view>
+      <view class="hub-card hub-card--class" bindtap="openHub" data-key="class" hover-class="hub-card-hover" aria-role="button" aria-label="猫咪课堂">
+        <view class="hub-icon iconfont icon-bulb"></view>
+        <view class="hub-body">
+          <view class="hub-title">猫咪课堂</view>
+          <view class="hub-sub">知识 · 科普</view>
+        </view>
+      </view>
+      <view class="hub-card hub-card--park" bindtap="openHub" data-key="park" hover-class="hub-card-hover" aria-role="button" aria-label="猫咪乐园">
+        <view class="hub-icon iconfont icon-paw-print"></view>
+        <view class="hub-body">
+          <view class="hub-title">猫咪乐园</view>
+          <view class="hub-sub">玩法 · 互动</view>
+        </view>
+      </view>
+      <view class="hub-card hub-card--recruit" bindtap="openHub" data-key="recruit" hover-class="hub-card-hover" aria-role="button" aria-label="猫友招募">
+        <view class="hub-icon iconfont icon-heart"></view>
+        <view class="hub-body">
+          <view class="hub-title">猫友招募</view>
+          <view class="hub-sub">招募 · 报名</view>
+        </view>
+      </view>
+    </view>
+
   <scroll-view scroll-x="true" enable-flex="true" show-scrollbar="false" enhanced="true" class="story-bar" wx:if="{{followCats && followCats.length > 0}}">
     <view class="story-container">
       <block wx:for="{{followCatsList}}" wx:key="_id">
