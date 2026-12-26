@@ -12,6 +12,12 @@ Page({
     online_time: "",
     update_log: [
       {
+        version: "v5.2.35",
+        content: [
+          "喵友圈去掉「可能也想关注」横滑推荐条"
+        ],
+        time: "2026/12/26"
+      }, {
         version: "v5.2.34",
         content: [
           "喵友圈去掉「动态 / 公告」切换条，只保留动态流",

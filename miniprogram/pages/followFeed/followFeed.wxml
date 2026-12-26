@@ -84,17 +84,6 @@
     </view>
   </scroll-view>
 
-  <!-- 推荐关注（已关注 1 到 recommendThreshold-1 只）：头像栏下面一条横滑，不被动态挤到底部 -->
-  <view class="rec-strip" wx:if="{{!recommendCold && followCats.length > 0 && recommendCats.length > 0 && !currentCatId}}">
-    <view class="rec-head">
-      <view class="rec-title">可能也想关注</view>
-      <view class="rec-shuffle" bindtap="shuffleRecommend" hover-class="rec-shuffle-hover" aria-role="button" aria-label="换一批"><text class="iconfont icon-refresh"></text></view>
-    </view>
-    <scroll-view scroll-x="true" enable-flex="true" show-scrollbar="false" enhanced="true" class="rec-row">
-      <block wx:for="{{recommendCats}}" wx:key="_id"><template is="rec-card" data="{{ item: item, index: index, action: 'view' }}" /></block>
-    </scroll-view>
-  </view>
-
   <view class="selected-cat" wx:if="{{currentCatId}}">
     <view class="cat-name">{{currentCatName}}的动态：</view>
     <view class="iconfont icon-close" bind:tap="closeThisCatFeed"></view>
