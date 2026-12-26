@@ -71,6 +71,11 @@ page {
 
 /* 顶部四入口块（2×2，照乐园设计稿）：猫咪公告 / 猫咪课堂 / 猫咪乐园 / 猫友招募 */
 .hub-grid {
+  /* #comment-list 是 align-items: flex-start 的纵向 flex，子项不会自动撑满 750rpx：
+   * 不显式给宽度会按内容收缩，卡片 50% 就退化成一张卡宽、竖排成一列。 */
+  align-self: stretch;
+  box-sizing: border-box;
+  width: 100%;
   display: flex;
   flex-wrap: wrap;
   gap: 16rpx;
