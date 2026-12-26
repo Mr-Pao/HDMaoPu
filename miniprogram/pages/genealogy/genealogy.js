@@ -172,11 +172,8 @@ Page({
       }
     }
 
-    // 从缓存里读取options
+    // 分享链接可带 fcampus 指定校区；默认全部校区（不读本地缓存）
     var fcampus = options.fcampus;
-    if (!fcampus) {
-      fcampus = this.getFCampusCache();
-    }
     
     // 从分享点进来，到跳转到其他页面
     if (options.toPath) {
@@ -604,8 +601,7 @@ Page({
     
     await Promise.all([
       this.loadMoreCats(),
-      this.loadStats(),
-      this.setFCampusCache()
+      this.loadStats()
     ]);
     
     this.unlockBtn();
@@ -1105,7 +1101,7 @@ Page({
     const navBottom = Math.max(statusBar + rowHeight, capsule.bottom + (capsule.top - statusBar));
     this.jsData.navBottom = navBottom;
     const searchTop = navBottom + 24 * rpx;            // 展开：导航栏下方 24rpx
-    const searchArea = searchTop + 80 * rpx + 16 * rpx; // 下方 16rpx + 校区行自带 8rpx，合起来 24rpx
+    const searchArea = searchTop + 80 * rpx + 16 * rpx; // 搜索栏 80rpx + 底部 16rpx 留白
 
     // 收起轨迹（进度 p 由 collapseNav.wxs 按时间推进）：先收窄变矮，再升进胶囊那一行，全程不碰胶囊。
     // 纵向 qy = 4p³ − 3p⁴，横向 qx = smoothstep(p / ps)，两端速度都为 0。
@@ -1117,7 +1113,7 @@ Page({
       const mid = (lo + hi) / 2;
       if (4 * mid ** 3 - 3 * mid ** 4 < pc) lo = mid; else hi = mid;
     }
-    // 阈值：展开的搜索栏离下方校区行只有 24rpx，所以滚过 20rpx（内容碰到它之前）就收起；
+    // 阈值：展开的搜索栏离下方内容约 22rpx，所以滚过 20rpx（内容碰到它之前）就收起；
     // 回到 12rpx 以内展开（中间留缓冲防抖）。快速甩回顶部可能没有滚动事件落在 off 内，由到顶事件兜底
     const on = 20 * rpx;
     const off = 12 * rpx;
@@ -1478,20 +1474,6 @@ Page({
     await this.fConfirm();
   },
   
-  fClickCampus: async function(e) {
-    if (this.jsData.pageLoadingLock) return false;
-    // 外显校区是单选：只亮点中的那个，再点已选中的不取消
-    const index = e.currentTarget.dataset.index;
-    const filters = this.data.filters;
-    if (filters[0].category[index]?.all_active) return false;
-    filters[0].category.forEach((c, i) => {
-      c.all_active = i === index;
-      c.items.forEach(item => { item.active = false; });
-    });
-    this.setData({ filters });
-    await this.fConfirm();
-  },
-  
   // 搜索：输入框里的文字只有按键盘搜索键才生效。聚焦就在原地输入，没有单独的搜索模式
   fSearchFocus: function() {
     clearTimeout(this.jsData.searchBlurTimer); // 点叉号会短暂失焦再聚焦，不算结束输入
@@ -1746,14 +1728,5 @@ Page({
   
   unlockBtn() {
     this.jsData.pageLoadingLock = false;
-  },
-
-  setFCampusCache: function() {
-    const fc = this.getFCampusStr();
-    cache.setCacheItem("genealogy-fcampus", fc, cache.cacheTime.genealogyFCampus);
-  },
-
-  getFCampusCache: function() {
-    return cache.getCacheItem("genealogy-fcampus");
   }
 })

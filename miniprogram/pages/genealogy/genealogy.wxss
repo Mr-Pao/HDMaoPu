@@ -33,11 +33,6 @@ scroll-view {
   width: 100%;
 }
 
-/* 校区行自带 8rpx 内边距，再加 16rpx，胶囊到卡片的可见间距为 24rpx */
-.cards .h-filter-list {
-  margin-bottom: var(--space-sm);
-}
-
 .card {
   position: relative;
   z-index: 1;
@@ -927,12 +922,6 @@ scroll-view {
   text-align: center;
   color: var(--color-primary);
   font-weight: bold;
-}
-
-/* 校区胶囊行与搜索栏对齐：首尾胶囊距屏幕边缘 32rpx（页面通用边距 --space-lg），扣掉胶囊自带的 8rpx 外边距 */
-.h-filter-scroll .h-filter-content {
-  padding-left: calc(var(--space-lg) - var(--space-xs));
-  padding-right: calc(var(--space-lg) - var(--space-xs));
 }
 
 /* =========================================================

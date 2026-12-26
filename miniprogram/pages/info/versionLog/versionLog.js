@@ -12,6 +12,12 @@ Page({
     online_time: "",
     update_log: [
       {
+        version: "v5.2.36",
+        content: [
+          "首页去掉顶部校区选择条，默认全部校区（筛选面板内校区筛选保留）"
+        ],
+        time: "2026/12/26"
+      }, {
         version: "v5.2.35",
         content: [
           "喵友圈去掉「可能也想关注」横滑推荐条"
