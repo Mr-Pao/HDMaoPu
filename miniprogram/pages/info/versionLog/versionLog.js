@@ -12,6 +12,12 @@ Page({
     online_time: "",
     update_log: [
       {
+        version: "v5.2.38",
+        content: [
+          "关于页去掉猫咪乐园入口，上报新猫按钮占满一行"
+        ],
+        time: "2026/12/26"
+      }, {
         version: "v5.2.37",
         content: [
           "修复喵友圈顶部四入口块在真机上仍竖排一列的问题（改为两列网格）"

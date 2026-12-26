@@ -361,15 +361,11 @@ Page({
     wx.navigateTo({ url });
   },
 
-  // 个人信息卡片下方的快捷按钮：上报新猫跳建档页；猫咪乐园暂未上线，先提示
+  // 个人信息卡片下方的快捷按钮：上报新猫跳建档页
   tapQuick(e) {
     const key = e.currentTarget.dataset.key;
     if (key === "addcat") {
       this.clickbtn({ currentTarget: { dataset: { to: "/pages/genealogy/addCat/addCat" } } });
-      return;
-    }
-    if (key === "playground") {
-      wx.showToast({ title: "猫咪乐园即将上线", icon: "none" });
     }
   },
 

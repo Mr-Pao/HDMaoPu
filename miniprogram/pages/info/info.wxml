@@ -34,15 +34,11 @@
   </view>
 </view>
 
-<!-- 个人信息卡片下方：快捷按钮一排两个（上报新猫 / 猫咪乐园） -->
+<!-- 个人信息卡片下方：上报新猫快捷按钮（单独一行） -->
 <view class="quick-row">
   <view class="quick-btn" hover-class="quick-btn-hover" bindtap="tapQuick" data-key="addcat" aria-role="button" aria-label="上报新猫">
     <view class="quick-icon iconfont icon-circle-plus"></view>
     <text class="quick-label">上报新猫</text>
-  </view>
-  <view class="quick-btn quick-btn-play" hover-class="quick-btn-hover" bindtap="tapQuick" data-key="playground" aria-role="button" aria-label="猫咪乐园">
-    <view class="quick-icon iconfont icon-paw-print"></view>
-    <text class="quick-label">猫咪乐园</text>
   </view>
 </view>
 

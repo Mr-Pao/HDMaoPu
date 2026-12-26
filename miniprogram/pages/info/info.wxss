@@ -506,7 +506,7 @@ page {
   color: var(--dk-text-2, rgba(43, 33, 28, 0.62));
 }
 
-/* 个人信息卡片下方的快捷按钮：两个占一排（上报新猫 / 猫咪乐园） */
+/* 个人信息卡片下方的快捷按钮：上报新猫占满一行 */
 .quick-row {
   display: flex;
   gap: 20rpx;
@@ -534,12 +534,6 @@ page {
   font-size: 38rpx;
   line-height: 1;
 }
-/* 猫咪乐园：暖色区分（暂未上线，先占位） */
-.quick-btn-play {
-  background: #fdf1e3;
-  color: #b86a1f;
-}
-
 /* 「更多服务」分节标题与卡片（照设计稿） */
 .mine-title {
   margin: 32rpx 4rpx 16rpx;
