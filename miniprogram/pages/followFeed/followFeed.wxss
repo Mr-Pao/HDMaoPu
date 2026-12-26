@@ -69,21 +69,23 @@ page {
 }
 
 /* 顶部四入口块（2×2，照乐园设计稿）：猫咪公告 / 猫咪课堂 / 猫咪乐园 / 猫友招募 */
+/* 用 grid 固定两列：flex-wrap + calc(50% - 8rpx) + gap 在 rpx 换算出小数时
+ * 两卡总宽会比容器多出零点几像素，直接整体换行退化成竖排一列（真机复现）。 */
 .hub-grid {
   /* #comment-list 是 align-items: flex-start 的纵向 flex，子项不会自动撑满 750rpx：
-   * 不显式给宽度会按内容收缩，卡片 50% 就退化成一张卡宽、竖排成一列。 */
+   * 不显式给宽度会按内容收缩。 */
   align-self: stretch;
   box-sizing: border-box;
   width: 100%;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16rpx;
   padding: 8rpx var(--space-lg) 0;
   flex-shrink: 0;
 }
 .hub-card {
   box-sizing: border-box;
-  width: calc(50% - 8rpx);
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 16rpx;
