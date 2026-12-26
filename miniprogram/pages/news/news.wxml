@@ -6,7 +6,12 @@
     <view class='bar-material bar-material--solid'><view class="bm-blur1"></view><view class="bm-blur2"></view><view class="bm-blur3"></view><view class="bm-tint"></view></view>
     <view class='nav-l'>
       <text class='nav-k'>CAMPUS BOARD</text>
-      <text class='nav-t'>猫抓板</text>
+      <view class='nav-title-row'>
+        <view class='nav-back' bindtap="goBack" hover-class="nav-back-hover" aria-role="button" aria-label="返回">
+          <text class='iconfont icon-chevron-left'></text>
+        </view>
+        <text class='nav-t'>猫抓板</text>
+      </view>
     </view>
   </view>
 

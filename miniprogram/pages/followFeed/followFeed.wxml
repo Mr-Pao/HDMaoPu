@@ -27,17 +27,9 @@
       <text class="nav-k">MOMENTS</text>
       <text class="nav-t">喵友圈</text>
     </view>
-    <!-- 合并后的第二块内容：公告（原猫抓板）。一段动态、一段公告，滚动位置各自记忆 -->
-    <view class="nav-seg">
-      <view class="seg">
-        <view class="seg-thumb" style="width: calc((100% - 8rpx) / 2); transform: translateX({{activeSeg * 100}}%)"></view>
-        <view class="seg-item {{activeSeg === 0 ? 'on' : ''}}" bindtap="switchSeg" data-index="0">动态</view>
-        <view class="seg-item {{activeSeg === 1 ? 'on' : ''}}" bindtap="switchSeg" data-index="1">公告</view>
-      </view>
-    </view>
   </view>
 
-  <scroll-view id="comment-list" class="seg-pane {{activeSeg !== 0 ? 'seg-off' : ''}}" scroll-y="true" scroll-top="{{feedScrollTop}}" bindscroll="onNavScroll" bindscrolltolower='loadMoreFeed' enable-back-to-top="true" enable-flex="1" refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" refresher-background="#f7f6f4" refresher-default-style="black" refresher-threshold="45" bindrefresherrefresh="onPullDownRefresh">
+  <scroll-view id="comment-list" class="seg-pane" scroll-y="true" scroll-top="{{feedScrollTop}}" bindscroll="onNavScroll" bindscrolltolower='loadMoreFeed' enable-back-to-top="true" enable-flex="1" refresher-enabled="{{true}}" refresher-triggered="{{refreshing}}" refresher-background="#f7f6f4" refresher-default-style="black" refresher-threshold="45" bindrefresherrefresh="onPullDownRefresh">
 
     <!-- 导航栏占位：随滚动移出屏幕，让内容能升到磨砂层下面 -->
     <view class="nav-spacer"></view>
@@ -213,45 +205,6 @@
   </view>
 
   
-</scroll-view>
-
-<!-- ═══ 公告段（原猫抓板）：分类图标 + 公告列表，版式沿用猫抓板原页 ═══ -->
-<scroll-view id="news-list" class="seg-pane {{activeSeg !== 1 ? 'seg-off' : ''}}" scroll-y="true" scroll-top="{{newsScrollTop}}" bindscroll="onNavScroll" enable-back-to-top="true" enable-flex="1" refresher-enabled="{{true}}" refresher-triggered="{{newsRefreshing}}" refresher-background="#f7f6f4" refresher-default-style="black" refresher-threshold="45" bindrefresherrefresh="onNewsRefresh">
-  <view class="nav-spacer"></view>
-
-  <view class="news-pad">
-    <view class="loading" wx:if="{{newsLoading}}">
-      <image src="/pages/public/images/system/loading.gif"></image>
-    </view>
-
-    <!-- 分类：全部 / 领养 / 救助 / 活动 / 其他 -->
-    <view class="button_container">
-      <block wx:for="{{newsButtons}}" wx:key="id">
-        <view class="{{item.checked ? 'normal_button checked_button' : 'normal_button'}}" data-id="{{item.id}}" bindtap="radioButtonTap" aria-role="button" aria-label="{{item.name}}">
-          <image class="tab-logo" mode="heightFix" src="{{item.logo}}" lazy-load="true"></image>
-          <view class="tab-text">{{item.name}}</view>
-        </view>
-      </block>
-    </view>
-
-    <view wx:if="{{!newsLoading && newsList_show.length === 0}}">
-      <image class="emptyImg" src="/pages/public/images/system/nomore.png" lazy-load="true"></image>
-    </view>
-
-    <view wx:for="{{newsList_show}}" wx:key="_id" class="content-card news-box" bindtap="clickNews" data-news_id="{{item._id}}" hover-class="news-box-hover">
-      <view class="news infoBox">
-        <view class="news title">{{item.title}}</view>
-        <view class="meta-line news-meta">
-          <block wx:if="{{item.cats.length}}"><view class="news-meta-cats"><cat-chip cats="{{item.cats}}" link="{{false}}" variant="inline" /></view><text class="meta-dot">·</text></block>
-          <block wx:if="{{showNewsClassTag && item.class}}"><text class="meta-accent">{{item.class}}</text><text class="meta-dot">·</text></block><text>{{item.sdate}}</text>
-        </view>
-        <view class="news content" wx:if="{{item.mainContent}}">{{item.mainContent}}</view>
-      </view>
-      <image mode="aspectFill" class="cover-image" wx:if="{{item.coverPath}}" src="{{item.coverPath}}" lazy-load="true"></image>
-    </view>
-
-    <view class="tab-bar-spacer"></view>
-  </view>
 </scroll-view>
 
 <popup show="{{showMenu}}" bind:close="closeMenu">

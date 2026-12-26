@@ -121,10 +121,9 @@ Page({
    */
   async onLoad(options) {
     this.initNavMetrics();
-    // 猫抓板旧链接（/pages/news/news 已改成一进来就 reLaunch 到 ?seg=1）
+    // 公告已拆回独立页：旧链接 / 旧入口带的 ?seg=1 直接转去公告页
     if (options && String(options.seg) === '1') {
-      this.setData({ activeSeg: 1 });
-      this.getNews();
+      wx.navigateTo({ url: '/pages/news/news' });
     }
     // 标记是否需要重新加载Feed数据
     let needRefreshFeed = true;

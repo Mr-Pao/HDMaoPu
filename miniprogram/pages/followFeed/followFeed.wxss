@@ -15,9 +15,8 @@ page {
 
 .follow-root {
   height: 100%;
-  /* 合并公告段后，头部多一条分段控件（动态 / 公告）。
-   * 导航栏和它的占位都按这个总高算，两段内容才都从材质层下方开始。 */
-  --nav-extra: 92rpx;
+  /* 公告拆回独立页后头部不再有分段控件：导航栏与占位只算大标题的高度。 */
+  --nav-extra: 0rpx;
   --nav-total-h: calc(var(--nav-bar-h, calc(var(--nav-bottom, 176rpx) + 24rpx)) + var(--nav-extra));
 }
 
@@ -133,15 +132,6 @@ page {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-/* 分段控件：贴在导航栏底部，两段（动态 / 公告）共用同一条磨砂 */
-.nav-seg {
-  position: absolute;
-  left: var(--space-lg);
-  right: var(--space-lg);
-  bottom: 14rpx;
-  height: 64rpx;
 }
 
 /* 两段只显示一段。这里不能用 hidden 属性：#comment-list 上有 display: flex，

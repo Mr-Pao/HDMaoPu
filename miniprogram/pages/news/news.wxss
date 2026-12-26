@@ -51,6 +51,34 @@ page {
   margin-top: 10rpx;
 }
 
+/* 大标题行：返回钮（48rpx < 标题行 56rpx，不撑高导航栏）+ 标题 */
+.nav-title-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-top: 10rpx;
+}
+.nav-title-row .nav-t {
+  margin-top: 0;
+}
+.nav-back {
+  flex-shrink: 0;
+  width: 48rpx;
+  height: 48rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--dk-text);
+}
+.nav-back .iconfont {
+  font-size: 28rpx;
+}
+.nav-back-hover {
+  opacity: 0.7;
+}
+
 .news-body {
   /* 导航栏是 fixed 的，这里让出它的高度（page 级滚动的 padding 会跟着滚，没问题） */
   padding-top: var(--nav-bar-h, calc(var(--nav-bottom, 176rpx) + 24rpx));

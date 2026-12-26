@@ -53,15 +53,19 @@ Page({
    * 生命周期函数--监听页面加载
    */
   onLoad: async function (options) {
-    // 猫抓板已并入喵友圈的「公告」分段：旧的分享链接、旧入口一律转过去，不留死页面
-    wx.reLaunch({ url: '/pages/followFeed/followFeed?seg=1' });
-    return;
     this.initNavMetrics();
     await this.getData();
     await checkAuth(this, 2);
 
     // 科普部分
     this.setSciImgs();
+  },
+
+  // 从喵友圈「猫咪公告」push 进来时可退栈；无栈直达则回喵友圈
+  goBack() {
+    wx.navigateBack({
+      fail: () => wx.switchTab({ url: '/pages/followFeed/followFeed' }),
+    });
   },
   // 胶囊位置因机型而异，只能在 JS 里读；算好后以 CSS 变量挂到根节点，供自绘导航栏使用
   // --nav-bar-h = 胶囊行高 + 大标题额外占的 24rpx：栏底边要让过大标题，标题才不会贴到内容上
