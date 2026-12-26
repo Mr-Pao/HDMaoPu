@@ -43,6 +43,8 @@
 //         update_time / create_date**：这批猫是批量导入的，导入那一下把全库
 //         update_time / create_date 统一刷成 2026-11-01，一掺进去照片其实是
 //         1 月的猫就全算「42 天前刚活跃」，6 个月规则永远不触发（金被银床即为此）
+//   v1.31 移植上游猫乐园：新增独立定时入口 only=detective，
+//         每天预生成猫谱侦探当日题目（detectiveDaily.js → unionOp.detectiveOp op=generate）
 
 const countPhotoHandler = require('./countPhoto.js')
 // 自动失踪：超过 N 天没有任何新数据的猫标成「失踪」（内部按天守门）
@@ -52,6 +54,8 @@ const getPhotoRankHandler = require('./getPhotoRank.js')
 const getTempCOSHandler = require('./getTempCOS.js')
 // 一次性运维入口：回填 cat 的排序加速字段（comment_count / hot_score）
 const backfillCountersHandler = require('./backfillCounters.js')
+// 猫谱侦探每日预生成（独立触发器传 {"only": "detective"}）：内部调 unionOp.detectiveOp op=generate
+const detectiveDailyHandler = require('./detectiveDaily.js')
 const hubReportHandler = require('./hubReport.js')
 const photoProcessHandler = require('./photoProcess.js')
 const {
@@ -61,7 +65,7 @@ const {
     createHttpClient,
 } = require('./_adapter.js')
 
-const FUNCTION_VERSION = 'v1.30'
+const FUNCTION_VERSION = 'v1.31'
 const RANK_GATE_ID = 'rankDailyGate'
 
 // 北京时间今日日期串（如 2026-09-18）
@@ -179,6 +183,15 @@ exports.main = async (event, context) => {
     // 上线前先用 dry_run 跑一次，确认名单没有误伤再放开。
     if (args.only === 'auto_missing') {
         return await autoMissingHandler(ctx)
+    }
+
+    // 每日 0 点后的独立触发器传 {"only": "detective"}：只预生成侦探题目（已生成则直接返回，不覆盖）
+    if (args.only === 'detective') {
+        try {
+            return { detective: await detectiveDailyHandler(ctx) }
+        } catch (e) {
+            return { detective: { ok: false, errMsg: 'detective failed: ' + (e && e.message) } }
+        }
     }
 
     const tasks = [

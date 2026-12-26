@@ -38,6 +38,9 @@ const newCatOpHandler = require('./newCatOp.js')
 // 猫名查重预检（只读）：前端填名字时就提示，判定与提交/建档/审批共用 _catName.js
 const checkCatNameHandler = require('./checkCatName.js')
 const notifyManagersHandler = require('./notifyManagers.js')
+// 猫乐园小游戏成绩榜（gameOp）与猫谱侦探（detectiveOp，纯逻辑在 detectiveCore.js）
+const gameOpHandler = require('./gameOp.js')
+const detectiveOpHandler = require('./detectiveOp.js')
 
 // ===== 支付宝云迁移新增 =====
 const authHandler = require('./auth.js')
@@ -103,7 +106,12 @@ const {
 //       filter.colour 对齐到新版「添加新猫」的 11 个花色口径
 // v1.54 徽章抽取概率改存 setting.badge_weights（默认 S1/A9/B30/C60）：新增 getBadgeProbs（公开只读，
 //       返回实际生效概率）和 setBadgeWeights（管理员 ≥2 保存，合计 100、无徽章等级须为 0），getBadge 读同一份配置
-const FUNCTION_VERSION = 'v1.54'
+// v1.55 移植上游猫乐园：新增 gameOp / detectiveOp（小游戏成绩榜与猫谱侦探），
+//       两者进 PUBLIC_ACTIONS 公开可读，写成绩/提交猜测由 handler 校验 ctx.openid
+//       gameOp：猫乐园小游戏成绩榜（猜猫 / 拼图 / 记忆翻牌 / 合成咪），表 game_record 一局一条，
+//               两个榜都在读取时聚合；detectiveOp：猫谱侦探（detective 集合，一人一天一条）。
+//       两者均列入 PUBLIC_ACTIONS（未登录可看榜 / 预览），写操作在 handler 内校验 ctx.openid
+const FUNCTION_VERSION = 'v1.55'
 
 const actionMap = {
     curdOp: curdOpHandler,
@@ -144,6 +152,9 @@ const actionMap = {
     newCatOp: newCatOpHandler,
     checkCatName: checkCatNameHandler,
     notifyManagers: notifyManagersHandler,
+    // 猫乐园：小游戏成绩榜（submit / ranks / myBest）与猫谱侦探（today / generate / guess / ranks / stats / search）
+    gameOp: gameOpHandler,
+    detectiveOp: detectiveOpHandler,
     // 前端 db 直调的只读代理（见 dbOp.js 的安全约束）
     dbOp: dbOpHandler,
 }
@@ -168,6 +179,12 @@ const PUBLIC_ACTIONS = {
     // 猫名查重预检：纯读、只回「这个名字是否已被占用」。
     // 未登录也能调，是因为它返回的信息本来就等于翻一遍首页列表能看到的东西
     checkCatName: true,
+    // 猫乐园榜单只读公开（未登录可看榜）；gameOp 写成绩仍要求已登录，handler 内校验 ctx.openid
+    gameOp: true,
+    // 猫谱侦探可未登录预览与看榜；guess 在 handler 内强制校验 ctx.openid。
+    // today / search 未登录不写玩家进度（首次访问会生成当日题目快照，幂等）；
+    // op=generate 供 timeTrigger 定时预生成，幂等（已存在直接返回、不覆盖）
+    detectiveOp: true,
 }
 
 // friendLinkOp 里不需要登录的 op：都是纯读、不碰用户数据，关于页未登录也要看

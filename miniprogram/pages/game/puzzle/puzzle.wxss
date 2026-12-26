@@ -1,0 +1,184 @@
+/* pages/game/puzzle/puzzle.wxss */
+@import "../gameKit.wxss";
+page {
+  background-color: var(--color-bg-page);
+}
+
+.puzzle-page {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 32rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+}
+
+.stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 8rpx 24rpx;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 140rpx;
+}
+
+.stat-center {
+  align-items: center;
+}
+
+.stat-right {
+  align-items: flex-end;
+}
+
+.stat-num {
+  font-size: var(--font-size-page);
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--color-primary-text);
+}
+
+.stat-label {
+  margin-top: 4rpx;
+  font-size: var(--font-size-tag);
+  color: var(--color-text-muted);
+}
+
+.board {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 auto;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  background-color: var(--color-gray-normal);
+  box-shadow: 0 6rpx 24rpx var(--color-ltblack-transparent);
+}
+
+/* 拼好时棋盘外面套一圈框，中间留白，什么颜色的照片都看得见 */
+.board--done {
+  box-shadow: 0 0 0 4rpx var(--color-surface), 0 0 0 10rpx var(--color-primary);
+}
+
+.tile {
+  box-sizing: border-box;
+  border: 1rpx solid var(--color-border);
+  background-repeat: no-repeat;
+  background-color: var(--color-gray-normal);
+}
+
+.tile.selected {
+  box-shadow: inset 0 0 0 6rpx var(--color-primary);
+}
+
+.tile.hovered:not(.selected) {
+  box-shadow: inset 0 0 0 6rpx var(--color-primary-dark);
+}
+
+/* 拖拽时跟随手指的碎片，事件仍由棋盘接收 */
+.drag-ghost {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 1rpx solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-repeat: no-repeat;
+  background-color: var(--color-gray-normal);
+  opacity: 0.92;
+  box-shadow: 0 8rpx 24rpx var(--color-ltblack-transparent);
+}
+
+/* 看原图：整页盖上照片，倒数 5 秒自动退回拼图 */
+.peek-cover {
+  position: fixed;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48rpx 32rpx calc(140rpx + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  background-color: rgba(16, 14, 12, 0.94);
+  animation: peek-in 0.2s ease-out both;
+}
+
+/* 原图跟棋盘一样是居中的正方形裁切（中间取正方形，多余的两边不显示） */
+.peek-square {
+  width: 660rpx;
+  height: 660rpx;
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  background-color: var(--color-gray-normal);
+  box-shadow: 0 12rpx 48rpx var(--color-ltblack-transparent);
+}
+
+.peek-cover-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.peek-countdown {
+  position: absolute;
+  left: 50%;
+  bottom: calc(48rpx + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+  padding: 12rpx 32rpx;
+  border-radius: var(--radius-pill);
+  background-color: var(--glass-light-bg);
+  border: 1rpx solid var(--glass-dark-border);
+  color: var(--color-text-inverse);
+  white-space: nowrap;
+}
+
+.peek-count-num {
+  font-size: 44rpx;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.peek-count-text {
+  font-size: 24rpx;
+  color: var(--color-text-inverse-secondary);
+}
+
+@keyframes peek-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.hint {
+  margin: 24rpx 0 20rpx;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+/* 拼好时棋盘外面还有一圈外框，按钮要退开一点，别贴上去 */
+.actions--done {
+  margin-top: 44rpx;
+}
+
+/* 分享和同排按钮并排；字比别的按钮多，左右内边距收窄到 8rpx。
+   flex-basis 补上少掉的 32rpx 内边距，否则并排时它会比旁边窄一截 */
+.actions .share-inline {
+  flex: 1 1 48rpx;
+  padding: 0 8rpx;
+}
+
+.photo-probe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2rpx;
+  height: 2rpx;
+  opacity: 0.01;
+  pointer-events: none;
+}

@@ -3,6 +3,7 @@
     "pages/genealogy/genealogy",
     "pages/info/info",
     "pages/news/news",
+    "pages/joy/joy",
     "pages/leaderboard/leaderboard",
     "pages/followFeed/followFeed",
     "pages/gallery/gallery"
@@ -177,6 +178,17 @@
       ]
     },
     {
+      "root": "pages/game",
+      "pages": [
+        "guess/guess",
+        "puzzle/puzzle",
+        "memory/memory",
+        "merge/merge",
+        "detective/detective",
+        "eagleEye/eagleEye"
+      ]
+    },
+    {
       "root": "components/badge3d",
       "pages": [
         "pages/placeholder"
@@ -226,7 +238,8 @@
     "pages/followFeed/followFeed": {
       "network": "all",
       "packages": [
-        "pages/news/detailNews"
+        "pages/news/detailNews",
+        "pages/game"
       ]
     },
     "pages/info/info": {

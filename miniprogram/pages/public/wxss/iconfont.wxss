@@ -237,3 +237,22 @@
   content: "\ed23";
 }
 
+/* 猫乐园 / 猫谱侦探用到的 4 个图标类（上游自 Tabler 图标字体生成）。
+ * 本地字体是另一套 iconfont（码点完全不同，不含上游码点），不能直接抄上游的 unicode，
+ * 这里映射到本地字体里语义最接近的已有字形：公告→消息、筛选→filtering、今日榜→清单、关闭→close。 */
+.icon-bell:before {
+  content: "\ed38";
+}
+
+.icon-arrows-sort:before {
+  content: "\ed26";
+}
+
+.icon-receipt-yuan:before {
+  content: "\ecda";
+}
+
+.icon-x:before {
+  content: "\ed1d";
+}
+

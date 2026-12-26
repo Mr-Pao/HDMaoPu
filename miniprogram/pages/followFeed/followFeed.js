@@ -201,7 +201,7 @@ Page({
   /**
    * 生命周期函数--监听页面初次渲染完成
    */
-  // 顶部四入口：公告跳猫抓板、课堂跳猫猫科普；乐园/招募暂未上线先占位
+  // 顶部四入口：公告跳猫抓板、课堂跳猫猫科普、乐园进猫乐园；招募暂未上线先占位
   openHub(e) {
     const key = e.currentTarget.dataset.key;
     if (key === "notice") {
@@ -213,7 +213,7 @@ Page({
       return;
     }
     if (key === "park") {
-      wx.showToast({ title: "猫咪乐园即将上线", icon: "none" });
+      wx.navigateTo({ url: "/pages/joy/joy" });
       return;
     }
     if (key === "recruit") {

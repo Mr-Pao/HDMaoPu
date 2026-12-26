@@ -6,7 +6,7 @@
 
 module.exports = {
   // 版本号
-  app_version: "v5.2.38",
+  app_version: "v5.2.39",
   // 小程序appid
   app_id: "wx5d52c6c8f098ed5e",
 
@@ -203,6 +203,19 @@ module.exports = {
     // 精选，pages/leaderboard/leaderboard
     leaderboard: {
       share_tip: "榜单",
+    },
+    // 猫乐园小游戏，pages/game/*（猫乐园入口 pages/joy/joy）
+    game: {
+      guess_sub: "看照片，认出这是哪只校园猫",
+      guess_tip: "这是哪只校园猫咪？",
+      share_cat_default: "校园猫猫",
+      // 猫乐园首页的小游戏卡片说明
+      desc_guess: "看照片认出校园猫",
+      desc_puzzle: "交换碎片拼回原样",
+      desc_memory: "翻牌找出同一只猫",
+      desc_merge: "同级相遇合成更高",
+      desc_detective: "每日一题推理找猫",
+      desc_eagleEye: "换个角度，还认得它吗？",
     },
     // 特邀用户，pages/inviteUser/inviteUser
     inviteUser: {

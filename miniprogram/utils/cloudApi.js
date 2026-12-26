@@ -1,5 +1,6 @@
 // 存放所有需要调用云函数的接口
 import config from "../config";
+import { signCosUrl } from "./common";
 
 function getDate(date) {
   return date ? new Date(date) : new Date();
@@ -410,6 +411,48 @@ async function catFace(options) {
 }
 
 
+// 小游戏成绩榜：提交成绩 / 读取榜单（写成绩需登录）
+// 榜单里的头像是私有 COS 对象的签名地址，写库时那份签名两小时就过期，
+// 所以每次出榜都重新签一次，否则榜单上只剩占位图。
+async function signRankList(list) {
+  return Promise.all((list || []).map(async (item) => (
+    item && item.avatarUrl ? { ...item, avatarUrl: await signCosUrl(item.avatarUrl) } : item
+  )));
+}
+
+async function gameOp(options) {
+  const app = getApp();
+  const openid = await getCurrentUserOpenid();
+  const result = (await app.cloud.function.invoke('unionOp', {
+    ...options,
+    openid: openid,
+    unionAction: "gameOp",
+  })).result;
+  if (!result || result.ok === false) return result;
+  // ranks 的 best/total 是榜单数组要补签名头像；submit 的 best 是单个对象，直接返回
+  const patch = {};
+  if (Array.isArray(result.best)) patch.best = await signRankList(result.best);
+  if (Array.isArray(result.total)) patch.total = await signRankList(result.total);
+  return Object.keys(patch).length ? { ...result, ...patch } : result;
+}
+
+// 猫谱侦探：每日委托 / 提交猜测 / 今日榜与统计
+// 榜单头像与 gameOp 一致，出榜时按 COS 规则现签；题目与候选照片由页面用 signPhoto 签
+async function detectiveOp(options) {
+  const app = getApp();
+  const openid = await getCurrentUserOpenid();
+  const result = (await app.cloud.function.invoke('unionOp', {
+    ...options,
+    openid: openid,
+    unionAction: "detectiveOp",
+  })).result;
+  if (!result || result.ok === false) return result;
+  if (Array.isArray(result.list)) {
+    return { ...result, list: await signRankList(result.list) };
+  }
+  return result;
+}
+
 module.exports = {
   curdOp,
   userOp,
@@ -443,5 +486,8 @@ module.exports = {
   newCatOp,
   checkCatName,
   notifyManagers,
-  getCurrentUserOpenid
+  getCurrentUserOpenid,
+  signRankList,
+  gameOp,
+  detectiveOp
 };

@@ -28,7 +28,7 @@ for (const key in tabDef) {
   TAB_RULES[tabDef[key].pagePath] = tabPage(key);
 }
 
-// 只列本项目存在的页面路由（上游的 joy / game / reward 页面本项目没有，不列）
+// 只列本项目存在且需要访问控制的页面路由（猫乐园 pages/joy、pages/game 未登记规则，默认放行）
 const PAGE_RULES = {
   // 整页只属于该功能：功能不可用就回首页
   "pages/info/myAchievement/myAchievement": FuncTypes.achievement,
