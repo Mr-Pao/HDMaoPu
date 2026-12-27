@@ -45,7 +45,7 @@ page {
   padding: 8rpx 22rpx;
   border-radius: var(--radius-pill);
   background-color: var(--color-primary);
-  color: var(--color-primary-text);
+  color: var(--color-text-inverse);
   font-size: 24rpx;
   font-weight: 500;
   line-height: 1.2;
@@ -344,7 +344,7 @@ page {
   text-align: center;
   border-radius: 50%;
   background-color: var(--color-primary);
-  color: var(--color-primary-text);
+  color: var(--color-text-inverse);
 }
 
 .cand-check .iconfont {
@@ -436,7 +436,7 @@ page {
   border-radius: var(--radius-pill);
   border: 3rpx solid var(--color-surface);
   background-color: var(--color-primary);
-  color: var(--color-black-light);
+  color: var(--color-text-inverse);
   font-size: 18rpx;
   font-weight: 600;
   line-height: 24rpx;
@@ -518,7 +518,7 @@ page {
   padding: 0 8rpx;
   border-radius: var(--radius-pill);
   background-color: var(--color-primary);
-  color: var(--color-primary-text);
+  color: var(--color-text-inverse);
   font-size: 19rpx;
   font-weight: 700;
   line-height: 30rpx;
@@ -796,7 +796,7 @@ page {
   padding: 8rpx 28rpx;
   border-radius: var(--radius-pill);
   background-color: var(--color-primary);
-  color: var(--color-primary-text);
+  color: var(--color-text-inverse);
   font-size: 32rpx;
   font-weight: 600;
   line-height: 1.3;

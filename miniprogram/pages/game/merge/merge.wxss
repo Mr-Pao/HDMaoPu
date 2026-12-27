@@ -23,7 +23,7 @@ page {
   font-size: 26rpx;
   font-weight: 600;
   line-height: 1.4;
-  color: var(--color-primary-text);
+  color: var(--color-text-inverse);
   letter-spacing: 0.04em;
   opacity: 0;
   transform: translate(-50%, -8rpx) scale(0.94);
@@ -158,7 +158,7 @@ page {
   padding: 2rpx 6rpx;
   border-radius: var(--radius-sm);
   background-color: var(--lv, var(--color-primary));
-  color: var(--lv-fg, var(--color-primary-text));
+  color: var(--lv-fg, var(--color-text-inverse));
   font-size: var(--font-size-tag);
   font-weight: 600;
   line-height: 1.2;
@@ -283,7 +283,7 @@ page {
 /* 选中的目标：白底不保留了，改成主色底 + 深色字，深色等级的浅字在这里也能看清 */
 .cat-preview-item.is-target .cat-preview-no {
   background-color: var(--color-primary);
-  color: var(--color-primary-text);
+  color: var(--color-text-inverse);
 }
 
 .change-cats {

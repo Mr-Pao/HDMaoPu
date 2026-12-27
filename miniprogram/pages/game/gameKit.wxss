@@ -59,7 +59,7 @@
   padding: 4rpx 16rpx;
   border-radius: var(--radius-pill);
   background-color: var(--color-primary);
-  color: var(--color-primary-text);
+  color: var(--color-text-inverse);
   font-size: 22rpx;
   font-weight: 600;
   letter-spacing: 0.4rpx;
@@ -112,7 +112,7 @@
 .difficulty-item.active {
   background-color: var(--color-primary);
   border-color: var(--color-primary);
-  color: var(--color-primary-text);
+  color: var(--color-text-inverse);
 }
 
 /* ---------- 按钮 ---------- */
@@ -155,7 +155,7 @@
 .primary-btn {
   width: 100%;
   background-color: var(--color-primary);
-  color: var(--color-primary-text);
+  color: var(--color-text-inverse);
   border: none;
 }
 
