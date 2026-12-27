@@ -230,7 +230,7 @@
       </view>
 
       <!-- 猫猫表情包（上游组件）：有内容或可上传时自行显示 -->
-      <stickerBoard catId="{{cat._id}}" isManager="{{is_manager}}" />
+      <stickerBoard catId="{{cat._id}}" isManager="{{is_sticker_manager || is_manager}}" />
 
       <!-- 关系 -->
       <view class="detail-section" wx:if="{{is_manager || (cat.relations && cat.relations.length)}}">

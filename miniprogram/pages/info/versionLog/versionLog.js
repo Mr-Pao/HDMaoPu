@@ -12,6 +12,13 @@ Page({
     online_time: "",
     update_log: [
       {
+        version: "v5.2.51",
+        content: [
+          "表情包集合首次写入自动创建；管理员 Level-1 起可在详情页审核/删除表情包"
+        ],
+        time: "2026/12/27"
+      },
+      {
         version: "v5.2.50",
         content: [
           "移植上游喵 ID 卡与猫猫表情包（含表情包审核页），详情页新增入口"

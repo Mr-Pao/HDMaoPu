@@ -315,6 +315,8 @@ module.exports = async (ctx) => {
             if (!isStickerUrlForCat(data.url, data.cat_id)) {
                 return { ok: false, errMsg: 'invalid sticker url' };
             }
+            // 新集合在老库还不存在：写入前自动建一次（已存在会报错，吞掉）
+            try { await ctx.cloud.db.createCollection('sticker'); } catch (e) { /* 已存在 */ }
             const { result: dupSticker } = await ctx.cloud.db.collection('sticker').findOne({ url: data.url });
             if (dupSticker) return { ok: false, errMsg: 'sticker already exists' };
         }

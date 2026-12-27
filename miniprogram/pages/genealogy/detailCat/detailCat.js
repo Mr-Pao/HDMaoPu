@@ -178,6 +178,10 @@ Page({
     isManagerAsync(3).then(is_manager => {
       this.setData({ is_manager });
     }).catch(e => console.warn('isManagerAsync failed:', e));
+    // 表情包审核/删除与审核页同门槛（manager>=1），与医疗/关系管理（>=3）分开判
+    isManagerAsync(1).then(is_sticker_manager => {
+      this.setData({ is_sticker_manager });
+    }).catch(e => console.warn('isManagerAsync failed:', e));
 
     // 本地 2 小时去重，减少无效请求；真正是否加分以服务端限频为准。
     // 缓存只在服务端确认加分后才写，失败时 2 小时内仍可重试。
