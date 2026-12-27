@@ -493,9 +493,8 @@ page {
 /* 猫友评分压缩成一行：标签、星星、分数、条数、展开按钮 */
 .profile-rating {
   align-items: center;
-  flex-wrap: wrap;
-  gap: 12rpx 12rpx;
-  row-gap: 8rpx;
+  flex-wrap: nowrap;
+  gap: 12rpx;
   min-height: 52rpx;
   padding: 8rpx 0;
 }
@@ -532,13 +531,6 @@ page {
   line-height: 28rpx;
   text-align: left;
 }
-.profile-rating-count {
-  flex-shrink: 0;
-  white-space: nowrap;
-  color: var(--color-text-muted);
-  font-size: 22rpx;
-  line-height: 28rpx;
-}
 /* 本地独有的评分按钮组：我要评分 + 展开/折叠详情 */
 .rating-actions {
   display: flex;
@@ -561,6 +553,13 @@ page {
 .profile-rating-detail {
   padding-top: 2rpx;
   border-top: 1rpx solid var(--color-gray-light);
+}
+.profile-rating-total {
+  padding: 10rpx 0 6rpx;
+  color: var(--color-text-muted);
+  font-size: 22rpx;
+  line-height: 30rpx;
+  text-align: right;
 }
 .profile-rating-row {
   display: flex;

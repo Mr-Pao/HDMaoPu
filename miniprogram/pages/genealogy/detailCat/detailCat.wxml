@@ -145,7 +145,6 @@
               </view>
             </view>
             <text class="score {{cat.rating.avgScoreDisp ? '' : 'is-empty'}}">{{cat.rating.avgScoreDisp || '0.0'}}</text>
-            <text class="profile-rating-count">共{{cat.rating.count || 0}}条</text>
             <view class="rating-actions">
               <view class="profile-expand" wx:if="{{canRating}}" bindtap="bindRating">我要评分</view>
               <view class="profile-expand" bindtap="bindDetailRating">{{showDetailRating ? '折叠详情' : '展开详情'}}</view>
@@ -153,6 +152,7 @@
           </view>
 
           <view class="profile-rating-detail" wx:if="{{showDetailRating}}">
+            <view class="profile-rating-total">共{{cat.rating.count || 0}}条评分</view>
             <canvas type="2d" id="rating-radar" class="rating-radar"></canvas>
             <view class="rating-radar-empty" wx:if="{{cat.rating.count === 0}}">暂无评分，快来当第一个～</view>
             <view class="profile-rating-row" wx:for="{{cat.rating.catRatings}}" wx:key="name" wx:for-item="x" wx:for-index="i" bind:tap="bindDetailRating">
