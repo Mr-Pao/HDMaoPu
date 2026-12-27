@@ -36,7 +36,7 @@ import { trackViewCat, refreshAchievements } from "../../../utils/achievement";
 
 const app = getApp();
 
-// 精选照片区高度（rpx），与 detailCat.wxss 的 .hero 一致
+// 精选照片区基础高度（rpx），实际高度另加 --nav-bottom（与 detailCat.wxss 的 .hero 一致）
 const HERO_HEIGHT_RPX = 600;
 
 import { loadUserBadge, loadBadgeDefMap, loadCatBadge, mergeAndSortBadges, } from "../../../utils/badge";
@@ -832,9 +832,9 @@ Page({
   },
 
   bindContainerScroll(e) {
-    // 照片完全滚到导航栏下方时导航栏实底化：此时屏幕顶部已是内容区，状态栏文字转黑才不会看不见
+    // 照片（600rpx + navH，铺到状态栏下）完全滚出导航栏后实底化：状态栏文字转黑才不会看不见
     const heroPx = HERO_HEIGHT_RPX * (this.jsData.heights.rpx2px || 0.5);
-    const solid = (e.detail.scrollTop || 0) > heroPx - this.jsData.navH;
+    const solid = (e.detail.scrollTop || 0) > heroPx + (this.jsData.navH || 0);
     if (solid !== this.data.navSolid) {
       this.setData({ navSolid: solid });
       wx.setNavigationBarColor({

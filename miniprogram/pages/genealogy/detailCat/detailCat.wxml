@@ -19,76 +19,75 @@
 
 <!-- 整个页面容器 -->
 <scroll-view id='container' scroll-y="1" bindscrolltolower='loadMoreAlbum' enable-back-to-top="true" bindscroll="bindContainerScroll">
-  <!-- 精选照片铺满顶部（高度与 js 里的 HERO_HEIGHT_RPX 一致），底部圆角 -->
-  <view class='hero'>
-  <swiper class='hero-swiper' indicator-dots='{{cat.photo.length > 1}}' indicator-color='rgba(255, 255, 255, 0.45)' indicator-active-color='#ffffff' bindchange='swiperLast' circular="true">
-    <!-- 无精选照片时，展示默认图 -->
-    <block wx:if="{{cat.photo && cat.photo.length}}">
-      <swiper-item class="best-photo" wx:for='{{cat.photo}}' wx:key="_id" bindtap='bindTapPhoto' data-index="{{item.index}}" data-kind='best'>
-        <image bindload='bindImageLoaded' mode='aspectFill' src='{{th.thumb(item.photo_compressed || item.photo_id, 1080, thumbOn)}}'></image>
-        <view class="like-count" wx:if="{{item.like_count}}">
-          <image class="like-logo" mode='aspectFill' src="/pages/public/images/button/heart.png"></image>
-          <text>{{item.like_count}}</text>
+  <!-- 顶部精选图：全宽加高铺到状态栏下，不显示指示点；基础信息压在图片底部 -->
+  <view class="hero">
+    <swiper class="hero-swiper" indicator-dots='{{false}}' bindchange='swiperLast' circular="true" autoplay="{{cat.photo && cat.photo.length > 1}}" interval="3000">
+      <block wx:if="{{cat.photo && cat.photo.length}}">
+        <swiper-item class="best-photo" wx:for='{{cat.photo}}' wx:key="_id" bindtap='bindTapPhoto' data-index="{{item.index}}" data-kind='best'>
+          <image bindload='bindImageLoaded' mode='aspectFill' src='{{th.thumb(item.photo_compressed || item.photo_id, 1080, thumbOn)}}'></image>
+          <view class="hero-like" wx:if="{{item.like_count}}">
+            <view class="iconfont icon-heart-filled"></view>
+            <text>{{item.like_count}}</text>
+          </view>
+        </swiper-item>
+      </block>
+      <block wx:else>
+        <swiper-item class="best-photo">
+          <view class="cover-default"></view>
+        </swiper-item>
+      </block>
+    </swiper>
+
+    <!-- 基础信息：名字、性别、领养入口、状态标签、位置与热度/照片/便利贴统计 -->
+    <view class="hero-panel">
+      <view class="hero-head">
+        <view class="hero-name">{{cat.name}}</view>
+        <block wx:if='{{cat.gender}}'>
+          <image mode='aspectFill' class='hero-gender' wx:if='{{cat.gender === "公"}}' src="/pages/public/images/card/card/male.png"></image>
+          <image mode='aspectFill' class='hero-gender' wx:if='{{cat.gender === "母"}}' src="/pages/public/images/card/card/female.png"></image>
+        </block>
+        <button class="form-button compact with-icon hero-adopt" wx:if="{{cat.adopt === 2 && canAdopt}}" bindtap="toApplyAdoption" aria-label="申请领养">
+          <text class="iconfont icon-home"></text>
+          <text>申请带回家</text>
+        </button>
+      </view>
+
+      <view class="hero-tags">
+        <view class="cat-status-rows" aria-label="{{cs.label(cs.list(cat, 'detail', text_cfg, adopt_desc))}}">
+          <view wx:for="{{cs.rows(cat, 'detail', text_cfg, adopt_desc)}}" wx:for-item="row" wx:key="key"
+                class="cat-status-list cat-status-joined">
+            <view wx:for="{{row.items}}" wx:for-item="status" wx:key="key"
+                  class="tag cat-status-tag status-{{status.tone}}"><text>{{status.text}}</text></view>
+          </view>
         </view>
-      </swiper-item>
-    </block>
-    <block wx:else>
-      <swiper-item class="best-photo">
-        <view class="cover-default"></view>
-      </swiper-item>
-    </block>
-  </swiper>
+        <view class="tag hero-location">
+          <view class="iconfont icon-map-pin"></view>
+          <text>{{(cat.campus + cat.area) || '-'}}</text>
+        </view>
+        <!-- 照片 → 热度 → 便利贴：沿用本地首页卡片同源的热度与计数，不额外读 follow_count -->
+        <view class="hero-tag-stats">
+          <view class="hero-tag-stat" bindtap="showPopTip" data-tip="{{text_cfg.detail_cat.popularity_tip}}" wx:if="{{cat.popularity != undefined}}">
+            <view class="iconfont icon-fire"></view>
+            <text>{{hot}}</text>
+          </view>
+          <view class="hero-tag-stat" bindtap="showPopTip" data-tip="照片数">
+            <view class="iconfont icon-photo"></view>
+            <text>{{albumMax || cat.photo_count_total || 0}}</text>
+          </view>
+          <view class="hero-tag-stat" bindtap="showPopTip" data-tip="{{text_cfg.detail_cat.comment_tip}}">
+            <view class="iconfont icon-chat"></view>
+            <text>{{cat.comment_count || 0}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
   </view>
 
   <view class='info' id='info-box'>
-    <view class="identity">
-      <view class='name'>{{cat.name}}</view>
-      <block wx:if='{{cat.gender}}'>
-        <image mode='aspectFill' class='gender' wx:if='{{cat.gender === "公"}}' src="/pages/public/images/card/card/male.png"></image>
-        <image mode='aspectFill' class='gender' wx:if='{{cat.gender === "母"}}' src="/pages/public/images/card/card/female.png"></image>
-      </block>
-      <view class='count first' bindtap="showPopTip" wx:if="{{cat.popularity != undefined}}" data-tip="{{text_cfg.detail_cat.popularity_tip}}">
-        <view class='iconfont icon-fire'></view>
-        <text> {{hot}}</text>
-      </view>
-      <!-- 照片 → 点赞 → 便利贴：与首页卡片的三个计数同序。
-           照片数优先用 albumMax（下面相册标题「共 X 张」用的就是这个实时 count），
-           否则定时任务滞后时会和标题自相矛盾；albumMax 还没到时用 cat 上的缓存值兜底 -->
-      <view class='count photo'>
-        <view class='iconfont icon-photo'></view>
-        <text> {{albumMax || cat.photo_count_total || 0}}</text>
-      </view>
-      <view class='count like'>
-        <view class='iconfont icon-heart'></view>
-        <text> {{cat.like_count || 0}}</text>
-      </view>
-      <view class='count comment' bindtap="toComment">
-        <view class='iconfont icon-chat'></view>
-        <text> {{cat.comment_count || 0}}</text>
-      </view>
-      <!-- 关注数已去掉：关注/取关的入口在右下角工具岛，这里再摆一个数字
-           既重复又要为它单独 count 一次 user 集合 -->
-    </view>
-
-    <view class="tags">
-      <view class="cat-status-rows" aria-label="{{cs.label(cs.list(cat, 'detail', text_cfg, adopt_desc))}}">
-        <view wx:for="{{cs.rows(cat, 'detail', text_cfg, adopt_desc)}}" wx:for-item="row" wx:key="key"
-              class="cat-status-list cat-status-joined">
-          <view wx:for="{{row.items}}" wx:for-item="status" wx:key="key"
-                class="tag cat-status-tag status-{{status.tone}}"><text>{{status.text}}</text></view>
-        </view>
-      </view>
-    </view>
-
-    <!-- 领养入口：寻找领养中时展示 -->
-    <button class="form-button with-icon adopt-banner" wx:if="{{cat.adopt === 2 && canAdopt}}" bindtap="toApplyAdoption" aria-label="申请领养">
-      <text class="iconfont icon-home"></text>
-      <text>我在等一个家，点我申请领养</text>
-    </button>
     <view class='details'>
 
-      <!-- 基本信息 -->
-      <view class="content-card card">
+      <!-- 基本信息：分区标题外置 + 两列 profile-grid 档案卡片 -->
+      <view class="detail-section">
         <view class="card-header">
           <view class="card-title">
             <view class="iconfont icon-id"></view>
@@ -96,102 +95,81 @@
           </view>
           <view class="badge-all" wx:if="{{canFeedback}}" bindtap="bindTapFeedback">{{text_cfg.detail_cat.button_feedback}}</view>
         </view>
-        <view class='item long' wx:if="{{cat.nickname && cat.nickname.length > 0}}">
-          <view class='label'>
-            <view class='label-block'></view>
-            {{text_cfg.detail_cat.label_nickname}}
+        <view class="content-card card profile-card">
+          <view class="profile-grid">
+            <view class="profile-row">
+              <text class="profile-label">{{text_cfg.detail_cat.label_nickname}}</text>
+              <text class="profile-value {{cat.nickname ? '' : 'is-empty'}}">{{cat.nickname || '-'}}</text>
+            </view>
+            <view class="profile-row">
+              <text class="profile-label">花色</text>
+              <text class="profile-value {{cat.colour ? '' : 'is-empty'}}">{{cat.colour || '-'}}</text>
+            </view>
+            <view class="profile-row">
+              <text class="profile-label">{{text_cfg.detail_cat.label_birthday}}</text>
+              <text class="profile-value {{cat.birthday ? '' : 'is-empty'}}">{{cat.birthday || '-'}}</text>
+            </view>
+            <!-- 最初发现者：新猫上报时勾了「同意公开显示发现者昵称」才会有 cat.finder，老猫没有该字段就不显示 -->
+            <view class="profile-row" wx:if="{{cat.finder}}">
+              <text class="profile-label">{{text_cfg.detail_cat.label_finder}}</text>
+              <text class="profile-value">{{cat.finder}}</text>
+            </view>
           </view>
-          <view class='value'>{{cat.nickname}}</view>
-        </view>
-        <view class='item long'>
-          <view class='label'>
-            <view class='label-block'></view>
-            {{text_cfg.detail_cat.label_location}}
-          </view>
-          <view class='value'>{{(cat.campus + cat.area) || '-'}}</view>
-        </view>
-        <view class='item long' wx:if="{{cat.birthday}}">
-          <view class='label'>
-            <view class='label-block'></view>
-            {{text_cfg.detail_cat.label_birthday}}
-          </view>
-          <view class='value'>{{cat.birthday}}</view>
-        </view>
-        <!-- 最初发现者：新猫上报时勾了「同意公开显示发现者昵称」才会有 cat.finder，老猫没有该字段就不显示 -->
-        <view class='item long' wx:if="{{cat.finder}}">
-          <view class='label'>
-            <view class='label-block'></view>
-            {{text_cfg.detail_cat.label_finder}}
-          </view>
-          <view class='value'>{{cat.finder}}</view>
-        </view>
 
-        <view class='item long'>
-          <view class='label'>
-            <view class='label-block'></view>
-            {{text_cfg.detail_cat.label_character}}
-          </view>
-          <view class='value'>
-            <!-- 新猫特点Char是空的数组（以前的是空值），修改判定方式 -->
-            <text>{{cat.characteristics_string || text_cfg.detail_cat.label_characteristics_empty}}</text>
-            <!-- 性格与行为标签（新猫上报时勾选，老猫没有这两个字段就不显示） -->
-            <view class='cat-chip-rows' wx:if="{{(cat.personality && cat.personality.length) || (cat.features && cat.features.length)}}">
-              <view class='cat-chip-row' wx:if="{{cat.personality && cat.personality.length}}">
-                <view class='tag status-cancelled' wx:for="{{cat.personality}}" wx:key='*this'>{{item}}</view>
-              </view>
-              <view class='cat-chip-row' wx:if="{{cat.features && cat.features.length}}">
-                <view class='tag status-cancelled' wx:for="{{cat.features}}" wx:key='*this'>{{item}}</view>
+          <view class="profile-row profile-row-block">
+            <text class="profile-label">{{text_cfg.detail_cat.label_character}}</text>
+            <view class="profile-value">
+              <text>{{cat.characteristics_string || text_cfg.detail_cat.label_characteristics_empty}}</text>
+              <!-- 性格与行为标签（新猫上报时勾选，老猫没有这两个字段就不显示） -->
+              <view class='cat-chip-rows' wx:if="{{(cat.personality && cat.personality.length) || (cat.features && cat.features.length)}}">
+                <view class='cat-chip-row' wx:if="{{cat.personality && cat.personality.length}}">
+                  <view class='tag status-cancelled' wx:for="{{cat.personality}}" wx:key='*this'>{{item}}</view>
+                </view>
+                <view class='cat-chip-row' wx:if="{{cat.features && cat.features.length}}">
+                  <view class='tag status-cancelled' wx:for="{{cat.features}}" wx:key='*this'>{{item}}</view>
+                </view>
               </view>
             </view>
           </view>
-        </view>
 
-        <view class='item long'>
-          <view class='label'>
-            <view class='label-block'></view>
-            {{text_cfg.detail_cat.label_tutorial}}
+          <view class="profile-row profile-row-block">
+            <text class="profile-label">{{text_cfg.detail_cat.label_tutorial}}</text>
+            <text class="profile-value {{cat.tutorial ? '' : 'is-empty'}}">{{cat.tutorial || text_cfg.detail_cat.label_tutorial_empty}}</text>
           </view>
-          <view class='value'>{{cat.tutorial || text_cfg.detail_cat.label_tutorial_empty}}</view>
-        </view>
 
-        <view class='item long'>
-          <view class='label'>
-            <view class='label-block'></view>
-            {{text_cfg.detail_cat.label_rating}} （共{{cat.rating.count || 0}}条）
-            <view class="rating-actions">
-              <view class="badge-all" wx:if="{{canRating}}" bindtap="bindRating">我要评分</view>
-              <view class="badge-all" bindtap="bindDetailRating">{{showDetailRating ? '折叠详情' : '展开详情'}}</view>
-            </view>
-          </view>
-          <view class="one-rating {{showDetailRating ? 'detail': ''}}">
-            <view class="title" wx:if="{{showDetailRating}}">综合：</view>
+          <view class="profile-row profile-rating">
+            <text class="profile-label">{{text_cfg.detail_cat.label_rating}}</text>
             <view class="stars" bind:tap="bindDetailRating">
               <view class="one-star {{cat.rating.avgScore >= j+1 ? '' : 'gray'}}" wx:for="*****" wx:key="*this" wx:for-index="j">
                 <image src="/pages/public/images/button/rating_star.svg" mode="aspectFill" />
               </view>
-              <view class="score">{{cat.rating.avgScoreDisp || '0.0'}}</view>
+            </view>
+            <text class="score {{cat.rating.avgScoreDisp ? '' : 'is-empty'}}">{{cat.rating.avgScoreDisp || '0.0'}}</text>
+            <text class="profile-rating-count">共{{cat.rating.count || 0}}条</text>
+            <view class="rating-actions">
+              <view class="profile-expand" wx:if="{{canRating}}" bindtap="bindRating">我要评分</view>
+              <view class="profile-expand" bindtap="bindDetailRating">{{showDetailRating ? '折叠详情' : '展开详情'}}</view>
             </view>
           </view>
 
-          <block wx:if="{{showDetailRating}}">
+          <view class="profile-rating-detail" wx:if="{{showDetailRating}}">
             <canvas type="2d" id="rating-radar" class="rating-radar"></canvas>
             <view class="rating-radar-empty" wx:if="{{cat.rating.count === 0}}">暂无评分，快来当第一个～</view>
-            <view class="one-rating" wx:for="{{cat.rating.catRatings}}" wx:key="name" wx:for-item="x" wx:for-index="i"  bind:tap="bindDetailRating">
-              <view class="title">{{x.name}}：</view>
+            <view class="profile-rating-row" wx:for="{{cat.rating.catRatings}}" wx:key="name" wx:for-item="x" wx:for-index="i" bind:tap="bindDetailRating">
+              <text class="profile-rating-name">{{x.name}}</text>
               <view class="stars">
                 <view class="one-star {{x.score >= j+1 ? '' : 'gray'}}" wx:for="*****" wx:key="*this" wx:for-index="j">
                   <image src="/pages/public/images/button/rating_star.svg" mode="aspectFill" />
                 </view>
-                <view class="score">{{x.scoreDisp}}</view>
               </view>
+              <text class="score">{{x.scoreDisp || '-'}}</text>
             </view>
-          </block>
-
+          </view>
         </view>
       </view>
 
       <!-- 医疗记录 -->
-      <view class="content-card card medical-card" wx:if="{{medicalTimeline.length || is_manager}}">
+      <view class="detail-section" wx:if="{{medicalTimeline.length || is_manager}}">
         <view class="card-header">
           <view class="card-title">
             <view class="iconfont icon-report-medical"></view>
@@ -202,55 +180,56 @@
             <view class="badge-all" bindtap="toMedicalManage" wx:if="{{is_manager}}">管理</view>
           </view>
         </view>
-
-        <view class='item long' wx:if="{{medicalTimeline.length}}">
-          <view class="medical-summary">
-            <view class="medical-summary-meta">
-              <view class="iconfont icon-check medical-summary-check"></view>
-              <text class="tag medical-type-tag recent">{{medicalTimeline[0].typeName}}</text>
-              <text class="medical-summary-title">{{medicalTimeline[0].title}}</text>
-              <text class="medical-summary-date">{{medicalTimeline[0].record_date_formatted}}</text>
+        <view class="content-card card medical-card">
+          <view class="item long" wx:if="{{medicalTimeline.length}}">
+            <view class="medical-summary">
+              <view class="medical-summary-meta">
+                <view class="iconfont icon-check medical-summary-check"></view>
+                <text class="tag medical-type-tag recent">{{medicalTimeline[0].typeName}}</text>
+                <text class="medical-summary-title">{{medicalTimeline[0].title}}</text>
+                <text class="medical-summary-date">{{medicalTimeline[0].record_date_formatted}}</text>
+              </view>
             </view>
           </view>
-        </view>
-        <view class='item long' wx:else>
-          <view class="medical-empty">暂无医疗记录</view>
+          <view class="medical-empty" wx:else>暂无医疗记录</view>
         </view>
       </view>
 
-
-      <!-- 徽章口袋 --> 
-      <view class="content-card card" wx:if="{{showBadge}}">
+      <!-- 徽章口袋 -->
+      <view class="detail-section" wx:if="{{showBadge}}">
         <view class="card-header">
           <view class="card-title">
             <view class="iconfont icon-diamond"></view>
             徽章口袋
           </view>
           <view class="badge-btn">
-              <view class="badge-all" bindtap="showGiveBadge" wx:if="{{detailBadges.length > 4}}">赠予徽章</view>
-              <view class="badge-all" bindtap="toBadgeDetail" wx:if="{{detailBadges.length}}">查看详情</view>
+            <view class="badge-all" bindtap="showGiveBadge" wx:if="{{detailBadges.length > 4}}">赠予徽章</view>
+            <view class="badge-all" bindtap="toBadgeDetail" wx:if="{{detailBadges.length}}">查看详情</view>
           </view>
         </view>
-
-        <scroll-view class="badge-list" scroll-x="1">
-          <view class="cat-strip-content">
-            <view class="badge-item badge-level-{{item.level}}" wx:for="{{catBadges}}" wx:key="_id" hover-class="tap" bindtap="showBadgeModal" data-index="{{index}}">
-              <image class="badge-item-avatar" src="{{item.img}}" mode="aspectFill"/>
-              <view class="badge-item-count">x{{item.count}}</view>
-              <view class="badge-item-name">{{item.name}}</view>
+        <view class="content-card card">
+          <scroll-view class="badge-list" scroll-x="1">
+            <view class="cat-strip-content">
+              <view class="badge-item badge-level-{{item.level}}" wx:for="{{catBadges}}" wx:key="_id" hover-class="tap" bindtap="showBadgeModal" data-index="{{index}}">
+                <view class="cat-avatar">
+                  <image class="badge-item-avatar" src="{{item.img}}" mode="aspectFill"/>
+                  <view class="badge-item-count">x{{item.count}}</view>
+                  <view class="badge-item-name">{{item.name}}</view>
+                </view>
+              </view>
+              <view class="relation-block add" hover-class="tap" bindtap="showGiveBadge">
+                <view class="cat-avatar">
+                  <image class="badge-item-avatar add-art" src="/pages/public/images/button/plus2.svg" mode="aspectFit"></image>
+                  <view class="badge-item-name">赠予徽章</view>
+                </view>
+              </view>
             </view>
-
-            <view class="relation-block add" hover-class="tap" bindtap="showGiveBadge">
-              <image class="badge-item-avatar add-art" src="/pages/public/images/button/plus2.svg" mode="aspectFit"></image>
-              <view class="badge-item-count hidden">+</view>
-              <view class="badge-item-name">赠予徽章</view>
-            </view>
-          </view>
-        </scroll-view>
+          </scroll-view>
+        </view>
       </view>
 
       <!-- 关系 -->
-      <view class="content-card card" wx:if="{{is_manager || (cat.relations && cat.relations.length)}}">
+      <view class="detail-section" wx:if="{{is_manager || (cat.relations && cat.relations.length)}}">
         <view class="card-header">
           <view class="card-title">
             <view class="iconfont icon-relation"></view>
@@ -258,21 +237,25 @@
           </view>
           <view class="badge-all" bindtap="toRelationGraph">查看图谱</view>
         </view>
-        
-        <scroll-view scroll-x="1" class="relations">
-          <view class="cat-strip-content">
-            <view class="relation-block" wx:for="{{cat.relations}}" wx:key="_id" bindtap="toRelationCat" data-cat_id="{{item.cat._id}}" hover-class="tap">
-              <image class="relation-cat-avatar" src='{{th.thumb(item.cat.avatar.photo_compressed || item.cat.avatar.photo_id, 200, thumbOn)}}' mode="aspectFill"></image>
-              <view class="relation-name">{{item.alias || item.type}}</view>
-              <view class="relation-cat-name">{{item.cat.name}}</view>
+        <view class="content-card card">
+          <scroll-view scroll-x="1" class="relations">
+            <view class="cat-strip-content">
+              <view class="relation-block" wx:for="{{cat.relations}}" wx:key="_id" bindtap="toRelationCat" data-cat_id="{{item.cat._id}}" hover-class="tap">
+                <view class="cat-avatar">
+                  <image class="relation-cat-avatar" src='{{th.thumb(item.cat.avatar.photo_compressed || item.cat.avatar.photo_id, 200, thumbOn)}}' mode="aspectFill"></image>
+                  <view class="relation-name">{{item.alias || item.type}}</view>
+                  <view class="relation-cat-name">{{item.cat.name}}</view>
+                </view>
+              </view>
+              <view class="relation-block add" hover-class="tap" wx:if="{{is_manager}}" bindtap="toAddRelation">
+                <view class="cat-avatar">
+                  <image class="relation-cat-avatar" src="../../public/images/info/default_avatar.png" mode="aspectFill"></image>
+                  <view class="relation-cat-name">添加关系</view>
+                </view>
+              </view>
             </view>
-            <view class="relation-block add" hover-class="tap" wx:if="{{is_manager}}" bindtap="toAddRelation">
-              <image class="relation-cat-avatar" src="../../public/images/info/default_avatar.png" mode="aspectFill"></image>
-              <view class="relation-name hidden">占位</view>
-              <view class="relation-cat-name">添加关系</view>
-            </view>
-          </view>
-        </scroll-view>
+          </scroll-view>
+        </view>
       </view>
     </view>
   </view>
@@ -296,7 +279,6 @@
         </picker>
       </view>
     </view>
-
 
     <view class='album'>
       <view wx:for="{{album}}" class='album-block' wx:key='date' wx:for-item="albumBlock">
