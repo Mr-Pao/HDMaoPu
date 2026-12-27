@@ -2,7 +2,7 @@
 import { isManagerAsync, getUser } from "../../utils/user";
 import { loadFootprintComments } from "../../utils/footprint";
 import { text as text_cfg, mpcode_img, app_version } from "../../config";
-import { showTab, tabBarOnScroll } from "../../utils/page";
+import { showTab, tabBarOnScroll, getNavBottom } from "../../utils/page";
 import { signCosUrl } from "../../utils/common";
 import { appLogo } from "../../utils/assets";
 
@@ -53,6 +53,7 @@ Page({
   data: {
     logo_img,
     statusBarHeight: 20,
+    navBottom: 0,
     // 其他作品：作者自己另外两个小程序，固定展示在页面下方
     otherWorks: [
       {
@@ -220,6 +221,10 @@ Page({
     try {
       const win = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
       this.setData({ statusBarHeight: win.statusBarHeight || 20 });
+    } catch (e) {}
+    // 与上游统一：用胶囊行下沿给品牌区让位（statusBarHeight 保留兼容其他引用）
+    try {
+      this.setData({ navBottom: getNavBottom() });
     } catch (e) {}
 
     // 设置为特邀用户

@@ -45,6 +45,13 @@ import hotScore from "../../../utils/hotScore";
 
 const max_follow_cats = 30; // 最大的猫猫关注数量
 
+// 档案里的 nickname 可能是数组、顿号/逗号串或空，统一拼成展示用字符串（上游 v2.5.2 修复）
+function formatNickname(raw) {
+  if (!raw) return '';
+  const list = Array.isArray(raw) ? raw : String(raw).split(/[、,，/|]+/);
+  return list.map(x => String(x || '').trim()).filter(Boolean).join('、');
+}
+
 // 追加照片时按 _id 去重：分页在 mdate 相同的照片上仍可能返回同一张，兜底防止重复渲染
 function appendUnique(list, res) {
   if (!res || !res.length) return list;
@@ -93,7 +100,6 @@ Page({
     album: [], // 所有照片
     bottomText: config.text.detail_cat.bottom_text_loading,
     showHoverHeader: false, // 显示浮动的相册标题
-    hideBgBlock: false, // 隐藏背景黄块
     // 自绘导航：navStyle 把尺寸变量挂到 page 上；navSolid = 已滚过照片区，导航栏实底化
     navStyle: '',
     navSolid: false,
@@ -253,6 +259,7 @@ Page({
   buildInitCat(cat) {
     const avatar = cat.photo || { photo_compressed: "/pages/public/images/info/default_avatar.png" };
     const c = { ...cat };
+    c.nickname = formatNickname(c.nickname);
     c.photo = [];
     c.avatar = avatar;
     let chars = c.characteristics;
@@ -425,6 +432,7 @@ Page({
       wx.showToast({ title: '猫咪不存在或已被移除', icon: 'none' });
       return;
     }
+    cat.nickname = formatNickname(cat.nickname);
     if (!cat.characteristics) cat.characteristics = '';
     if (cat.characteristics.length) {
       cat.characteristics_string = cat.characteristics + '\n';
@@ -531,47 +539,54 @@ Page({
   },
 
   async loadMorePhotos() {
+    // 防止滑动轮播与相册预览预载同时触底时重复拉取（上游 v2.5.2 修复）
+    if (this.jsData.loadingPhotos) return false;
     var cat = this.data.cat;
     // 给这个参数是防止异步
     if (this.data.cat.photo.length >= this.jsData.photoMax) {
       return false;
     }
-    const qf = {
-      cat_id: this.jsData.cat_id,
-      verified: true,
-      best: true
-    };
-    const step = this.jsData.page_settings.photoStep;
-    const now = cat.photo.length;
+    this.jsData.loadingPhotos = true;
+    try {
+      const qf = {
+        cat_id: this.jsData.cat_id,
+        verified: true,
+        best: true
+      };
+      const step = this.jsData.page_settings.photoStep;
+      const now = cat.photo.length;
 
-    // wx.showLoading({
-    //   title: '加载中...',
-    //   mask: true
-    // })
+      // wx.showLoading({
+      //   title: '加载中...',
+      //   mask: true
+      // })
 
-    let { result: res } = await app.cloud.db.collection('photo').find(
-      qf,
-      // _id 作次级排序键，避免 mdate 相同时分页顺序漂移导致重复
-      { sort: { mdate: -1, _id: 1 }, skip: now, limit: step } // 按时间倒序，先展示最新的
-    )
-    console.log("[loadMorePhotos] -", res);
-    const offset = cat.photo.length;
-    res.forEach((p, i) => {
-      p.index = offset + i; // 把index加上，gallery预览要用到
-    });
-    // 签名处理：并行签名，避免逐张 await 串行拖慢首屏
-    await Promise.all(res.map(async p => {
-      if (p.photo_id) {
-        p.photo_id = await signCosUrl(p.photo_id);
-      }
-      if (p.photo_compressed) {
-        p.photo_compressed = await signCosUrl(p.photo_compressed);
-      }
-    }));
-    cat.photo = appendUnique(cat.photo, res);
-    this.setData({
-      cat: cat
-    });
+      let { result: res } = await app.cloud.db.collection('photo').find(
+        qf,
+        // _id 作次级排序键，避免 mdate 相同时分页顺序漂移导致重复
+        { sort: { mdate: -1, _id: 1 }, skip: now, limit: step } // 按时间倒序，先展示最新的
+      )
+      console.log("[loadMorePhotos] -", res);
+      const offset = cat.photo.length;
+      res.forEach((p, i) => {
+        p.index = offset + i; // 把index加上，gallery预览要用到
+      });
+      // 签名处理：并行签名，避免逐张 await 串行拖慢首屏
+      await Promise.all(res.map(async p => {
+        if (p.photo_id) {
+          p.photo_id = await signCosUrl(p.photo_id);
+        }
+        if (p.photo_compressed) {
+          p.photo_compressed = await signCosUrl(p.photo_compressed);
+        }
+      }));
+      cat.photo = appendUnique(cat.photo, res);
+      this.setData({
+        cat: cat
+      });
+    } finally {
+      this.jsData.loadingPhotos = false;
+    }
   },
 
   bindTapFeedback() {
@@ -840,15 +855,6 @@ Page({
       if ((to_top > hover_thred && showHoverHeader == false) || (to_top < hover_thred && showHoverHeader == true)) {
         this.setData({
           showHoverHeader: !showHoverHeader
-        });
-      }
-
-      const hideBgBlock = this.data.hideBgBlock;
-      // 判断是否要隐藏背景颜色块的高度
-      const hide_bg_thred = 150;
-      if ((to_top > hide_bg_thred && hideBgBlock == false) || (to_top < hide_bg_thred && hideBgBlock == true)) {
-        this.setData({
-          hideBgBlock: !hideBgBlock
         });
       }
     }

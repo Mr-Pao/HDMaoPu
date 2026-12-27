@@ -1,6 +1,9 @@
 {
   "usingComponents": {
-    "game-rank": "/components/gameRank/gameRank"
+    "game-rank": "/components/gameRank/gameRank",
+    "nav-title": "/components/navTitle/navTitle"
   },
+  "navigationStyle": "custom",
+  "backgroundColor": "#f7f6f4",
   "navigationBarTitleText": "猫乐园"
 }

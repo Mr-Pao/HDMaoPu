@@ -14,7 +14,7 @@ import {
 } from "../../utils/cat";
 import cache from "../../utils/cache";
 import config from "../../config";
-import { loadFilter, getGlobalSettings, showTab, setTabBarCollapsed } from "../../utils/page";
+import { loadFilter, getGlobalSettings, showTab, tabBarOnScroll, setTabBarCollapsed } from "../../utils/page";
 import { isManagerAsync, checkCanShowNews } from "../../utils/user";
 import { signCosUrl } from "../../utils/common";
 import { gte } from "../../utils/dateQuery";
@@ -89,6 +89,8 @@ Page({
     // 按键盘搜索键才生效；没按就收起键盘，输入框恢复成已生效的搜索词
     filters_input: '',
     filters_search: '',
+    // 搜索框提示词：搜索栏收进胶囊那行时只说「搜索」（见 onNavState）
+    searchTip: config.text.genealogy.search_tip,
     // 每次重新加载列表时加 1，交给 collapseNav.wxs：列表回到顶部，搜索栏随之展开
     navReset: 0,
     filters_empty: true,
@@ -116,6 +118,7 @@ Page({
     loadError: '',
     adopt_desc: config.cat_status_adopt,
     adopt_count: 0,
+    adopt_thumbs: [],
     total_count: 0,
     new_count: 0,
     hero_mode: '',
@@ -921,10 +924,10 @@ Page({
       try {
         const sysInfo = wx.getWindowInfo();
         const rpxToPx = sysInfo.windowWidth / 750;
-        // 滚动仅作用于展开（wide）卡片：宽 700rpx、图高 500rpx；
-        // widthFix 模式下图片按 700rpx 宽等比缩放，超出 500rpx 的部分即需移动距离
+        // 滚动仅作用于展开（wide）卡片：宽 700rpx、图高 525rpx（4:3）；
+        // widthFix 模式下图片按 700rpx 宽等比缩放，超出 525rpx 的部分即需移动距离
         const containerWidthPx = 700 * rpxToPx;
-        const containerHeightPx = 500 * rpxToPx;
+        const containerHeightPx = 525 * rpxToPx;
         const scaledHeight = detail.height * (containerWidthPx / detail.width);
         const distance = Math.max(0, scaledHeight - containerHeightPx);
         update[`cats[${idx}].panDistance`] = Math.round(distance);
@@ -1067,14 +1070,21 @@ Page({
     this.setFilters(this.data.filters, { filters_show: true, filterTop, sort_pick: this.data.sort_key });
   },
 
-  // collapseNav.wxs 通知：tabBar 收起 / 展开（方向在渲染层算好，这里只 setData 到 tabBar）
-  onTabBarCollapse: function ({ collapsed }) {
-    setTabBarCollapsed(this, collapsed);
+  // collapseNav.wxs 滚动时同步底栏方向（阈值与 utils/page.js 的 tabBarOnScroll 一致）
+  onTabBarScroll: function (scrollTop) {
+    tabBarOnScroll(this, scrollTop);
   },
 
-  // collapseNav.wxs 回报搜索栏最终是否收起
+  // collapseNav.wxs 到顶 / 列表重置时恢复底栏
+  onTabBarTop: function () {
+    setTabBarCollapsed(this, false);
+  },
+
+  // collapseNav.wxs 回报搜索栏最终是否收起。收进胶囊那行后提示词收成「搜索」
   onNavState: function ({ collapsed }) {
     this.jsData.navCollapsed = collapsed;
+    const searchTip = collapsed ? '搜索' : this.data.text_cfg.genealogy.search_tip;
+    if (searchTip !== this.data.searchTip) this.setData({ searchTip });
   },
 
   // collapseNav.wxs 在滚动停稳且搜索栏收起时调用：滚动事件可能漏掉或晚到，这里量一次真实位置，
@@ -1540,11 +1550,33 @@ Page({
     this.changeState(e.currentTarget.dataset.ad_id, false);
   },
   
+  // 待领养猫咪头像（最多 5 张），供首页看板「待领养」格叠放展示；读取失败只影响头像，不影响计数
+  async getAdoptThumbs(query, count) {
+    if (!count) return [];
+    try {
+      const { result: cats } = await app.cloud.db.collection('cat').find(query, { projection: { _id: 1 }, limit: 5 });
+      const ids = (cats || []).map(c => c._id);
+      if (!ids.length) return [];
+      const photos = await getAvatar(ids, { bestOnly: true });
+      return ids
+        .map((id, i) => {
+          const p = photos && photos[i];
+          return { id, url: (p && (p.photo_compressed || p.photo_id)) || '' };
+        })
+        .filter(item => item.url);
+    } catch (e) {
+      console.warn('读取待领养猫咪头像失败:', e);
+      return [];
+    }
+  },
+
   async countWaitingAdopt() {
     const target = config.cat_status_adopt_target;
     const value = config.cat_status_adopt.indexOf(target);
-    const { result: adopt_count } = await app.cloud.db.collection('cat').count({ adopt: value, deleted: { $ne: 1 } });
-    this.setData({ adopt_count });
+    const query = { adopt: value, deleted: { $ne: 1 } };
+    const { result: adopt_count } = await app.cloud.db.collection('cat').count(query);
+    const adopt_thumbs = await this.getAdoptThumbs(query, adopt_count);
+    this.setData({ adopt_count, adopt_thumbs });
   },
 
   // 日期条件必须写成 Extended JSON 的 {$date: ISO}：直接传 ISO 字符串或毫秒数字，
@@ -1563,13 +1595,17 @@ Page({
     }
     const target = config.cat_status_adopt_target;
     const value = config.cat_status_adopt.indexOf(target);
+    const adoptQuery = { adopt: value, deleted: { $ne: 1 } };
     const [adoptRes, totalRes, newRes] = await Promise.all([
-      app.cloud.db.collection('cat').count({ adopt: value, deleted: { $ne: 1 } }),
+      app.cloud.db.collection('cat').count(adoptQuery),
       app.cloud.db.collection('cat').count({ deleted: { $ne: 1 } }),
       app.cloud.db.collection('cat').count({ create_time: { $gte: this.getMonthStartCond() }, deleted: { $ne: 1 } })
     ]);
+    const adopt_count = adoptRes.result || 0;
+    const adopt_thumbs = await this.getAdoptThumbs(adoptQuery, adopt_count);
     const stats = {
-      adopt_count: adoptRes.result || 0,
+      adopt_count,
+      adopt_thumbs,
       total_count: totalRes.result || 0,
       new_count: newRes.result || 0
     };

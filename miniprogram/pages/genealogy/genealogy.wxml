@@ -24,7 +24,7 @@
 <!-- 搜索栏浮在卡片列表上方，卡片滚动时从磨砂玻璃下面经过；滚过阈值后收进导航栏，列表重新加载时展开（见 collapseNav.wxs） -->
 <view id='search' change:navreset='{{nav.onReset}}' navreset='{{navReset}}'>
   <!-- 胶囊搜索框：识别收进框尾，筛选为独立圆形按钮，生效时显示已筛项数 -->
-  <search-bar class='search-field' variant='glass' placeholder='{{text_cfg.genealogy.search_tip}}' value='{{filters_input}}' bind:focus='fSearchFocus' bind:blur='fSearchBlur' bind:input='fSearchInput' bind:confirm='fSearch' bind:clear='fSearchClear'>
+  <search-bar class='search-field' variant='glass' placeholder='{{searchTip}}' value='{{filters_input}}' bind:focus='fSearchFocus' bind:blur='fSearchBlur' bind:input='fSearchInput' bind:confirm='fSearch' bind:clear='fSearchClear'>
     <view class='recognize-btn' bind:tap='clickRecognize' wx:if="{{showRecognize}}" aria-role="button" aria-label="拍照识别">
       <view class='iconfont icon-camera'></view>
     </view>
@@ -128,6 +128,10 @@
           <view class='hero-cell {{hero_mode === "adopt" ? "on" : ""}}' catchtap='heroFilter' data-type='adopt'>
             <text class='hero-n hero-n--accent'>{{adopt_count || 0}}</text>
             <text class='hero-k2'>待领养</text>
+            <!-- 待领养猫头像叠放：展示在既有领养筛选格内，不新增第二个领养入口 -->
+            <view class='hero-adopt-avatars' wx:if='{{adopt_thumbs.length}}'>
+              <image wx:for='{{adopt_thumbs}}' wx:key='id' class='hero-adopt-avatar' src='{{item.url}}' mode='aspectFill'></image>
+            </view>
           </view>
           <view class='hero-cell {{hero_mode === "new" ? "on" : ""}}' catchtap='heroFilter' data-type='new'>
             <text class='hero-n'>{{new_count || 0}}</text>

@@ -23,7 +23,8 @@ page {
   flex-direction: column;
   flex-wrap: wrap;
   align-items: center;
-  padding: 30rpx 32rpx 8rpx 32rpx;
+  /* 顶部间距由 wxml 内联按胶囊行下沿给，其余方向保持原样 */
+  padding: 8rpx 32rpx 8rpx 32rpx;
 }
 
 /* 卡片布局 */

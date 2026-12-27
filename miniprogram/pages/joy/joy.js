@@ -1,5 +1,6 @@
 // miniprogram/pages/joy/joy.js —— 猫乐园：小游戏 + 综合排行榜
 import { text as text_cfg } from "../../config";
+import { getNavBottom, syncTabBarScroll, resetTabBarScroll } from "../../utils/page";
 import { gameOp, detectiveOp } from "../../utils/cloudApi";
 
 // 六个小游戏都在 pages/game 分包里，成绩存在云端 game_record。
@@ -120,10 +121,13 @@ Page({
     myRank: null,
     rankLoading: true,
     rankError: false,
+    navBottom: 0,
+    navCollapsed: false,
   },
 
   onLoad() {
     this.setData({
+      navBottom: getNavBottom(),
       games: GAMES.map(game => ({
         ...game,
         records: buildRecords(game, {}, "未开始", null, false),
@@ -133,8 +137,14 @@ Page({
   },
 
   async onShow() {
+    resetTabBarScroll(this);
     this.refreshBestScores();
     this.loadTotalRank();
+  },
+
+  // 页面滚动时淡入本地磨砂顶栏，并同步底栏胶囊收起 / 展开
+  onPageScroll(e) {
+    syncTabBarScroll(this, (e && e.scrollTop) || 0);
   },
 
   // 每次回到本页（含从游戏里退出）都从云上重新读一次，不在本地存分

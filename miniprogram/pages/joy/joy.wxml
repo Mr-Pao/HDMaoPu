@@ -1,5 +1,7 @@
 <!-- 猫乐园：小游戏 + 综合排行榜 -->
-<view class="park-page">
+<!-- 顶栏沿用本地 nav-title 磨砂体系（.bar-material），滚动后淡入 -->
+<nav-title title="猫乐园" scrolled="{{navCollapsed}}"></nav-title>
+<view class="park-page" style="--nav-bottom: {{navBottom}}px;">
   <view class="section-row">
     <text class="section-title">小游戏</text>
     <text class="section-note">{{games.length}} 个游戏</text>

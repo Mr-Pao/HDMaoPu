@@ -15,7 +15,7 @@ import {
   getCatBrief,
   catIdsOf
 } from "../../utils/cat";
-import { showTab, tabBarOnScroll } from "../../utils/page";
+import { showTab, tabBarOnScroll, getNavBottom } from "../../utils/page";
 import { signCosUrl } from "../../utils/common";
 
 import api from "../../utils/cloudApi";
@@ -70,6 +70,7 @@ Page({
   },
   data: {
     navVars: '',
+    navBottom: 0,
     // scroll-view 滚过阈值后，导航栏淡入磨砂材质
     navScrolled: false,
     feed: [],
@@ -228,14 +229,11 @@ Page({
   // 胶囊位置因机型而异，只能在 JS 里读；算好后以 CSS 变量挂到根节点，供自绘导航栏使用
   // --nav-bar-h = 胶囊行高 + 大标题额外占的 24rpx：栏底边要让过大标题，标题才不会贴到内容上
   initNavMetrics() {
-    const win = wx.getWindowInfo();
     const capsule = wx.getMenuButtonBoundingClientRect();
-    const statusBar = win.statusBarHeight || 20;
-    const platform = (wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync()).platform;
-    const rowHeight = platform === 'android' ? 48 : 44;
-    const navBottom = Math.max(statusBar + rowHeight, capsule.bottom + (capsule.top - statusBar));
+    const navBottom = getNavBottom();
     const navBarH = navBottom + 12;
     this.setData({
+      navBottom,
       navVars: `--cap-top: ${capsule.top}px; --cap-h: ${capsule.height}px; --nav-bottom: ${navBottom}px; --nav-bar-h: ${navBarH}px;`,
     });
   },

@@ -8,7 +8,7 @@ import {
 } from "../../utils/inter";
 import { getDateWithDiffHours, formatDate } from "../../utils/utils";
 import config from "../../config";
-import { showTab, tabBarOnScroll } from "../../utils/page";
+import { showTab, tabBarOnScroll, getNavBottom } from "../../utils/page";
 import { signCosUrl } from "../../utils/common";
 import { getUserShowcase } from "../../utils/achievement";
 
@@ -48,6 +48,7 @@ Page({
   data: {
     // 导航栏（navTitle）滚动淡入磨砂；headerH 是它回传的顶部占位高度
     navScrolled: false,
+    navBottom: 0,
     headerH: 96,
     columns: [
       [],
@@ -273,6 +274,7 @@ Page({
     return photos.filter(p => !m[p._id]);
   },
   onLoad: function () {
+    this.setData({ navBottom: getNavBottom() });
     this.loadData();
   },
   // navTitle 算好标题行 + 频道切换的总高后回传，各榜单列表用它做顶部占位

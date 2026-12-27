@@ -86,37 +86,16 @@ function watchSettle(ins, state) {
 }
 
 
-// tabBar 随滚动方向收起 / 展开（阈值与 utils/page.js 的 tabBarOnScroll 一致）；只在状态翻转时通知页面
-var TAB_START = 80;
-var TAB_DELTA = 8;
-
-function tabBarFollow(ins, state, y) {
-  var collapsed = state.tabCollapsed || false;
-  if (y < TAB_START) {
-    state.tabLast = y;
-    collapsed = false;
-  } else {
-    var dy = y - (state.tabLast || 0);
-    if (dy >= TAB_DELTA || dy <= -TAB_DELTA) {
-      state.tabLast = y;
-      collapsed = dy > 0;
-    }
-  }
-  if (collapsed !== (state.tabCollapsed || false)) {
-    state.tabCollapsed = collapsed;
-    ins.callMethod('onTabBarCollapse', { collapsed: collapsed });
-  }
-}
-
+// tabBar 随滚动方向收起 / 展开：交给 Page 的 onTabBarScroll / onTabBarTop 调 utils/page.js 统一处理
 function onScroll(e, ins) {
   var m = e.currentTarget.dataset.m;
   if (!m || !m.rise) return;
   var state = ins.getState();
   state.m = m;
   var y = e.detail.scrollTop;
+  ins.callMethod('onTabBarScroll', y);
   if (state.target !== 1 && y > m.on) animateTo(ins, state, 1);
   else if (state.target === 1 && y < m.off) animateTo(ins, state, 0);
-  tabBarFollow(ins, state, y);
   watchSettle(ins, state);
 }
 
@@ -127,7 +106,7 @@ function onTop(e, ins) {
   var state = ins.getState();
   state.m = m;
   if (state.target === 1) animateTo(ins, state, 0);
-  tabBarFollow(ins, state, 0);
+  ins.callMethod('onTabBarTop');
   watchSettle(ins, state);
 }
 
@@ -136,6 +115,7 @@ function onReset(v, old, ins) {
   if (!old && old !== 0) return; // 首次渲染
   var state = ins.getState();
   if (state.target === 1 && state.m) animateTo(ins, state, 0);
+  ins.callMethod('onTabBarTop');
 }
 
 module.exports = {

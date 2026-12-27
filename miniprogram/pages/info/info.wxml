@@ -1,6 +1,6 @@
 <!--miniprogram/pages/info/info.wxml-->
 <!-- <text>miniprogram/pages/info/info.wxml</text> -->
-<view class='mina-info' style='padding-top: {{statusBarHeight + 12}}px;'>
+<view class='mina-info' style='padding-top: {{navBottom + 8}}px;'>
   <image src='{{logo_img}}' bindtap="showMpCode" show-menu-by-longpress="1"></image>
   <view class='title'>{{text_cfg.app_name}}</view>
   <view class='app-version'>{{app_version}}</view>
