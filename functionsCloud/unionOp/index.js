@@ -111,7 +111,7 @@ const {
 //       gameOp：猫乐园小游戏成绩榜（猜猫 / 拼图 / 记忆翻牌 / 合成咪），表 game_record 一局一条，
 //               两个榜都在读取时聚合；detectiveOp：猫谱侦探（detective 集合，一人一天一条）。
 //       两者均列入 PUBLIC_ACTIONS（未登录可看榜 / 预览），写操作在 handler 内校验 ctx.openid
-const FUNCTION_VERSION = 'v1.55'
+const FUNCTION_VERSION = 'v1.64'
 
 const actionMap = {
     curdOp: curdOpHandler,
