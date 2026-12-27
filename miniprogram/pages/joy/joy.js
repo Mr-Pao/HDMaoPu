@@ -165,15 +165,6 @@ Page({
     }
   },
 
-  // 本地公告与科普都合并在 pages/news 下（猫抓板），不走上游 joy 自己的公告/科普页
-  goNewsList() {
-    wx.navigateTo({ url: "/pages/news/news" });
-  },
-
-  goScience() {
-    wx.navigateTo({ url: "/pages/news/sciDetail/sciDetail" });
-  },
-
   openGame(e) {
     const path = (e.currentTarget.dataset || {}).path;
     if (!path) return;
