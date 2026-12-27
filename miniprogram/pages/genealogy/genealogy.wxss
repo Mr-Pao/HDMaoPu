@@ -987,9 +987,8 @@ scroll-view {
 .hero-swiper {
   width: calc(100% - 48rpx);
   margin: 6rpx 24rpx 20rpx 24rpx;
-  /* 高度按内容量出来的（约 292rpx + 底部给指示点的 10rpx），
-   * 含「待领养」头像叠放那一行；留一点余量给不同机型行高差异 */
-  height: 312rpx;
+  /* 高度按内容量出来的，留一点余量给不同机型行高差异 */
+  height: 276rpx;
   /* 必须写死不可压缩：.cards 是 height: 100vh 的纵向 flex，
    * 内容超高时子项会被压。swiper 里的页是绝对定位的、没有撑高的内容，
    * 一压就直接塌成 0，看起来就是整条卡「没了」 */
@@ -1229,30 +1228,6 @@ scroll-view {
   letter-spacing: 1rpx;
   color: var(--dk-text-2);
   margin-top: 8rpx;
-}
-
-/* 待领养猫咪头像叠放：挂在第 1 页「待领养」格内，不另开入口 */
-.hero-adopt-avatars {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-top: 8rpx;
-  height: 30rpx;
-}
-
-.hero-adopt-avatar {
-  flex-shrink: 0;
-  display: block;
-  width: 30rpx;
-  height: 30rpx;
-  border-radius: 50%;
-  border: 2rpx solid var(--dk-card);
-  background-color: var(--color-gray-normal);
-  box-sizing: border-box;
-}
-
-.hero-adopt-avatar + .hero-adopt-avatar {
-  margin-left: -10rpx;
 }
 
 /* ---------- 猫卡：左图右文（照设计稿） ---------- */

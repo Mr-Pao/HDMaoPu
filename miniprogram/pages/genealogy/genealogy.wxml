@@ -128,10 +128,6 @@
           <view class='hero-cell {{hero_mode === "adopt" ? "on" : ""}}' catchtap='heroFilter' data-type='adopt'>
             <text class='hero-n hero-n--accent'>{{adopt_count || 0}}</text>
             <text class='hero-k2'>待领养</text>
-            <!-- 待领养猫头像叠放：展示在既有领养筛选格内，不新增第二个领养入口 -->
-            <view class='hero-adopt-avatars' wx:if='{{adopt_thumbs.length}}'>
-              <image wx:for='{{adopt_thumbs}}' wx:key='id' class='hero-adopt-avatar' src='{{item.url}}' mode='aspectFill'></image>
-            </view>
           </view>
           <view class='hero-cell {{hero_mode === "new" ? "on" : ""}}' catchtap='heroFilter' data-type='new'>
             <text class='hero-n'>{{new_count || 0}}</text>

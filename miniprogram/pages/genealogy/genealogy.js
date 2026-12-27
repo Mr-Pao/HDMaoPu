@@ -118,7 +118,6 @@ Page({
     loadError: '',
     adopt_desc: config.cat_status_adopt,
     adopt_count: 0,
-    adopt_thumbs: [],
     total_count: 0,
     new_count: 0,
     hero_mode: '',
@@ -1550,33 +1549,11 @@ Page({
     this.changeState(e.currentTarget.dataset.ad_id, false);
   },
   
-  // 待领养猫咪头像（最多 5 张），供首页看板「待领养」格叠放展示；读取失败只影响头像，不影响计数
-  async getAdoptThumbs(query, count) {
-    if (!count) return [];
-    try {
-      const { result: cats } = await app.cloud.db.collection('cat').find(query, { projection: { _id: 1 }, limit: 5 });
-      const ids = (cats || []).map(c => c._id);
-      if (!ids.length) return [];
-      const photos = await getAvatar(ids, { bestOnly: true });
-      return ids
-        .map((id, i) => {
-          const p = photos && photos[i];
-          return { id, url: (p && (p.photo_compressed || p.photo_id)) || '' };
-        })
-        .filter(item => item.url);
-    } catch (e) {
-      console.warn('读取待领养猫咪头像失败:', e);
-      return [];
-    }
-  },
-
   async countWaitingAdopt() {
     const target = config.cat_status_adopt_target;
     const value = config.cat_status_adopt.indexOf(target);
-    const query = { adopt: value, deleted: { $ne: 1 } };
-    const { result: adopt_count } = await app.cloud.db.collection('cat').count(query);
-    const adopt_thumbs = await this.getAdoptThumbs(query, adopt_count);
-    this.setData({ adopt_count, adopt_thumbs });
+    const { result: adopt_count } = await app.cloud.db.collection('cat').count({ adopt: value, deleted: { $ne: 1 } });
+    this.setData({ adopt_count });
   },
 
   // 日期条件必须写成 Extended JSON 的 {$date: ISO}：直接传 ISO 字符串或毫秒数字，
@@ -1595,17 +1572,13 @@ Page({
     }
     const target = config.cat_status_adopt_target;
     const value = config.cat_status_adopt.indexOf(target);
-    const adoptQuery = { adopt: value, deleted: { $ne: 1 } };
     const [adoptRes, totalRes, newRes] = await Promise.all([
-      app.cloud.db.collection('cat').count(adoptQuery),
+      app.cloud.db.collection('cat').count({ adopt: value, deleted: { $ne: 1 } }),
       app.cloud.db.collection('cat').count({ deleted: { $ne: 1 } }),
       app.cloud.db.collection('cat').count({ create_time: { $gte: this.getMonthStartCond() }, deleted: { $ne: 1 } })
     ]);
-    const adopt_count = adoptRes.result || 0;
-    const adopt_thumbs = await this.getAdoptThumbs(adoptQuery, adopt_count);
     const stats = {
-      adopt_count,
-      adopt_thumbs,
+      adopt_count: adoptRes.result || 0,
       total_count: totalRes.result || 0,
       new_count: newRes.result || 0
     };
