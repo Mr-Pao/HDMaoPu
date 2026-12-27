@@ -105,9 +105,9 @@
               <text class="profile-label">花色</text>
               <text class="profile-value {{cat.colour ? '' : 'is-empty'}}">{{cat.colour || '-'}}</text>
             </view>
-            <view class="profile-row">
+            <view class="profile-row" wx:if="{{cat.birthday}}">
               <text class="profile-label">{{text_cfg.detail_cat.label_birthday}}</text>
-              <text class="profile-value {{cat.birthday ? '' : 'is-empty'}}">{{cat.birthday || '-'}}</text>
+              <text class="profile-value">{{cat.birthday}}</text>
             </view>
             <!-- 最初发现者：新猫上报时勾了「同意公开显示发现者昵称」才会有 cat.finder，老猫没有该字段就不显示 -->
             <view class="profile-row" wx:if="{{cat.finder}}">
