@@ -12,6 +12,13 @@ Page({
     online_time: "",
     update_log: [
       {
+        version: "v5.2.48",
+        content: [
+          "修复猫咪详情页「性格及特点」为空时整行留白的 bug，补上默认提示文案"
+        ],
+        time: "2026/12/27"
+      },
+      {
         version: "v5.2.47",
         content: [
           "猫友评分固定单行显示，「共几条」移入展开详情内"

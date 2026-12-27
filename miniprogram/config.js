@@ -6,7 +6,7 @@
 
 module.exports = {
   // 版本号
-  app_version: "v5.2.47",
+  app_version: "v5.2.48",
   // 小程序appid
   app_id: "wx5d52c6c8f098ed5e",
 
@@ -92,6 +92,7 @@ module.exports = {
       label_tutorial: "撸猫指南",
       label_rating: "猫友评分",
       label_tutorial_empty: "暂时还没有",
+      label_characteristics_empty: "暂时还没有",
       label_comment_board: "便利贴墙",
       sterilized_true: "已绝育",
       sterilized_false: "待绝育",
