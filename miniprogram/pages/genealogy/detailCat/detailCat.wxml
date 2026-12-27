@@ -8,6 +8,7 @@
 <view class='detail-nav {{navSolid ? "solid" : ""}}'>
   <view class="bar-material"><view class="bm-blur1"></view><view class="bm-blur2"></view><view class="bm-blur3"></view><view class="bm-tint"></view></view>
   <view class='nav-back' bindtap='navBack' aria-role='button' aria-label='返回'><text class='iconfont icon-chevron-left nav-back-chevron'></text></view>
+  <view class='nav-back nav-id' bindtap='bingMpTap' aria-role='button' aria-label='查看喵 ID 卡'><text class='iconfont icon-qrcode nav-back-chevron'></text></view>
   <view class='nav-title'>{{cat.name}}</view>
 </view>
 
@@ -228,6 +229,9 @@
         </view>
       </view>
 
+      <!-- 猫猫表情包（上游组件）：有内容或可上传时自行显示 -->
+      <stickerBoard catId="{{cat._id}}" isManager="{{is_manager}}" />
+
       <!-- 关系 -->
       <view class="detail-section" wx:if="{{is_manager || (cat.relations && cat.relations.length)}}">
         <view class="card-header">
@@ -397,4 +401,6 @@
 
 <badgeModal zindex="2" show="{{modal.show}}" title="{{modal.title}}" name="{{modal.name}}" img="{{modal.img}}" desc="{{modal.desc}}" tip="{{modal.tip}}" level="{{modal.level}}" bind:close="hideBadgeModal"></badgeModal>
 
+<!-- 喵 ID 卡弹层（上游 poster 组件）：顶栏喵ID卡按钮触发，弹层内绘制正反两面 -->
+<poster id="poster" cat="{{cat}}" coverImg="{{cat.avatar}}" zindex="{{1000000}}" />
 <achievement-unlock id="achievement-unlock" />

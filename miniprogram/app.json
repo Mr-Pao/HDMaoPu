@@ -28,6 +28,7 @@
         "replyFeedback/replyFeedback",
         "rewards/rewards",
         "pageSettings/pageSettings",
+        "stickerManage/stickerManage",
         "friendLinks/friendLinks",
         "badgeDef/badgeDef",
         "badgeDef/addBadgeDef/addBadgeDef",

@@ -10,6 +10,7 @@ const PUBLIC_PREFIXES = [
   'user/avatar/',
   'compressed/',
   'newcat/',
+  'sticker/',
   '系统/',
 ]
 

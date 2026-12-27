@@ -28,7 +28,6 @@ import {
   getGlobalSettings
 } from "../../../utils/page";
 import { convertRatingList } from "../../../utils/rating";
-import { showMpcode } from "../../../utils/mpcode";
 import { signCosUrl } from "../../../utils/common";
 import api from "../../../utils/cloudApi";
 import { isDemoMode, getDemoCat } from "../../../utils/demo";
@@ -860,9 +859,10 @@ Page({
     }
   },
 
-  // 展示mpcode
-  async bingMpTap() {
-    await showMpcode(this.data.cat);
+  // 喵 ID 卡：打开 poster 组件（正反两面、换照片、保存与分享）
+  bingMpTap() {
+    const poster = this.selectComponent("#poster");
+    if (poster) poster.startDrawing();
   },
 
   showPopTip(e) {

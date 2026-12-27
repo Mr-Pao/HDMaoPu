@@ -42,6 +42,9 @@ page {
   box-sizing: border-box;
   transition: background-color var(--duration-fast) ease, transform var(--duration-press) var(--ease-out);
 }
+.nav-id {
+  left: calc(var(--space-md) + var(--cap-h, 64rpx) + 16rpx);
+}
 .nav-back:active {
   transform: scale(0.9);
   transition-duration: 60ms;

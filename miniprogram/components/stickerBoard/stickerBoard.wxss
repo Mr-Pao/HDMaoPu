@@ -1,0 +1,151 @@
+/* 猫猫表情包组件样式（个性化） */
+/* 骨架值逐项对齐 detailCat 其他模块卡片（content-card + .details .card + .card-header/.card-title/.badge-all 的真实值） */
+/* 关键：组件宿主标签默认 display:inline 会收缩宽度，必须用 :host 撑满，否则卡片右侧对不齐 */
+:host {
+  display: block;
+  width: 100%;
+}
+
+.sticker-section {
+  width: 100%;
+}
+
+.sticker-card {
+  width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+  margin-bottom: var(--space-md, 24rpx);
+  padding: var(--space-sm, 16rpx) var(--space-lg, 32rpx);
+  border-radius: var(--radius-xl, 24rpx);
+  background: var(--color-surface, #ffffff);
+}
+
+.sticker-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm, 16rpx);
+  padding: 0 28rpx 10rpx;
+}
+
+.sticker-title {
+  display: flex;
+  align-items: center;
+  color: var(--color-black-light, #222222);
+  font-size: var(--font-size-section, 30rpx);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+/* 标题图标：复用本地 iconfont（icon-photo-plus），尺寸颜色对齐其他卡片标题图标 */
+.sticker-title-icon {
+  font-size: 32rpx;
+  font-weight: 400;
+  color: var(--color-primary-text, #0C5F03);
+  margin-right: 12rpx;
+}
+
+.sticker-count-tag {
+  font-size: 22rpx;
+  font-weight: 400;
+  color: var(--color-gray-max, #888888);
+  margin-left: 8rpx;
+}
+
+/* 上传：下划线文字链接（对齐 detailCat 的 .badge-all） */
+.sticker-upload {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22rpx;
+  font-weight: 500;
+  line-height: 1.4;
+  padding: 8rpx 0 4rpx;
+  text-align: center;
+  color: var(--color-primary-text, #0C5F03);
+  border-bottom: 2rpx solid currentColor;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.sticker-upload.disabled {
+  opacity: 0.5;
+}
+
+/* 待审提示条 */
+.sticker-pending-tip {
+  margin-top: var(--space-sm, 16rpx);
+  font-size: 22rpx;
+  color: var(--color-primary-text, #0C5F03);
+  background-color: var(--color-primary-bg, #e8f3e6);
+  border-radius: var(--radius-pill, 999rpx);
+  padding: 6rpx 18rpx;
+  display: inline-block;
+}
+
+/* 宫格：3 列，正方形卡片 */
+.sticker-grid {
+  margin-top: var(--space-sm, 16rpx);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12rpx;
+}
+
+.sticker-grid-pending {
+  margin-top: 12rpx;
+}
+
+.sticker-item {
+  position: relative;
+  width: 100%;
+  padding-bottom: 100%; /* 正方形 */
+  border-radius: 16rpx;
+  overflow: hidden;
+  background-color: var(--color-gray-light, #f7f7f7);
+}
+
+.sticker-img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 待审角标 */
+.sticker-pending-badge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 6rpx 0;
+  background-color: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  font-size: 20rpx;
+  text-align: center;
+}
+
+/* 查看全部 / 收起：下划线文字链接 */
+.sticker-more {
+  margin-top: var(--space-sm, 16rpx);
+  text-align: center;
+  font-size: 24rpx;
+  color: var(--color-primary-text, #0C5F03);
+  padding: 6rpx 0;
+}
+
+.sticker-more-text {
+  border-bottom: 2rpx solid currentColor;
+  padding-bottom: 2rpx;
+}
+
+/* 空态 */
+.sticker-empty {
+  padding: 0;
+  text-align: center;
+}
+
+.sticker-empty-text {
+  font-size: 24rpx;
+  color: var(--color-gray-max, #888888);
+}

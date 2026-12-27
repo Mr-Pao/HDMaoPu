@@ -11,6 +11,7 @@ const { getCampuses, isCampusPhotoKey } = require('./_objectPaths.js')
 //   /news/{uuid}.{ext}
 //   /user/avatar/{openid}.{ext}
 //   /medical/{catId}/{uuid}.{ext}
+//   /sticker/{catId}/{uuid}.{ext}（表情包，5MB 上限）
 //   /mpcode/{cat_id}.jpg（云函数内部调用）
 const VALID_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'mp4'])
 const SEG_RE = /^[A-Za-z0-9_.\-\u4e00-\u9fa5]+$/
@@ -56,7 +57,7 @@ module.exports = async (ctx) => {
     }
   }
   if (!internal) {
-    const knownPrefix = ['news/', 'mpcode/', 'friendlink/', 'achievement/', 'badgeDef/', 'campus/', 'medical/', 'user/', 'compressed/', 'newcat/'].some(prefix => fileName.startsWith('/' + prefix))
+    const knownPrefix = ['news/', 'mpcode/', 'friendlink/', 'achievement/', 'badgeDef/', 'campus/', 'medical/', 'user/', 'compressed/', 'newcat/', 'sticker/'].some(prefix => fileName.startsWith('/' + prefix))
     if (!knownPrefix && !isCampusPhotoKey(fileName.slice(1), await getCampuses(ctx))) {
       // 把真实收到的路径带回客户端：这类拒绝以前只回一句「forbidden」，排查时看不到到底传了什么
       console.log('[getURL] forbidden path: ' + fileName)
@@ -87,7 +88,8 @@ module.exports = async (ctx) => {
   const policy = client.newPostPolicy()
   policy.setBucket(bucket)
   policy.setKey(fileName)
-  policy.setContentLengthRange(1, 10 * 1024 * 1024)
+  // 表情包限 5MB（与 stickerBoard 前端一致），其他上传维持 10MB
+  policy.setContentLengthRange(1, fileName.startsWith('/sticker/') ? 5 * 1024 * 1024 : 10 * 1024 * 1024)
   // 凭证有效期从 10 天收紧到 30 分钟，缩小泄露后的可利用窗口
   policy.setExpires(new Date(Date.now() + 30 * 60 * 1000))
 

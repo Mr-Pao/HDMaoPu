@@ -4,7 +4,9 @@
     "badgeModal": "/components/badgeModal/badgeModal",
     "popup": "/components/popup/popup",
     "achievement-unlock": "/components/achievementUnlock/achievementUnlock",
-    "popup-header": "/components/popupHeader/popupHeader"
+    "popup-header": "/components/popupHeader/popupHeader",
+    "poster": "/components/poster/poster",
+    "stickerBoard": "/components/stickerBoard/stickerBoard"
   },
   "navigationBarTitleText": "猫猫详情",
   "navigationStyle": "custom",

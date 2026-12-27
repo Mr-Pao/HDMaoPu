@@ -42,6 +42,32 @@ function hasPhotoManagerField(data) {
     return Object.keys(data).some(k => PHOTO_MANAGER_FIELDS.includes(k) || k.startsWith('photo_count'))
 }
 
+// sticker 先审后发：普通用户上传时由服务端强制 verified=false，
+// 审核态（verified / check_time / manager_openid）只允许 manager>=1（与 checkPhotos 的审核等级一致）改。
+const STICKER_MANAGER_FIELDS = ['verified', 'check_time', 'manager_openid']
+function hasStickerManagerField(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return false
+    return Object.keys(data).some(k => STICKER_MANAGER_FIELDS.includes(k))
+}
+
+// 表情包地址必须位于本猫专属 COS 目录 /sticker/{catId}/ 下且为静态图，
+// 防止借审核删除他人文件、或用外链冒充上传结果。
+function isStickerUrlForCat(url, catId) {
+    if (typeof url !== 'string' || typeof catId !== 'string' || !catId) return false
+    try {
+        const parsed = new URL(url)
+        if (parsed.protocol !== 'https:') return false
+        const path = decodeURIComponent(parsed.pathname)
+        const prefix = `/sticker/${catId}/`
+        if (!path.startsWith(prefix)) return false
+        const name = path.slice(prefix.length)
+        return !!name && !name.includes('/') && !name.includes('..')
+            && /\.(jpg|jpeg|png|webp)$/i.test(name)
+    } catch (error) {
+        return false
+    }
+}
+
 // 给申请里的猫际关系补一条「猫名快照」给审核页看。
 // 名字只信库里的：申请里的文字直接影响审核判断，不能让申请人自己写一只猫叫什么。
 // 查不到的关系（猫已删 / id 是编的）直接丢掉，免得审核页出现「和 ??? 是朋友」。
@@ -79,6 +105,7 @@ const permissionNeed = {
         "reward": 3,
         "science": 3,
         "setting": 3,
+        "sticker": 0,
         "user": 99,
         "vaccine": 2,
     },
@@ -98,6 +125,7 @@ const permissionNeed = {
         "reward": 1,
         "science": 1,
         "setting": 99,
+        "sticker": 1,
         "user": 1,
         "vaccine": 2,
     },
@@ -117,6 +145,7 @@ const permissionNeed = {
         "reward": 99,
         "science": 99,
         "setting": 99,
+        "sticker": 1,
         "user": 99,
         "vaccine": 2,
     },
@@ -171,7 +200,8 @@ const permissionAuthor = {
         "user": true,
     },
     "remove": {
-        "comment": true
+        "comment": true,
+        "sticker": true
     },
     "set": {},
     "inc": {},
@@ -232,6 +262,15 @@ module.exports = async (ctx) => {
         }
     }
 
+    // sticker 只允许改审核字段，且审核态必须 manager>=1（普通用户不能把 verified 改成 true）
+    if (collection === 'sticker' && operation === 'update') {
+        data = pick(data || {}, STICKER_MANAGER_FIELDS);
+        if (hasStickerManagerField(data)
+            && !(await isManagerHandler(createInternalCtx(ctx, { openid, req: 1 })))) {
+            return { errMsg: 'not a manager', ok: false };
+        }
+    }
+
     if (collection === 'user' && operation === 'update') {
         return updateUser(ctx, data || {}, item_id);
     }
@@ -269,6 +308,15 @@ module.exports = async (ctx) => {
             data = pick(data, ['cat_id', 'photo_id', 'content', 'paper_color']);
             data.user_openid = openid;
             data.needVerify = true;
+        }
+        if (collection === 'sticker') {
+            data = pick(data, ['cat_id', 'url']);
+            data.verified = false;
+            if (!isStickerUrlForCat(data.url, data.cat_id)) {
+                return { ok: false, errMsg: 'invalid sticker url' };
+            }
+            const { result: dupSticker } = await ctx.cloud.db.collection('sticker').findOne({ url: data.url });
+            if (dupSticker) return { ok: false, errMsg: 'sticker already exists' };
         }
         // 新猫申请：用户只能填内容字段，审核状态一律由服务端起始化为 pending，
         // 通过/驳回只走 newCatOp（那边会同时建 cat 和 photo）
@@ -389,6 +437,18 @@ module.exports = async (ctx) => {
         }
         if (collection == "news") {  // 删除公告关联的图片和封面
             await delete_photo_for_news(item_id);
+        }
+        if (collection === 'sticker') {  // 删除表情包时一并清理本猫 /sticker/{catId}/ 下的 COS 文件
+            try {
+                const { result: sticker } = await ctx.cloud.db.collection('sticker').findOne({ _id: item_id });
+                if (sticker && isStickerUrlForCat(sticker.url, sticker.cat_id)) {
+                    const cleanup = await deleteCosFilesHandler(createInternalCtx(ctx, { photoUrls: [sticker.url] }));
+                    const failed = ((cleanup && cleanup.results) || []).find(r => !r.success);
+                    if (failed) console.warn('[curdOp] sticker COS cleanup failed:', failed.error);
+                }
+            } catch (err) {
+                console.warn('[curdOp] sticker COS cleanup error:', err && err.message);
+            }
         }
         return await ctx.cloud.db.collection(collection).deleteOne({ _id: item_id });
     }
