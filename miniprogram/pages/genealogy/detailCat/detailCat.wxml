@@ -97,9 +97,9 @@
         </view>
         <view class="content-card card profile-card">
           <view class="profile-grid">
-            <view class="profile-row">
+            <view class="profile-row" wx:if="{{cat.nickname}}">
               <text class="profile-label">{{text_cfg.detail_cat.label_nickname}}</text>
-              <text class="profile-value {{cat.nickname ? '' : 'is-empty'}}">{{cat.nickname || '-'}}</text>
+              <text class="profile-value">{{cat.nickname}}</text>
             </view>
             <view class="profile-row">
               <text class="profile-label">花色</text>
@@ -186,7 +186,7 @@
               <view class="medical-summary-meta">
                 <view class="iconfont icon-check medical-summary-check"></view>
                 <text class="tag medical-type-tag recent">{{medicalTimeline[0].typeName}}</text>
-                <text class="medical-summary-title">{{medicalTimeline[0].title}}</text>
+                <text class="medical-summary-title" wx:if="{{medicalTimeline[0].title && medicalTimeline[0].title !== medicalTimeline[0].typeName}}">{{medicalTimeline[0].title}}</text>
                 <text class="medical-summary-date">{{medicalTimeline[0].record_date_formatted}}</text>
               </view>
             </view>

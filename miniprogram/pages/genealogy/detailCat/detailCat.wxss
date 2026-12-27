@@ -155,7 +155,7 @@ page {
   z-index: 1;
   margin-top: -255rpx;
   padding: 0 var(--space-lg) 35rpx;
-  background: linear-gradient(to bottom, transparent, rgba(247, 246, 244, 0.78) 110rpx, var(--color-gray-light) 240rpx);
+  background: linear-gradient(to bottom, transparent, rgba(247, 246, 244, 0.62) 130rpx, var(--color-gray-light) 255rpx);
 }
 .hero-head {
   display: flex;
@@ -493,7 +493,9 @@ page {
 /* 猫友评分压缩成一行：标签、星星、分数、条数、展开按钮 */
 .profile-rating {
   align-items: center;
-  gap: 12rpx;
+  flex-wrap: wrap;
+  gap: 12rpx 12rpx;
+  row-gap: 8rpx;
   min-height: 52rpx;
   padding: 8rpx 0;
 }
@@ -503,6 +505,7 @@ page {
 }
 .profile-card .stars {
   align-items: center;
+  flex-shrink: 0;
   width: auto;
   height: 28rpx;
   gap: 4rpx;
@@ -530,6 +533,8 @@ page {
   text-align: left;
 }
 .profile-rating-count {
+  flex-shrink: 0;
+  white-space: nowrap;
   color: var(--color-text-muted);
   font-size: 22rpx;
   line-height: 28rpx;
