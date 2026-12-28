@@ -65,7 +65,7 @@ Component({
           wx.showToast({ title: '还没有照片，先拍一张吧', icon: 'none' });
           return;
         }
-        const [info, codeUrl] = await Promise.all([this.buildInfo(cat), generateMpCode(cat)]);
+        const [info, codeUrl] = await Promise.all([this.buildInfo(cat), this.mpCodeOf(cat)]);
         if (task !== this._task) return;
         this._info = info;
         this._codeUrl = codeUrl;
@@ -79,6 +79,18 @@ Component({
         if (task !== this._task) return;
         this.close();
         wx.showToast({ title: '生成失败，稍后再试', icon: 'none' });
+      }
+    },
+
+    // 小程序码拿不到不阻塞出图：返回空串，卡片改用无码占位
+    // （本地 getMpCode 受微信侧「个人主体未认证」等限制可能失败）
+    async mpCodeOf(cat) {
+      try {
+        const url = await generateMpCode(cat, true);
+        return typeof url === 'string' ? url : '';
+      } catch (err) {
+        console.warn('[喵ID] 小程序码获取失败，卡片不带码', err);
+        return '';
       }
     },
 
@@ -115,7 +127,7 @@ Component({
       const photos = cat.photo_count_total || 0;
       const { genealogy, detail_cat } = config.text;
       const adopt = config.cat_status_adopt[cat.adopt];
-      const rating = cat.rating && cat.rating.count && cat.rating.scores ? cat.rating : null;
+      const rating = cat.rating && cat.rating.count && cat.rating.dimAvg ? cat.rating : null;
       return {
         seed: cat._id,
         no,
@@ -131,9 +143,10 @@ Component({
         facts: [cat.colour, cat.area].filter(Boolean).join('　'),
         trait: (habit || traits).split(/[，。、；！\s]+/).filter(Boolean).slice(0, 2).join('，'),
         intro: [traits, habit].filter(Boolean).map(t => t.replace(/\s*\n+\s*/g, '，').replace(/\s+/g, ' ').replace(/[，。！；\s]+$/, '') + '。').join(''),
+        // 本地 rating：dimAvg 是各维度平均分，scores 是「综合分=N 的票数」不能当维度分用
         rating: rating && {
           avg: rating.avgScoreDisp || Number(rating.avgScore || 0).toFixed(1),
-          list: convertRatingList(rating.scores).sort((a, b) => (a.key < b.key ? -1 : 1)),
+          list: convertRatingList(rating.dimAvg).sort((a, b) => (a.key < b.key ? -1 : 1)),
         },
         photos,
         notes,
@@ -177,7 +190,12 @@ Component({
       const photo = this._photos[this._index];
       const [photoFile, codeFile, photographer] = await Promise.all([
         this.photoFile(photo),
-        this.localFile(this._codeUrl),
+        this._codeUrl
+          ? this.localFile(this._codeUrl).catch(err => {
+              console.warn('[喵ID] 小程序码加载失败，卡片不带码', err);
+              return '';
+            })
+          : Promise.resolve(''),
         this.photographerOf(photo),
       ]);
       const credit = photographer && config.text.genealogy.photo_by_tip + photographer;
@@ -215,18 +233,23 @@ Component({
         const canvas = await this.getCanvas();
         const images = {};
         await Promise.all(Object.keys(files).map(async key => {
+          if (!files[key]) return;
           images[key] = await this.loadImage(canvas, files[key]);
         }));
         drawCard(canvas, side, info, images);
-        const { tempFilePath } = await wx.canvasToTempFilePath({
-          canvas,
-          x: 0,
-          y: 0,
-          width: canvas.width,
-          height: canvas.height,
-          destWidth: canvas.width,
-          destHeight: canvas.height,
-          fileType: 'png',
+        const { tempFilePath } = await new Promise((resolve, reject) => {
+          wx.canvasToTempFilePath({
+            canvas,
+            x: 0,
+            y: 0,
+            width: canvas.width,
+            height: canvas.height,
+            destWidth: canvas.width,
+            destHeight: canvas.height,
+            fileType: 'png',
+            success: resolve,
+            fail: reject,
+          }, this);
         });
         return tempFilePath;
       });

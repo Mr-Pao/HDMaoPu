@@ -2,7 +2,8 @@ import api from "./cloudApi";
 import { signCosUrl } from "../utils/common";
 
 // 生成小程序码
-async function generateMpCode(cat) {
+// silent：不弹「生成小程序码失败」toast（喵 ID 卡自己有降级，不打扰用户）
+async function generateMpCode(cat, silent) {
     // 如果有就不用再生成了
     if (cat.mpcode) {
         return cat.mpcode;
@@ -16,14 +17,20 @@ async function generateMpCode(cat) {
             page: 'pages/genealogy/genealogy',
             width: 500,
         });
+        // 云函数失败时会返回 { ok: false, errMsg }，不是字符串，不能拿去签名
+        if (typeof res !== 'string' || !res) {
+            throw new Error((res && res.errMsg) || '生成小程序码失败');
+        }
         res = await signCosUrl(res);
         cat.mpcode = res;
         return cat.mpcode;
     } catch (err) {
-        wx.showToast({
-            title: '生成小程序码失败',
-            icon: 'none'
-        });
+        if (!silent) {
+            wx.showToast({
+                title: '生成小程序码失败',
+                icon: 'none'
+            });
+        }
         throw err;
     }
 }

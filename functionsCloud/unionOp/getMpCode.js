@@ -1,16 +1,21 @@
 const { createInternalCtx } = require('./_helper.js')
 const getAccessTokenHandler = require('./getAccessToken.js')
 const getURLHandler = require('./getURL.js')
-const isManagerHandler = require('./isManager.js')
 
 module.exports = async (ctx) => {
-  // 生成小程序码会消耗 access_token 并写猫的记录，只有 manager>=2 能调用
-  const isManager = await isManagerHandler(createInternalCtx(ctx, {
-    openid: ctx.args.openid,
-    req: 2
-  }))
-  if (!isManager) {
-    return { ok: false, errMsg: 'not a manager' }
+  // 详情页喵 ID 卡对所有登录用户开放，所以这里不再限定管理员；
+  // 成本可控：每只猫只在第一次请求时调微信接口生成，之后直接返回猫记录里的 mpcode
+  const openid = ctx.openid || ctx.args.openid
+  if (!openid) {
+    return { ok: false, errMsg: 'not logged in' }
+  }
+  if (ctx.args._id) {
+    try {
+      const { result: cat } = await ctx.cloud.db.collection('cat').findOne({ _id: ctx.args._id })
+      if (cat && cat.mpcode) return cat.mpcode
+    } catch (e) {
+      // 查询失败就当没有码，继续走生成
+    }
   }
 
   const axios = require('axios');

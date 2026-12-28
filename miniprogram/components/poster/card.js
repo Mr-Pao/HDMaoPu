@@ -185,6 +185,26 @@ function statusTag(g, value, look, x, baseline) {
   text(g, value, x + 12, baseline - 1, 18, { weight: 500, color: look.tagText });
 }
 
+// 小程序码拿不到时的占位：浅绿圆底 + 深绿爪印，和深绿主题配套
+function codePlaceholder(g, x, y, r) {
+  g.save();
+  g.beginPath();
+  g.arc(x, y, r, 0, Math.PI * 2);
+  g.closePath();
+  g.fillStyle = color.accentLight;
+  g.fill();
+  g.fillStyle = color.accent;
+  [[-0.40, -0.22], [-0.14, -0.40], [0.14, -0.40], [0.40, -0.22]].forEach(([dx, dy]) => {
+    g.beginPath();
+    g.ellipse(x + dx * r, y + dy * r, r * 0.135, r * 0.17, 0, 0, Math.PI * 2);
+    g.fill();
+  });
+  g.beginPath();
+  g.ellipse(x, y + r * 0.16, r * 0.34, r * 0.26, 0, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+}
+
 // 裁成正圆的小程序码，深色卡上也有白底
 function codeImage(g, image, x, y, r) {
   g.save();
@@ -235,7 +255,8 @@ function drawFront(g, scale, info, look, photo, code) {
   const factsW = clippedText(g, info.facts, 60, cardY + 118, 21, 360 - tagW, { weight: 500, color: look.text });
   if (info.tag) statusTag(g, info.tag, look, 60 + factsW + 14, cardY + 118);
   clippedText(g, info.trait, 60, cardY + 152, 20, 360, { color: look.sub });
-  codeImage(g, code, 500, cardY + 82, 54);
+  if (code) codeImage(g, code, 500, cardY + 82, 54);
+  else codePlaceholder(g, 500, cardY + 82, 54);
   text(g, info.appName, 500, cardY + 162, 15, { weight: 500, color: look.sub, align: 'center' });
 }
 
