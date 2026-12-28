@@ -12,19 +12,7 @@ Page({
     online_time: "",
     update_log: [
       {
-        version: "v5.3.3",
-        content: [
-          "修复关系图谱不显示新添加的关系"
-        ],
-        time: "2026/12/28"
-      }, {
-        version: "v5.3.2",
-        content: [
-          "修复添加猫咪关系误报冲突"
-        ],
-        time: "2026/12/28"
-      }, {
-        version: "v5.3.1",
+        version: "v5.3.0",
         content: [
           "详情页视觉焕新",
           "新增喵 ID 卡",
