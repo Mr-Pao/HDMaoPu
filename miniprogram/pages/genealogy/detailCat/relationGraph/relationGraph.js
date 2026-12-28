@@ -97,8 +97,8 @@ Page({
   // 初始化算法
   async initGraph() {
     try {
-      // 1) 加载中心猫
-      const center = await getCatItem(this.jsData.cat_id);
+      // 1) 加载中心猫（图谱必须反映最新关系，绕过本地缓存）
+      const center = await getCatItem(this.jsData.cat_id, { nocache: true });
       const centerAvatar = await getAvatar(this.jsData.cat_id);
       this.jsData.centerCat = center;
 
@@ -131,7 +131,7 @@ Page({
 
       const ids = relations.map(r => r.cat_id);
       const [firstCats, firstAvatars] = await Promise.all([
-        getCatItemMulti(ids),
+        getCatItemMulti(ids, { nocache: true }),
         getAvatar(ids)
       ]);
 
@@ -628,7 +628,7 @@ Page({
 
     const childIds = raw.map(r => r.cat_id);
     const [childCats, childAvatars] = await Promise.all([
-      getCatItemMulti(childIds),
+      getCatItemMulti(childIds, { nocache: true }),
       getAvatar(childIds)
     ]);
 

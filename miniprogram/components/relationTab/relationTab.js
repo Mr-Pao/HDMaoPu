@@ -1,7 +1,15 @@
 import { confirmDiscard } from "../../utils/popup";
 import { getAvatar, getCatItemMulti } from "../../utils/cat";
+import { removeCacheItem } from "../../utils/cache";
 import api from "../../utils/cloudApi";
 const app = getApp();
+
+// 清除本地 cat 详情缓存（getCatItem 写入的 cat-item-*，否则图谱等页面 6 分钟内仍读旧 relations）
+function clearCatItemCache(ids) {
+  (ids || []).forEach(id => {
+    if (id) removeCacheItem(`cat-item-${id}`);
+  });
+}
 
 // 添加全局缓存
 const globalRelationsCache = {};
@@ -102,6 +110,7 @@ Component({
           // 清除双方缓存，确保再次打开两只猫均为最新
           if (globalRelationsCache && sourceId) delete globalRelationsCache[sourceId];
           if (globalRelationsCache && targetId) delete globalRelationsCache[targetId];
+          clearCatItemCache([sourceId, targetId]);
           await this.loadRelations();
           wx.showToast({ title: successTitle });
           return true;
@@ -412,6 +421,7 @@ Component({
                     delete globalRelationsCache[oldTargetId];
                   }
                 }
+                clearCatItemCache([cat && cat._id, newTargetId, oldTargetId]);
                 await this.loadRelations('编辑中...');
                 wx.showToast({ title: '编辑成功' });
               } else {
@@ -635,6 +645,7 @@ Component({
 
         // 清除缓存，强制重新加载
         delete globalRelationsCache[cat._id];
+        clearCatItemCache([cat._id]);
         // 重新加载最新数据
         await this.loadRelations();
 
