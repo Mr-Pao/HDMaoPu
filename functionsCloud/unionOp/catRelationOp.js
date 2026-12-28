@@ -141,22 +141,24 @@ module.exports = async (ctx) => {
     }
 
     // 乐观锁：关系数组整体写回前必须确认版本未变化，避免并发编辑互相覆盖。
-    const sourceVersion = sourceCat.relationVersion || 0
-    const targetVersion = targetCat.relationVersion || 0
+    // 老数据没有 relationVersion 字段，须按「字段不存在」匹配，否则用 0 比较永远不命中，误报冲突。
+    const sourceVersion = typeof sourceCat.relationVersion === 'number' ? sourceCat.relationVersion : null
+    const targetVersion = typeof targetCat.relationVersion === 'number' ? targetCat.relationVersion : null
+    const versionCond = (v) => (v === null ? { $exists: false } : v)
     const { result: sourceClaim } = await db.collection('cat').updateOne(
-      { _id: sourceCat._id, relationVersion: sourceVersion },
+      { _id: sourceCat._id, relationVersion: versionCond(sourceVersion) },
       { $set: { relations: sourceRelNew }, $inc: { relationVersion: 1 } }
     )
     if (!sourceClaim || !sourceClaim.matchedCount) return { result: false, msg: '关系已被其他编辑修改，请刷新重试' }
     try {
       const { result: targetClaim } = await db.collection('cat').updateOne(
-        { _id: targetCat._id, relationVersion: targetVersion },
+        { _id: targetCat._id, relationVersion: versionCond(targetVersion) },
         { $set: { relations: targetRelNew }, $inc: { relationVersion: 1 } }
       )
       if (!targetClaim || !targetClaim.matchedCount) throw new Error('target relation version changed')
     } catch (err2) {
       await db.collection('cat').updateOne(
-        { _id: sourceCat._id, relationVersion: sourceVersion + 1 },
+        { _id: sourceCat._id, relationVersion: (sourceVersion || 0) + 1 },
         { $set: { relations: sourceRelOrig }, $inc: { relationVersion: 1 } }
       )
       return { result: false, msg: '关系冲突，已回滚，请刷新重试' }

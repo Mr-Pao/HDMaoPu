@@ -12,6 +12,12 @@ Page({
     online_time: "",
     update_log: [
       {
+        version: "v5.3.2",
+        content: [
+          "修复添加猫咪关系误报冲突"
+        ],
+        time: "2026/12/28"
+      }, {
         version: "v5.3.1",
         content: [
           "详情页视觉焕新",
