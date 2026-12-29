@@ -220,7 +220,7 @@
         <!-- 性格一行（优先性格标签，老数据退回特征描述） -->
         <view class='row-trait-line {{item.trait_line ? "" : "row-trait-line--empty"}}'>{{item.trait_line || text_cfg.genealogy.traits_empty_tip}}</view>
         <!-- 三个计数：照片 → 点赞 → 便利贴（顺序与详情页一致） -->
-        <view class='row-nums'>
+        <view class='row-nums' wx:if='{{!auditMode}}'>
           <text class='row-num'><text class='iconfont icon-photo row-num-ic'></text>{{item.photo_count_total || 0}}<text class='row-num-k'>照片</text></text>
           <text class='row-sep'>|</text>
           <text class='row-num'><text class='iconfont icon-heart row-num-ic'></text>{{item.like_count || 0}}<text class='row-num-k'>点赞</text></text>
