@@ -54,7 +54,7 @@
       </view>
 
       <view class="hero-tags">
-        <view class="cat-status-rows" aria-label="{{cs.label(cs.list(cat, 'detail', text_cfg, adopt_desc))}}">
+        <view class="cat-status-rows" wx:if="{{!auditMode}}" aria-label="{{cs.label(cs.list(cat, 'detail', text_cfg, adopt_desc))}}">
           <view wx:for="{{cs.rows(cat, 'detail', text_cfg, adopt_desc)}}" wx:for-item="row" wx:key="key"
                 class="cat-status-list cat-status-joined">
             <view wx:for="{{row.items}}" wx:for-item="status" wx:key="key"

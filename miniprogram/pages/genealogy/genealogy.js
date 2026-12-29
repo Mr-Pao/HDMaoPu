@@ -353,8 +353,9 @@ Page({
     } catch (e) {
       console.warn('读取审核模式失败:', e);
     }
+    // 简便审核模式同时隐藏拍照识猫入口与卡片上的猫咪状态标签
     const showRecognize = settings && settings.showRecognizeBtn === true && !auditMode;
-    this.setData({ showRecognize: !!showRecognize });
+    this.setData({ showRecognize: !!showRecognize, auditMode });
   },
 
   // 首页入口：科普（五类内容已在同一页，不再带分类参数）
