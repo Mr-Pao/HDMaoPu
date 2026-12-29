@@ -26,7 +26,7 @@
       <block wx:if="{{cat.photo && cat.photo.length}}">
         <swiper-item class="best-photo" wx:for='{{cat.photo}}' wx:key="_id" bindtap='bindTapPhoto' data-index="{{item.index}}" data-kind='best'>
           <image bindload='bindImageLoaded' mode='aspectFill' src='{{th.thumb(item.photo_compressed || item.photo_id, 1080, thumbOn)}}'></image>
-          <view class="hero-like" wx:if="{{item.like_count}}">
+          <view class="hero-like" wx:if="{{item.like_count && !auditMode}}">
             <view class="iconfont icon-heart-filled"></view>
             <text>{{item.like_count}}</text>
           </view>
@@ -66,7 +66,7 @@
           <text>{{(cat.campus + cat.area) || '-'}}</text>
         </view>
         <!-- 照片 → 热度 → 便利贴：沿用本地首页卡片同源的热度与计数，不额外读 follow_count -->
-        <view class="hero-tag-stats">
+        <view class="hero-tag-stats" wx:if="{{!auditMode}}">
           <view class="hero-tag-stat" bindtap="showPopTip" data-tip="{{text_cfg.detail_cat.popularity_tip}}" wx:if="{{cat.popularity != undefined}}">
             <view class="iconfont icon-fire"></view>
             <text>{{hot}}</text>
@@ -271,7 +271,7 @@
       <image class='avatar' mode='aspectFill' src='{{th.thumb(cat.avatar.photo_compressed || cat.avatar.photo_id, 200, thumbOn)}}'></image>
       <view class='name-and-count'>
         <view class='name'>{{cat.name}}的相册</view>
-        <view class='count'>共{{albumMax}}张照片</view>
+        <view class='count' wx:if="{{!auditMode}}">共{{albumMax}}张照片</view>
       </view>
 
       <view class='sort-button'>
@@ -293,7 +293,7 @@
         </view>
         <view class="album-image" wx:for="{{albumBlock.photos}}" wx:key="_id" bindtap='bindTapPhoto' data-index="{{item.index}}" data-kind='album'>
           <image mode='aspectFill' class="alb-image" lazy-load='true' src='{{th.thumb(item.photo_compressed || item.photo_id, 400, thumbOn)}}'></image>
-          <view class="like-count" wx:if="{{item.like_count}}">
+          <view class="like-count" wx:if="{{item.like_count && !auditMode}}">
             <image class="like-logo small" mode='aspectFill' src="/pages/public/images/button/heart.png"></image>
             <text>{{item.like_count}}</text>
           </view>
