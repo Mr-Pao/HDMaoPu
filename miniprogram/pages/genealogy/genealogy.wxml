@@ -207,7 +207,7 @@
           <view class='row-tags' wx:if='{{!auditMode && (item.sterilized || item.adopt === 1 || item.adopt === 2 || item.to_star || item.missing)}}'>
             <view class='row-tag row-tag--{{t.tone}}' wx:for='{{cs.list(item, "list", text_cfg, adopt_desc)}}' wx:for-item='t' wx:key='key'>{{t.text}}</view>
           </view>
-          <view class='row-hot' wx:if='{{item.popularity != undefined}}'>
+          <view class='row-hot' wx:if='{{!auditMode && item.popularity != undefined}}'>
             <text class='iconfont icon-fire row-hot-ic'></text>
             <text class='row-hot-v'>{{item.hot}}</text>
           </view>

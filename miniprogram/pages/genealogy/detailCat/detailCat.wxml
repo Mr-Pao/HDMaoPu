@@ -153,7 +153,7 @@
           </view>
 
           <view class="profile-rating-detail" wx:if="{{showDetailRating}}">
-            <view class="profile-rating-total">共{{cat.rating.count || 0}}条评分</view>
+            <view class="profile-rating-total" wx:if="{{!auditMode}}">共{{cat.rating.count || 0}}条评分</view>
             <canvas type="2d" id="rating-radar" class="rating-radar"></canvas>
             <view class="rating-radar-empty" wx:if="{{cat.rating.count === 0}}">暂无评分，快来当第一个～</view>
             <view class="profile-rating-row" wx:for="{{cat.rating.catRatings}}" wx:key="name" wx:for-item="x" wx:for-index="i" bind:tap="bindDetailRating">

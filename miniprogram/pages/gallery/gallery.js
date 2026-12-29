@@ -1,6 +1,7 @@
 import { signCosUrl } from "../../utils/common";
 import { getCatItemMulti } from "../../utils/cat";
 import { likeCheck, likeAdd } from "../../utils/inter";
+import { isAuditModeOn } from "../../utils/user";
 import config from "../../config";
 
 const app = getApp();
@@ -92,11 +93,17 @@ Page({
     statusBarHeight: 20,
     text_cfg: config.text,
     adopt_desc: config.cat_status_adopt,
+    // 简便审核模式：隐藏状态胶囊、照片数与点赞数
+    auditMode: false,
     viewer: { show: false, url: '', brief: null, credit: '', id: '', likes: 0, liked: false },
   },
   onShow: function () {
     // 从别页返回时把浮层收掉，别让上一张还停在屏幕上
     if (this.data.viewer.show) this.closeViewer();
+    // 简便审核模式：隐藏状态胶囊、照片数与点赞数
+    isAuditModeOn().then(v => {
+      if (v !== this.data.auditMode) this.setData({ auditMode: v });
+    }).catch(e => console.warn('[gallery] isAuditModeOn failed:', e));
   },
   // 现在是从「关于」navigateTo 进来的，没有 tabBar 也没有系统标题栏，得自己给返回口；
   // 万一是从旧分享卡片直接进来的（页面栈只有一层），退回关于页

@@ -95,7 +95,7 @@
             <image class="pc-gender" mode="aspectFill" wx:if="{{viewer.brief.gender === '母'}}" src="/pages/public/images/card/card/female.png"></image>
           </view>
           <view class="pc-chips">
-            <view class="cat-status-rows" wx:if="{{cs.list(viewer.brief.cat, 'list', text_cfg, adopt_desc).length}}">
+            <view class="cat-status-rows" wx:if="{{!auditMode && cs.list(viewer.brief.cat, 'list', text_cfg, adopt_desc).length}}">
               <view wx:for="{{cs.rows(viewer.brief.cat, 'list', text_cfg, adopt_desc)}}" wx:for-item="row" wx:key="key"
                     class="cat-status-list cat-status-joined">
                 <view wx:for="{{row.items}}" wx:for-item="st" wx:key="key"
@@ -117,7 +117,7 @@
             </view>
             <text class="pc-score">{{viewer.brief.score}}</text>
           </view>
-          <text class="pc-count" wx:if="{{viewer.brief.photos}}">共 {{viewer.brief.photos}} 张</text>
+          <text class="pc-count" wx:if="{{viewer.brief.photos && !auditMode}}">共 {{viewer.brief.photos}} 张</text>
         </view>
         <text class="pc-note" wx:else>这张照片还没挂到猫咪档案上</text>
       </view>
@@ -126,7 +126,7 @@
     <view slot="footer" class="pc-actions">
       <view class="pc-like {{viewer.liked ? 'on' : ''}}" hover-class="pc-hover" hover-stay-time="80" bindtap="likePhoto" aria-role="button" aria-label="{{viewer.liked ? '已赞' : '点赞这张照片'}}">
         <text class="iconfont {{viewer.liked ? 'icon-heart-filled' : 'icon-heart'}}"></text>
-        <text class="pc-like-num" wx:if="{{viewer.likes > 0}}">{{viewer.likes}}</text>
+        <text class="pc-like-num" wx:if="{{viewer.likes > 0 && !auditMode}}">{{viewer.likes}}</text>
       </view>
       <view class="pc-go" hover-class="pc-hover" hover-stay-time="80" wx:if="{{viewer.brief.cat_id}}" bindtap="toCatDetail">进猫咪主页</view>
       <view class="pc-go ghost" hover-class="pc-hover" hover-stay-time="80" wx:else bindtap="closeViewer">关闭</view>
