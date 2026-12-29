@@ -1,6 +1,7 @@
 import { getGlobalSettings, getCurrentPath } from "../utils/page";
 import { sleep } from "../utils/utils";
 import { getVisibleTabOrder, ALL_TABS } from "../utils/tabBar";
+import { isAuditModeOn } from "../utils/user";
 import tab from "./tab";
 
 function getTabBarList() {
@@ -113,8 +114,12 @@ Component({
     // 拍照识猫入口的开关，口径与首页一致：后台没开就不显示
     async loadCam() {
       try {
-        const settings = await getGlobalSettings("recognize");
-        this.setData({ showCam: !!(settings && settings.showRecognizeBtn === true) });
+        const [settings, auditMode] = await Promise.all([
+          getGlobalSettings("recognize"),
+          isAuditModeOn().catch(() => false),
+        ]);
+        // 简便审核模式隐藏拍照识猫圆钮
+        this.setData({ showCam: !!(settings && settings.showRecognizeBtn === true) && !auditMode });
       } catch (err) {
         console.error("[custom-tab-bar] 读取识猫开关失败", err);
       }

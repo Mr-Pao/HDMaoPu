@@ -15,7 +15,7 @@ import {
 import cache from "../../utils/cache";
 import config from "../../config";
 import { loadFilter, getGlobalSettings, showTab, tabBarOnScroll, setTabBarCollapsed } from "../../utils/page";
-import { isManagerAsync, checkCanShowNews } from "../../utils/user";
+import { isManagerAsync, checkCanShowNews, isAuditModeOn } from "../../utils/user";
 import { signCosUrl } from "../../utils/common";
 import { gte } from "../../utils/dateQuery";
 import hotScore from "../../utils/hotScore";
@@ -346,7 +346,14 @@ Page({
       console.warn('读取识别入口设置失败:', e);
       this.recordInitDiag('recognize', e);
     }
-    const showRecognize = settings && settings.showRecognizeBtn === true;
+    // 简便审核模式隐藏拍照识猫入口
+    let auditMode = false;
+    try {
+      auditMode = await isAuditModeOn();
+    } catch (e) {
+      console.warn('读取审核模式失败:', e);
+    }
+    const showRecognize = settings && settings.showRecognizeBtn === true && !auditMode;
     this.setData({ showRecognize: !!showRecognize });
   },
 
