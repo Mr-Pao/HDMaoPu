@@ -46,6 +46,8 @@
 <view class="mine-title">更多服务</view>
 <view class="mine-card service-list">
   <block wx:for="{{services}}" wx:key="key">
+    <!-- 简便审核模式隐藏版本记录（开发团队）入口 -->
+    <block wx:if="{{!(auditMode && item.key === 'devteam')}}">
     <!-- 信息反馈：微信客服会话，必须用 button open-type=contact -->
     <button wx:if="{{item.contact}}" class="service-row service-row-btn" open-type="contact" hover-class="service-row-hover">
       <view class="service-icon iconfont {{item.icon}}"></view>
@@ -63,6 +65,7 @@
       </view>
       <text class="iconfont icon-chevron-right service-arrow"></text>
     </view>
+    </block>
   </block>
 </view>
 
