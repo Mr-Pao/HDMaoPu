@@ -169,8 +169,8 @@
         </view>
       </view>
 
-      <!-- 医疗记录 -->
-      <view class="detail-section" wx:if="{{medicalTimeline.length || is_manager}}">
+      <!-- 医疗记录（简便审核模式隐藏） -->
+      <view class="detail-section" wx:if="{{!auditMode && (medicalTimeline.length || is_manager)}}">
         <view class="card-header">
           <view class="card-title">
             <view class="iconfont icon-report-medical"></view>
@@ -229,11 +229,11 @@
         </view>
       </view>
 
-      <!-- 猫猫表情包（上游组件）：有内容或可上传时自行显示 -->
-      <stickerBoard catId="{{cat._id}}" isManager="{{is_sticker_manager || is_manager}}" />
+      <!-- 猫猫表情包（上游组件）：有内容或可上传时自行显示；简便审核模式隐藏 -->
+      <stickerBoard wx:if="{{!auditMode}}" catId="{{cat._id}}" isManager="{{is_sticker_manager || is_manager}}" />
 
-      <!-- 关系 -->
-      <view class="detail-section" wx:if="{{is_manager || (cat.relations && cat.relations.length)}}">
+      <!-- 关系（简便审核模式隐藏） -->
+      <view class="detail-section" wx:if="{{!auditMode && (is_manager || (cat.relations && cat.relations.length))}}">
         <view class="card-header">
           <view class="card-title">
             <view class="iconfont icon-relation"></view>

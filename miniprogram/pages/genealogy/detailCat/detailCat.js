@@ -14,6 +14,7 @@ import {
   checkCanRating,
   checkCanAdopt,
   isManagerAsync,
+  isAuditModeOn,
   getUser
 } from "../../../utils/user";
 import {
@@ -142,6 +143,9 @@ Page({
     // wxml 里算不了 exp，所以必须在 JS 里算好挂上来；和首页卡片、热力值排序同源。
     hot: 0,
 
+    // 简便审核模式：隐藏医疗记录、表情包、关系等区块
+    auditMode: false,
+
   },
 
   jsData: {
@@ -182,6 +186,11 @@ Page({
     isManagerAsync(1).then(is_sticker_manager => {
       this.setData({ is_sticker_manager });
     }).catch(e => console.warn('isManagerAsync failed:', e));
+
+    // 简便审核模式：隐藏医疗记录、表情包、关系区块（不阻塞加载）
+    isAuditModeOn().then(v => {
+      if (v) this.setData({ auditMode: true });
+    }).catch(e => console.warn('isAuditModeOn failed:', e));
 
     // 本地 2 小时去重，减少无效请求；真正是否加分以服务端限频为准。
     // 缓存只在服务端确认加分后才写，失败时 2 小时内仍可重试。

@@ -8,8 +8,8 @@
 </view>
 
 <!-- 我的：数据看板下方的个人入口卡（头像/昵称/身份 + 个人主页 + 我的关注/上传照片/我的留言）。
-     未登录或取不到用户资料时整卡不渲染（myInfo 为空）。 -->
-<view class="my-card" wx:if="{{myInfo}}">
+     未登录或取不到用户资料时整卡不渲染（myInfo 为空）。简便审核模式整卡隐藏。 -->
+<view class="my-card" wx:if="{{myInfo && !auditMode}}">
   <view class="my-card-head" bindtap="toUserInfo" hover-class="my-card-hover" aria-role="button" aria-label="个人主页">
     <image class="my-avatar" src="{{myInfo.avatarUrl || defaultAvatarUrl}}" mode="aspectFill" />
     <view class="my-card-main">
@@ -34,8 +34,8 @@
   </view>
 </view>
 
-<!-- 个人信息卡片下方：上报新猫快捷按钮（单独一行） -->
-<view class="quick-row">
+<!-- 个人信息卡片下方：上报新猫快捷按钮（单独一行）；简便审核模式隐藏 -->
+<view class="quick-row" wx:if="{{!auditMode}}">
   <view class="quick-btn" hover-class="quick-btn-hover" bindtap="tapQuick" data-key="addcat" aria-role="button" aria-label="上报新猫">
     <view class="quick-icon iconfont icon-circle-plus"></view>
     <text class="quick-label">上报新猫</text>

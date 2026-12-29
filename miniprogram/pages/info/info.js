@@ -1,5 +1,5 @@
 // miniprogram/pages/info/info.js
-import { isManagerAsync, getUser } from "../../utils/user";
+import { isManagerAsync, isAuditModeOn, getUser } from "../../utils/user";
 import { loadFootprintComments } from "../../utils/footprint";
 import { text as text_cfg, mpcode_img, app_version } from "../../config";
 import { showTab, tabBarOnScroll, getNavBottom } from "../../utils/page";
@@ -77,6 +77,8 @@ Page({
     defaultAvatarUrl: "/pages/public/images/info/default_avatar.png",
     myInfo: null,
     myStats: { follows: 0, photos: 0, comments: 0 },
+    // 简便审核模式：隐藏「我的」卡片与上报新猫
+    auditMode: false,
 
     // 「更多服务」列表：有 path 的直接跳页；
     // contact 走 button open-type=contact（微信客服会话）
@@ -245,6 +247,10 @@ Page({
   onShow: async function () {
     // 切换自定义tab
     showTab(this);
+    // 简便审核模式：隐藏「我的」卡片与上报新猫
+    isAuditModeOn().then(v => {
+      if (v !== this.data.auditMode) this.setData({ auditMode: v });
+    }).catch(e => console.warn('[info] isAuditModeOn failed:', e));
     // 获取version
     this.setData({
       version: getApp().globalData.version

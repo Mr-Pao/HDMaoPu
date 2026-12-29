@@ -257,6 +257,19 @@ async function isFuncClosed(funcName) {
   return !isInWhiteList(accessCtrl, user);
 }
 
+// 当前是否处于简便审核模式（口径同 isFuncClosed：版本受控 + auditMode + 非白名单）。
+// 供页面隐藏固定区块（医疗记录/表情包/关系/个人卡片等），不依赖功能清单。
+async function isAuditModeOn() {
+  const accessCtrl = await getGlobalSettings("accessCtrl");
+  if (!accessCtrl) return false;
+  if (!isVersionControlled(accessCtrl)) return false;
+  if (!isAuditMode(accessCtrl)) return false;
+  const whiteList = toList(accessCtrl.whiteList);
+  if (!whiteList.length) return true;
+  const user = await currentUserSafe();
+  return !isInWhiteList(accessCtrl, user);
+}
+
 // 能否上传照片
 async function checkCanUpload() {
   return await _checkFuncEnable(FuncTypes.uploadPhoto);
@@ -407,6 +420,7 @@ module.exports = {
   FuncTypes,
   checkFuncEnable: _checkFuncEnable,
   isFuncClosed,
+  isAuditModeOn,
   isAutoVersionMatch,
   isInWhiteList,
   getUser,
