@@ -137,6 +137,12 @@
       ]
     },
     {
+      "root": "pages/info/annualReport",
+      "pages": [
+        "annualReport"
+      ]
+    },
+    {
       "root": "pages/info/myNewCats",
       "pages": [
         "myNewCats"

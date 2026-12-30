@@ -453,6 +453,15 @@ async function detectiveOp(options) {
   return result;
 }
 
+// 年度吸猫报告：云函数按登录态解析 openid，只返回本人的聚合数据（需登录）
+async function getAnnualReport(options = {}) {
+  const app = getApp();
+  return (await app.cloud.function.invoke('unionOp', {
+    ...options,
+    unionAction: "annualReport",
+  })).result
+}
+
 module.exports = {
   curdOp,
   userOp,
@@ -489,5 +498,6 @@ module.exports = {
   getCurrentUserOpenid,
   signRankList,
   gameOp,
-  detectiveOp
+  detectiveOp,
+  getAnnualReport
 };

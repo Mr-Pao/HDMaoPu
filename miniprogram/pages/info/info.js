@@ -38,6 +38,19 @@ function packImageToTemp(packPath) {
 
 const app = getApp();
 
+// 当前北京年份：年度吸猫报告的年份胶囊、「已看过」本地标记都按它算
+function beijingYear() {
+  return new Date(Date.now() + 8 * 3600 * 1000).getUTCFullYear();
+}
+const ANNUAL_SEEN_KEY = "annualReportSeen:";
+function isAnnualSeen(year) {
+  try {
+    return Number(wx.getStorageSync(ANNUAL_SEEN_KEY + year)) > 0;
+  } catch (e) {
+    return false;
+  }
+}
+
 // 全站统计的短时缓存（5 分钟）：关于页每次 onShow 都重跑 6+ 个 count，数据没必要这么勤
 // 只缓「全站统计」与「管理员待办数」，审核模式、我的卡片、版本号仍每次实时取
 const STATS_TTL = 5 * 60 * 1000;
@@ -85,6 +98,10 @@ Page({
     myStats: { follows: 0, photos: 0, comments: 0 },
     // 简便审核模式：隐藏「我的」卡片与上报新猫
     auditMode: false,
+
+    // 年度吸猫报告入口：年份胶囊 + 未看过红点（看过一次后本机不再提示）
+    annualYear: beijingYear(),
+    annualDot: !isAnnualSeen(beijingYear()),
 
     // 「更多服务」列表：有 path 的直接跳页；
     // contact 走 button open-type=contact（微信客服会话）
@@ -401,11 +418,20 @@ Page({
     wx.navigateTo({ url });
   },
 
-  // 个人信息卡片下方的快捷按钮：上报新猫跳建档页
+  // 个人信息卡片下方的快捷按钮：上报新猫跳建档页；年度吸猫报告跳年度报告分包页
   tapQuick(e) {
     const key = e.currentTarget.dataset.key;
     if (key === "addcat") {
       this.clickbtn({ currentTarget: { dataset: { to: "/pages/genealogy/addCat/addCat" } } });
+      return;
+    }
+    if (key === "annual") {
+      const year = beijingYear();
+      if (this.data.annualDot) {
+        try { wx.setStorageSync(ANNUAL_SEEN_KEY + year, 1); } catch (err) {}
+        this.setData({ annualDot: false });
+      }
+      wx.navigateTo({ url: "/pages/info/annualReport/annualReport" });
     }
   },
 

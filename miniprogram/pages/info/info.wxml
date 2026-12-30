@@ -42,6 +42,15 @@
   </view>
 </view>
 
+<!-- 快捷按钮第二行：年度吸猫报告（限时年度内容，年份胶囊 + 未看过红点）；审核模式同样隐藏 -->
+<view class="quick-row" wx:if="{{!auditMode}}">
+  <view class="quick-btn" hover-class="quick-btn-hover" bindtap="tapQuick" data-key="annual" aria-role="button" aria-label="年度吸猫报告">
+    <view class="quick-icon iconfont icon-paw-print {{annualDot ? 'quick-icon-dot' : ''}}"></view>
+    <text class="quick-label">年度吸猫报告</text>
+    <text class="quick-year">{{annualYear}}</text>
+  </view>
+</view>
+
 <!-- 更多服务：列表行（照设计稿）。有 path 的跳页；信息反馈走微信客服会话 -->
 <view class="mine-title">更多服务</view>
 <view class="mine-card service-list">

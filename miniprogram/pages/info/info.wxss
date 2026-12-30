@@ -535,6 +535,39 @@ page {
   font-size: 38rpx;
   line-height: 1;
 }
+/* 年度吸猫报告：按钮需为年份胶囊提供定位上下文；年份胶囊贴右；未看过时图标右上角小红点 */
+.quick-btn {
+  position: relative;
+}
+.quick-year {
+  position: absolute;
+  right: 24rpx;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background: var(--color-primary-light, #e8f3e6);
+  color: var(--color-primary-text, #0C5F03);
+  font-size: 21rpx;
+  font-weight: 700;
+  letter-spacing: 1rpx;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.quick-icon-dot {
+  position: relative;
+}
+.quick-icon-dot::after {
+  content: "";
+  position: absolute;
+  top: -12rpx;
+  right: -14rpx;
+  width: 14rpx;
+  height: 14rpx;
+  border-radius: 50%;
+  background: var(--color-red, #ff383c);
+  box-shadow: 0 0 0 4rpx var(--color-surface, #ffffff);
+}
 /* 「更多服务」分节标题与卡片（照设计稿） */
 .mine-title {
   margin: 32rpx 4rpx 16rpx;

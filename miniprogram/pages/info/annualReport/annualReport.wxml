@@ -1,0 +1,252 @@
+<view class="page">
+  <!-- 加载中 -->
+  <view class="state" wx:if="{{status === 'loading'}}">
+    <view class="spinner"></view>
+    <text class="state-title">正在整理你的年度报告</text>
+    <text class="state-desc">翻一翻你和小猫们的这一年…</text>
+  </view>
+
+  <!-- 加载失败 -->
+  <view class="state" wx:elif="{{status === 'error'}}">
+    <view class="state-badge">!</view>
+    <text class="state-title">年度报告加载失败</text>
+    <text class="state-desc">网络开了小差，稍后再试一次</text>
+    <view class="state-btn" hover-class="btn-hover" bindtap="loadReport">重新加载</view>
+  </view>
+
+  <!-- 空态：未登录 / 今年还没留下记录 -->
+  <view class="state state-empty" wx:elif="{{empty}}">
+    <view class="empty-ring">
+      <text class="empty-year num">{{year}}</text>
+    </view>
+    <text class="state-title">{{emptyTitle}}</text>
+    <text class="state-desc">{{emptyDesc}}</text>
+    <view class="empty-btn" hover-class="btn-hover" bindtap="goGenealogy">去猫谱看看</view>
+  </view>
+
+  <block wx:else>
+    <!-- ══════════ 屏 1：封面 ══════════ -->
+    <view class="screen cover">
+      <view class="cover-glow"></view>
+      <view class="cover-top">
+        <view class="brand">
+          <view class="brand-dot"></view>
+          <text class="brand-text">笃行猫谱 · {{year}}</text>
+        </view>
+      </view>
+
+      <view class="cover-body">
+        <text class="cover-watermark num">{{year}}</text>
+        <text class="cover-kicker">ANNUAL CAT REPORT</text>
+        <view class="cover-title">
+          <text class="cover-title-line">你的年度</text>
+          <text class="cover-title-line">吸猫报告</text>
+        </view>
+        <view class="cover-lead">
+          <text class="cover-lead-text">{{coverLead}}</text>
+          <text class="cover-lead-num num" wx:if="{{coverHasNum}}">{{coverNum}}</text>
+          <text class="cover-lead-text" wx:if="{{coverHasNum}}">{{coverUnit}}</text>
+        </view>
+        <text class="cover-sub" wx:if="{{coverSub}}">{{coverSub}}</text>
+      </view>
+
+      <view class="cover-art">
+        <view class="cover-art-glow"></view>
+        <view class="paw">
+          <view class="paw-toe paw-toe-1"></view>
+          <view class="paw-toe paw-toe-2"></view>
+          <view class="paw-toe paw-toe-3"></view>
+          <view class="paw-toe paw-toe-4"></view>
+          <view class="paw-pad"></view>
+        </view>
+      </view>
+
+      <view class="cover-scroll">
+        <text class="cover-scroll-text">下滑开启</text>
+        <view class="scroll-arrow"></view>
+      </view>
+    </view>
+
+    <!-- ══════════ 屏 2：数据总览 ══════════ -->
+    <view class="screen paper">
+      <view class="sec-head">
+        <view class="sec-line"></view>
+        <text class="sec-kicker">{{sectionNo.stats}} · 数据总览</text>
+      </view>
+      <view class="sec-title">这一年，你吸了多少猫</view>
+      <view class="sec-sub">遇见的猫为累计数据，其余为 {{year}} 年当年记录。</view>
+
+      <view class="stat-grid">
+        <view class="stat-card {{item.accent}}" wx:for="{{stats}}" wx:key="key">
+          <text class="stat-label">{{item.label}}</text>
+          <view class="stat-value-row">
+            <text class="stat-value num {{item.accent}}">{{item.value}}</text>
+            <text class="stat-unit">{{item.unit}}</text>
+          </view>
+          <text class="stat-hint">{{item.hint}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- ══════════ 屏 3：年度之猫 ══════════ -->
+    <view class="screen mist" wx:if="{{topCat}}">
+      <view class="sec-head">
+        <view class="sec-line"></view>
+        <text class="sec-kicker">{{sectionNo.topCat}} · 年度之猫</text>
+      </view>
+      <view class="sec-title">你最常拍的，是它</view>
+      <view class="sec-sub">{{year}} 年你上传的照片里，它出镜最多。</view>
+
+      <view class="topcat-card" hover-class="card-hover" bindtap="toTopCat">
+        <view class="topcat-media">
+          <image
+            wx:if="{{topCatPic && !topCatPicFailed}}"
+            class="topcat-pic"
+            src="{{topCatPic}}"
+            mode="aspectFill"
+            binderror="onTopCatPicError"
+          />
+          <block wx:else>
+            <view class="topcat-halo"></view>
+            <view class="topcat-fallback">
+              <text class="topcat-initial">{{topCat.initial}}</text>
+            </view>
+          </block>
+          <view class="rank-badge">TOP 1</view>
+        </view>
+        <view class="topcat-body">
+          <view class="topcat-head">
+            <text class="topcat-name">{{topCat.name}}</text>
+            <text class="topcat-no" wx:if="{{topCat.no}}">No.{{topCat.no}}</text>
+          </view>
+          <view class="topcat-count">
+            <text class="topcat-count-lead">今年拍了</text>
+            <text class="topcat-count-num num">{{topCat.count}}</text>
+            <text class="topcat-count-unit">张</text>
+          </view>
+          <text class="topcat-share" wx:if="{{topCat.share}}">占你全年照片的 {{topCat.share}}</text>
+          <view class="topcat-foot">
+            <text class="topcat-link">查看它的主页</text>
+            <view class="topcat-arrow"></view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- ══════════ 屏 4：足迹校区 ══════════ -->
+    <view class="screen paper" wx:if="{{campusList.length}}">
+      <view class="sec-head">
+        <view class="sec-line"></view>
+        <text class="sec-kicker">{{sectionNo.campus}} · 吸猫足迹</text>
+      </view>
+      <view class="sec-title">你常出没在</view>
+      <view class="sec-sub">按 {{year}} 年你上传的照片所属校区统计。</view>
+
+      <view class="campus-list">
+        <view class="campus-row" wx:for="{{campusList}}" wx:key="name">
+          <text class="campus-name">{{item.name}}</text>
+          <view class="campus-track">
+            <view class="campus-fill {{item.top ? 'gold' : ''}}" style="width: {{item.pct}}%"></view>
+          </view>
+          <view class="campus-val">
+            <text class="campus-num num">{{item.count}}</text>
+            <text class="campus-unit"> 张</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="campus-note" wx:if="{{campusNote}}">{{campusNote}}</view>
+    </view>
+
+    <!-- ══════════ 屏 5：吸猫口味 ══════════ -->
+    <view class="screen mist" wx:if="{{colourList.length}}">
+      <view class="sec-head">
+        <view class="sec-line"></view>
+        <text class="sec-kicker">{{sectionNo.colour}} · 吸猫口味</text>
+      </view>
+      <view class="sec-title">原来你偏爱这种小猫</view>
+      <view class="sec-sub">按你在猫谱遇见过的 {{colourTotal}} 只小猫的花色统计（累计）。</view>
+
+      <view class="taste-card">
+        <view class="taste-row" wx:for="{{colourList}}" wx:key="name">
+          <view class="taste-dot" style="background: {{item.color}}"></view>
+          <text class="taste-name">{{item.name}}</text>
+          <view class="taste-track">
+            <view class="taste-fill" style="width: {{item.pct}}%; background: {{item.color}}"></view>
+          </view>
+          <text class="taste-pct num">{{item.pct}}%</text>
+        </view>
+      </view>
+
+      <view class="insight" wx:if="{{insightText}}">
+        <text class="insight-tag">你的吸猫画像</text>
+        <view class="insight-text">{{insightText}}</view>
+      </view>
+    </view>
+
+    <!-- ══════════ 屏 6：月度活跃 ══════════ -->
+    <view class="screen paper" wx:if="{{monthBars.length}}">
+      <view class="sec-head">
+        <view class="sec-line"></view>
+        <text class="sec-kicker">{{sectionNo.month}} · 月度节奏</text>
+      </view>
+      <view class="sec-title">这一年，你的吸猫节奏</view>
+      <view class="sec-sub">拍照、留言、点赞、解锁成就，都算一次活跃。</view>
+
+      <view class="month-card">
+        <view class="month-head">
+          <text class="month-head-title">月度活跃</text>
+          <text class="month-head-span">{{year}} 年 · 每月活跃次数</text>
+        </view>
+        <view class="month-chart">
+          <view
+            class="month-col {{item.isPeak ? 'peak' : ''}} {{item.count === 0 ? 'zero' : ''}}"
+            wx:for="{{monthBars}}"
+            wx:key="month"
+          >
+            <view class="month-bar-box">
+              <view class="month-bar" style="height: {{item.height}}%"></view>
+            </view>
+            <text class="month-label num">{{item.month}}</text>
+          </view>
+        </view>
+        <view class="month-callout" wx:if="{{peakText}}">
+          <view class="month-callout-dot"></view>
+          <text class="month-callout-text">{{peakText}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- ══════════ 高光徽章 + 结尾 ══════════ -->
+    <view class="ending {{badges.length ? '' : 'ending-solo'}}">
+      <view class="ending-glow"></view>
+
+      <block wx:if="{{badges.length}}">
+        <view class="sec-head ending-head">
+          <view class="sec-line gold"></view>
+          <text class="sec-kicker light">{{sectionNo.badge}} · 高光时刻</text>
+        </view>
+        <view class="sec-title light">这些徽章，是你和小猫们的暗号</view>
+
+        <view class="badge-list">
+          <view class="badge-card" wx:for="{{badges}}" wx:key="id">
+            <view class="badge-icon">
+              <text class="badge-initial">{{item.initial}}</text>
+            </view>
+            <view class="badge-info">
+              <text class="badge-name">{{item.name}}</text>
+              <text class="badge-date" wx:if="{{item.dateLabel}}">{{item.dateLabel}}</text>
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <view class="closing">
+        <view class="closing-title">{{year}}，谢谢你让这些小猫被看见</view>
+        <view class="closing-sub">新的一年，再去认识一只新猫吧。</view>
+        <button class="share-btn" open-type="share">分享给好友</button>
+        <view class="closing-note">数据来源于你在猫谱的真实记录</view>
+      </view>
+    </view>
+  </block>
+</view>
