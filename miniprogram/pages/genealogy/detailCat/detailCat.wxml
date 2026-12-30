@@ -94,7 +94,10 @@
             <view class="iconfont icon-id"></view>
             猫猫档案
           </view>
-          <view class="badge-all" wx:if="{{canFeedback}}" bindtap="bindTapFeedback">{{text_cfg.detail_cat.button_feedback}}</view>
+          <view class="badge-btn">
+            <view class="badge-all" wx:if="{{canFeedback}}" bindtap="bindTapFeedback">{{text_cfg.detail_cat.button_feedback}}</view>
+            <button class="badge-all share-btn" open-type="share">分享猫猫</button>
+          </view>
         </view>
         <view class="content-card card profile-card">
           <view class="profile-grid">

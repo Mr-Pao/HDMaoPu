@@ -338,6 +338,23 @@ page {
 .badge-btn .badge-all {
   margin-left: 0;
 }
+/* 分享走原生 button open-type="share"，去掉默认底色、圆角和描边，和旁边文字按钮同款 */
+.badge-all.share-btn {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 8rpx 0 4rpx;
+  border-radius: 0;
+  background: transparent;
+  font-size: 22rpx;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--color-primary-text);
+  border-bottom: 2rpx solid currentColor;
+}
+.badge-all.share-btn::after {
+  display: none;
+}
 
 .details {
   margin-top: 0;
