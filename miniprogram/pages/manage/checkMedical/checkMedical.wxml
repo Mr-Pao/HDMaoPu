@@ -1,0 +1,44 @@
+<!-- 医疗记录审核：普通用户提交的医疗记录（先审后发） -->
+<block wx:if="{{auth}}">
+  <view class="admin-page-hint">普通用户提交的医疗记录需审核通过后，才会展示在猫猫详情页的医疗记录里。</view>
+  <view class="empty-tip" wx:if="{{!loading && !list.length}}">没有待审核的医疗记录啦~</view>
+
+  <view class="review-card" wx:for="{{list}}" wx:key="_id">
+    <view class="review-heading">
+      <view class="review-subject">
+        <view class="review-subject-copy">
+          <view class="review-name">{{item.catName}}</view>
+          <view class="review-location">{{item.typeName}} · {{item.record_date_formatted}}</view>
+        </view>
+      </view>
+      <view class="tag review-state">待审核</view>
+    </view>
+
+    <view class="medical-title">{{item.title}}</view>
+    <view class="review-meta">
+      <text wx:if="{{item.hospital}}">地点：{{item.hospital}}</text>
+      <text wx:if="{{item.owner}}">主导人：{{item.owner}}</text>
+      <text wx:if="{{item.expire_date_formatted}}">{{item.type === 'deworm' ? '下次驱虫：' : '有效期至：'}}{{item.expire_date_formatted}}</text>
+    </view>
+    <view class="review-content" wx:if="{{item.description}}" selectable="{{true}}">{{item.description}}</view>
+
+    <view class="photo-grid" wx:if="{{item.signedPhotos.length}}">
+      <image class="photo-thumb" wx:for="{{item.signedPhotos}}" wx:for-item="url" wx:for-index="pIndex" wx:key="*this"
+             src="{{url}}" mode="aspectFill" bindtap="previewPhoto" data-url="{{url}}" data-index="{{index}}" />
+    </view>
+
+    <view class="review-meta submitter-meta">
+      <text>提交人：{{item.submitterInfo.nickName || '匿名用户'}}</text>
+      <text wx:if="{{item.createdText}}">{{item.createdText}}</text>
+    </view>
+
+    <view class="card-actions">
+      <button class="form-button compact danger" bindtap="reject" data-id="{{item._id}}" disabled="{{submitting}}">驳回</button>
+      <button class="form-button compact primary" bindtap="approve" data-id="{{item._id}}" disabled="{{submitting}}">通过</button>
+    </view>
+  </view>
+
+  <view class="admin-page-hint" wx:if="{{loading}}">加载中...</view>
+  <view class="tab-bar-spacer"></view>
+</block>
+<no-auth wx:else tip-text="{{tipText}}" />

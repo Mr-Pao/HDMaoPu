@@ -1,5 +1,15 @@
 <!-- 猫际关系管理 -->
 <view class="relation-section" wx:if="{{selectedCat}}">
+  <!-- 我的待审核关系申请（普通用户提交模式） -->
+  <view class="pending-applies" wx:if="{{submitOnly && pendingApplies.length}}">
+    <view class="pending-title">待审核的关系（{{pendingApplies.length}}）</view>
+    <view class="pending-item" wx:for="{{pendingApplies}}" wx:key="_id">
+      <text class="pending-rel">{{item.relation_name}}</text>
+      <text class="pending-target">{{item.target_name}}</text>
+      <text class="pending-state">审核中</text>
+    </view>
+  </view>
+
   <!-- 关系列表 -->
   <view class="relation-list" wx:if="{{cat && cat.relations && cat.relations.length > 0}}">
     <view class="relation-item" wx:for="{{cat.relations}}" wx:key="cat_id">
@@ -13,10 +23,10 @@
             <text class="relation-type-label">{{item.type || '选择关系'}}</text>
           </view>
           
-          <!-- 备注 -->
-          <view class="relation-alias {{!item.alias ? 'empty' : ''}}" hover-class="button-hover" bindtap="editAlias" data-index="{{index}}">
+          <!-- 备注（普通用户只读：无备注不显示占位） -->
+          <view class="relation-alias {{!item.alias ? 'empty' : ''}}" hover-class="button-hover" bindtap="editAlias" data-index="{{index}}" wx:if="{{!submitOnly || item.alias}}">
             <text class="alias-text">{{item.alias || '添加备注'}}</text>
-            <text class="iconfont icon-edit alias-icon"></text>
+            <text class="iconfont icon-edit alias-icon" wx:if="{{!submitOnly}}"></text>
           </view>
         </view>
 
@@ -31,14 +41,14 @@
           </view>
         </view>
       
-        <!-- 删除按钮 -->
-        <view class="relation-delete-btn" hover-class="button-hover" bindtap='bindRelationTap' data-index='{{index}}' data-type="delete" aria-role="button" aria-label="删除关系">
+        <!-- 删除按钮（普通用户提交模式只读） -->
+        <view class="relation-delete-btn" wx:if="{{!submitOnly}}" hover-class="button-hover" bindtap='bindRelationTap' data-index='{{index}}' data-type="delete" aria-role="button" aria-label="删除关系">
           <text class="iconfont icon-clean"></text>
         </view>
       </view>
       
       <!-- 上下移 -->
-      <view class="move-action-bar">
+      <view class="move-action-bar" wx:if="{{!submitOnly}}">
         <view class="move-btn up {{index <= 0? 'disabled': ''}}" hover-class="button-hover" bindtap='bindRelationTap' data-index='{{index}}' data-type="up">
           <text class="iconfont icon-arrow-up"></text>
         </view>
@@ -62,7 +72,7 @@
   <view slot="header">
   <popup-header title="{{relationTitle || '选择关系类型'}}" close-position="{{isAddingNewRelation ? 'right' : 'left'}}" confirm="{{!isAddingNewRelation}}" disabled="{{pendingRelationTypeIdx === null}}" busy="{{savingRelationType}}" bind:close="cancelSelectedRelationType" bind:confirm="saveSelectedRelationType" />
   <!-- 输入栏 -->
-  <search-bar placeholder="输入关系名，如不存在则自动新建" value="{{typeInputValue}}" confirm-type="done" bind:input="onTypeInput" bind:confirm="onTypeConfirm"></search-bar>
+  <search-bar placeholder="{{submitOnly ? '输入关系名' : '输入关系名，如不存在则自动新建'}}" value="{{typeInputValue}}" confirm-type="done" bind:input="onTypeInput" bind:confirm="onTypeConfirm"></search-bar>
   </view>
   <view class="relation-grid">
     <!-- 若存在未迁移类型 -->
@@ -87,7 +97,7 @@
             <text class="label-inverse" wx:if="{{item.inverseLabel}}"> > {{item.inverseLabel}}</text>
           </view>
         </view>
-        <view class="relaCard-right" bindtap='openCardMenu' data-index='{{index}}'>
+        <view class="relaCard-right" wx:if="{{!submitOnly}}" bindtap='openCardMenu' data-index='{{index}}'>
           <text class="iconfont icon-ellipsis"></text>
         </view>
       </view>

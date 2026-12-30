@@ -96,7 +96,9 @@ function publicRecord(record, canSeeOwnerOpenid) {
 async function syncSterilization(db, catId) {
   const { result: records } = await db.collection('medical').find({
     cat_id: catId,
-    type: 'sterilize'
+    type: 'sterilize',
+    // 未审核的绝育记录（普通用户提交待审）不能影响猫的绝育状态
+    verified: { $ne: false }
   }, {
     sort: { record_date: 1 },
     limit: 1
@@ -141,6 +143,11 @@ module.exports = async (ctx) => {
     if (ctx.args.type && MEDICAL_TYPES.includes(ctx.args.type)) {
       query.type = ctx.args.type
     }
+    // 先审后发：普通用户只看已通过（历史记录无 verified 字段，视为已通过）；
+    // 管理员管理页可带 include_unverified 看全部
+    if (!(is_manager && ctx.args.include_unverified)) {
+      query.verified = { $ne: false }
+    }
     try {
       const { result: records } = await db.collection('medical').find(query, {
         sort: { record_date: -1 },
@@ -160,7 +167,7 @@ module.exports = async (ctx) => {
     }
     try {
       const { result: record } = await db.collection('medical').findOne({ _id: record_id })
-      if (!record) {
+      if (!record || (record.verified === false && !is_manager)) {
         return { msg: '记录不存在', result: false }
       }
       return { msg: '获取成功', result: true, data: publicRecord(record, is_manager) }
@@ -169,13 +176,11 @@ module.exports = async (ctx) => {
     }
   }
 
-  // 以下操作需要管理员权限（与疫苗管理同级）
-  if (!is_manager) {
-    return { msg: 'not a manager', result: false }
-  }
-
-  // 添加医疗记录
+  // 添加医疗记录：登录用户都可提交（普通用户先审后发，管理员提交直接通过）
   if (operation === 'add') {
+    if (!openid) {
+      return { msg: '请先登录', result: false }
+    }
     const recordData = pickRecordData(ctx.args.data)
     if (!recordData.cat_id || !recordData.type || !recordData.record_date) {
       return { msg: '缺少必要字段（猫咪、类型、日期）', result: false }
@@ -185,24 +190,112 @@ module.exports = async (ctx) => {
     }
 
     const now = new Date()
+    const verified = !!is_manager
     for (const field of ['title', 'hospital', 'description', 'expire_date', 'next_vaccine_date', 'owner', 'owner_openid']) {
       if (recordData[field] === undefined) recordData[field] = ''
     }
     if (recordData.photos === undefined) recordData.photos = []
+    recordData.verified = verified
     recordData.created_by = openid
     recordData.created_at = now
     recordData.updated_at = now
+    if (verified) {
+      recordData.checked_by = openid
+      recordData.check_time = now
+    }
 
     try {
       const { result } = await db.collection('medical').insertOne(recordData)
 
-      if (recordData.type === 'sterilize') {
+      // 只有已通过（管理员直写）的绝育记录才同步猫的绝育状态，待审记录等审核通过后再算
+      if (recordData.type === 'sterilize' && verified) {
         await syncSterilization(db, recordData.cat_id)
       }
 
-      return { msg: '添加成功', result: true, data: result }
+      return {
+        msg: verified ? '添加成功' : '已提交，等待审核',
+        result: true,
+        data: result,
+        pending: !verified
+      }
     } catch (error) {
       return { msg: '添加失败', error, result: false }
+    }
+  }
+
+  // 以下操作需要管理员权限（与疫苗管理同级：>=2）
+  if (!is_manager) {
+    return { msg: 'not a manager', result: false }
+  }
+
+  // 待审核列表（管理员）：普通用户提交的医疗记录，先审后发
+  if (operation === 'pendingList') {
+    try {
+      const { result: records } = await db.collection('medical').find(
+        { verified: false },
+        { sort: { created_at: -1 }, limit: 100 }
+      )
+      const list = (records || []).map(record => {
+        const out = publicRecord(record, true)
+        out.submitted_by = record.created_by || ''
+        out.submitted_at = record.created_at || null
+        return out
+      })
+      return { msg: '获取成功', result: true, data: list }
+    } catch (error) {
+      return { msg: '获取失败', error, result: false }
+    }
+  }
+
+  // 待审核数量（管理员，供关于页红点）
+  if (operation === 'pendingCount') {
+    try {
+      const { result: total } = await db.collection('medical').count({ verified: false })
+      return { msg: '获取成功', result: true, count: total || 0 }
+    } catch (error) {
+      return { msg: '获取失败', error, result: false }
+    }
+  }
+
+  // 审核通过（管理员）：置为已通过；绝育记录通过后才同步猫的绝育状态
+  if (operation === 'approve') {
+    const record_id = ctx.args.record_id
+    if (!record_id) {
+      return { msg: '缺少记录ID', result: false }
+    }
+    try {
+      const { result: record } = await db.collection('medical').findOne({ _id: record_id })
+      if (!record) return { msg: '记录不存在', result: false }
+      const now = new Date()
+      await db.collection('medical').updateOne({ _id: record_id }, {
+        $set: { verified: true, checked_by: openid, check_time: now, updated_at: now }
+      })
+      if (record.type === 'sterilize') {
+        await syncSterilization(db, record.cat_id)
+      }
+      return { msg: '已通过', result: true }
+    } catch (error) {
+      return { msg: '操作失败', error, result: false }
+    }
+  }
+
+  // 审核驳回（管理员）：删除待审记录并清理其照片
+  if (operation === 'reject') {
+    const record_id = ctx.args.record_id
+    if (!record_id) {
+      return { msg: '缺少记录ID', result: false }
+    }
+    try {
+      const { result: record } = await db.collection('medical').findOne({ _id: record_id })
+      if (!record) return { msg: '记录不存在', result: false }
+      await db.collection('medical').deleteOne({ _id: record_id })
+      await cleanupPhotos(ctx, record.photos, record.cat_id)
+      if (record.type === 'sterilize') {
+        await syncSterilization(db, record.cat_id)
+      }
+      return { msg: '已驳回', result: true }
+    } catch (error) {
+      return { msg: '操作失败', error, result: false }
     }
   }
 

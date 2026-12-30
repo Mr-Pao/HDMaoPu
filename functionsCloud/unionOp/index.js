@@ -111,7 +111,10 @@ const {
 // v1.67 新增 v2AdminCatalog：管理后台「用户成就」只读目录（管理员 >=2 可读，含隐藏章真实信息与每枚持有人数）
 // v1.68 用户成就支持后台编辑/新增/下架：新增 v2SaveDef / v2DeleteDef（定义存 achievement_def_v2 覆盖层，判定即时生效）；
 //       v2AdminCatalog 附带指标元信息；新增 v2PurgeV1（超管清理旧 V1 数据）
-const FUNCTION_VERSION = 'v1.71'
+// v1.72 普通用户可提交医疗记录与猫际关系（先审后发）：medicalOp add 放开登录用户、新增 pendingList/pendingCount/approve/reject；
+//       catRelationOp 新增 submit/myApplies/pendingList/pendingCount/review（新集合 relation_apply）；
+//       getURL 的 /medical/ 下调为登录即可上传（level 0 配额）；全站「徽章」文案统一改称「成就」
+const FUNCTION_VERSION = 'v1.72'
 
 const actionMap = {
     curdOp: curdOpHandler,

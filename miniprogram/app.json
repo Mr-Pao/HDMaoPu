@@ -31,7 +31,9 @@
         "checkComment/checkComment",
         "catManage/catManage",
         "checkAdoption/checkAdoption",
-        "checkNewCats/checkNewCats"
+        "checkNewCats/checkNewCats",
+        "checkMedical/checkMedical",
+        "checkRelations/checkRelations"
       ]
     },
     {

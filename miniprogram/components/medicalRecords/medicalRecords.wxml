@@ -1,5 +1,5 @@
 <view class="medical-manager">
-  <medical-editor id="medicalEditor" cat-id="{{catId}}" bind:saved="onSaved" />
+  <medical-editor id="medicalEditor" cat-id="{{catId}}" manager-mode="{{true}}" bind:saved="onSaved" />
 
   <!-- 旧绝育标记还没有对应医疗记录：提示管理员补一条，有原日期就带进来 -->
   <view class="sterilize-hint" wx:if="{{sterilizeHint}}">

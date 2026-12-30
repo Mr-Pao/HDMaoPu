@@ -1,0 +1,44 @@
+@import "../adminPage.wxss";
+@import "/pages/public/wxss/formControls.wxss";
+@import "/pages/public/wxss/review.wxss";
+@import "/pages/public/wxss/iconfont.wxss";
+
+page {
+  box-sizing: border-box;
+  padding: var(--space-md) var(--space-lg)
+    calc(var(--space-lg) + env(safe-area-inset-bottom));
+  background: var(--color-gray-light);
+}
+
+.empty-tip {
+  padding: 100rpx 0;
+  text-align: center;
+  color: var(--color-gray-max);
+  font-size: 28rpx;
+}
+
+.medical-title {
+  margin-bottom: var(--space-xs);
+  color: var(--color-black-light);
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.review-content { margin-top: var(--space-sm); }
+
+.photo-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
+.photo-thumb {
+  width: 180rpx;
+  height: 180rpx;
+  border-radius: var(--radius-md);
+  background: var(--color-gray-normal);
+}
+
+.submitter-meta { margin-top: var(--space-sm); }

@@ -22,13 +22,18 @@ Component({
       observer: function (newVal) {
         if (newVal && newVal._id) {
           this.loadRelations();
+          if (this.properties.submitOnly) this.loadPendingApplies();
         }
       }
-    }
+    },
+    // 普通用户提交模式：关系列表只读（不能编辑/删除/排序），新增走 submit 申请（先审后发）
+    submitOnly: { type: Boolean, value: false }
   },
 
   data: {
     cat: null,
+    // 我提交、等待管理员审核的关系申请（仅 submitOnly 展示）
+    pendingApplies: [],
     relation_types: [], // UI 展示用的候选名字
     relation_rules: [], // 规则原始结构
     relation_cards: [], // 关系卡片（对向关系预览）
@@ -92,6 +97,7 @@ Component({
     show() {
       // 从新建页返回，刷新配置与筛选
       this.loadRelationRules();
+      if (this.properties.submitOnly) this.loadPendingApplies();
       if (this.data.selectedCatForRelation) {
         const available = this.getAvailableRelations(this.data.selectedCatForRelation);
         this.setData({ relation_types: (available || []).map(r => r.name) });
@@ -100,6 +106,32 @@ Component({
   },
 
   methods: {
+    // 我的待审核关系申请（普通用户提交页展示）
+    async loadPendingApplies() {
+      if (!this.properties.submitOnly) return;
+      const catId = this.properties.selectedCat?._id || this.data.cat?._id;
+      if (!catId) return;
+      try {
+        const res = await api.catRelationOp({ op: 'myApplies', source_id: catId });
+        const rows = (res && res.result && Array.isArray(res.data)) ? res.data : [];
+        const targetIds = [...new Set(rows.map(r => r.target_id).filter(Boolean))];
+        let nameMap = {};
+        if (targetIds.length) {
+          const cats = await getCatItemMulti(targetIds).catch(() => []);
+          targetIds.forEach((id, i) => {
+            nameMap[id] = (cats && cats[i] && cats[i].name) || '';
+          });
+        }
+        const pendingApplies = rows.map(r => ({
+          ...r,
+          target_name: nameMap[r.target_id] || '未知猫猫',
+        }));
+        this.setData({ pendingApplies });
+      } catch (e) {
+        console.warn('加载待审核关系失败:', e);
+      }
+    },
+
     // 通用关系操作封装：执行新增/删除并统一处理缓存与刷新
     async applyRelationOp(op, sourceId, targetId, relationName, successTitle, failTitle) {
       try {
@@ -168,8 +200,9 @@ Component({
       });
     },
 
-    // 编辑别名
+    // 编辑别名（普通用户提交模式只读）
     editAlias(e) {
+      if (this.properties.submitOnly) return;
       const index = e.currentTarget.dataset.index;
       const relation = this.data.cat.relations[index];
       this.setData({
@@ -239,7 +272,11 @@ Component({
         wx.showToast({ title: '该关系不适用于当前目标', icon: 'none' });
         return;
       }
-      // 完全不存在：引导新建
+      // 完全不存在：引导新建（普通用户提交模式不新建关系类型）
+      if (this.properties.submitOnly) {
+        wx.showToast({ title: '没有该关系，请联系管理员添加', icon: 'none' });
+        return;
+      }
       wx.showToast({ title: '没有该关系，去新建', icon: 'none' });
       this.openCreateType();
       // 预填名称
@@ -249,6 +286,7 @@ Component({
 
     // 右侧省略号菜单：编辑/删除
     openCardMenu(e) {
+      if (this.properties.submitOnly) return;
       const index = e.currentTarget.dataset.index;
       const that = this;
       wx.showActionSheet({
@@ -564,6 +602,7 @@ Component({
     },
 
     bindRelationTap(e) {
+      if (this.properties.submitOnly) return;
       var type = e.currentTarget.dataset.type;
       var index = e.currentTarget.dataset.index;
       var cat = this.data.cat;
@@ -606,6 +645,7 @@ Component({
 
     // 入口事件，点击关系类型或目标猫，打开对应选择弹窗
     openRelationAction(e) {
+      if (this.properties.submitOnly) return;
       const type = e.currentTarget.dataset.type;
       const index = e.currentTarget.dataset.index;
       if (type === 'cat') {
@@ -700,6 +740,7 @@ Component({
 
     // 删除
     async deleteRelation(e) {
+      if (this.properties.submitOnly) return;
       const index = e.currentTarget.dataset.index;
       const relation = this.data.cat.relations[index];
       const relationCatName = relation.cat?.name || '这只猫';
@@ -745,6 +786,36 @@ Component({
         });
         return;
       }
+      // 普通用户提交模式：提交关系申请（先审后发），不直接写猫的关系
+      if (this.properties.submitOnly) {
+        (async () => {
+          try {
+            const res = await api.catRelationOp({
+              op: 'submit',
+              source_id: cat._id,
+              target_id: relatedCat._id,
+              relation_name: relationType,
+            });
+            if (res && res.result) {
+              wx.showToast({ title: res.msg || '已提交，审核通过后展示', icon: 'none' });
+              await this.loadPendingApplies();
+            } else {
+              wx.showToast({ title: (res && res.msg) || '提交失败', icon: 'none' });
+            }
+          } catch (err) {
+            console.error('提交关系申请失败:', err);
+            wx.showToast({ title: '提交失败', icon: 'none' });
+          }
+          // 重置选择状态
+          this.setData({
+            selectedCatForRelation: null,
+            selectedRelationType: null,
+            showSearchType: false
+          });
+        })();
+        return;
+      }
+
       // 后端事务新增关系
       (async () => {
         await this.applyRelationOp('add', cat._id, relatedCat._id, relationType, '添加成功', '添加失败');

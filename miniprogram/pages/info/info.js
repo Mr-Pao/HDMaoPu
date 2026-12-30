@@ -5,6 +5,7 @@ import { getMyAchievementCount } from "../../utils/achievement";
 import { text as text_cfg, mpcode_img, app_version } from "../../config";
 import { showTab, tabBarOnScroll, getNavBottom } from "../../utils/page";
 import { signCosUrl } from "../../utils/common";
+import api from "../../utils/cloudApi";
 import { appLogo } from "../../utils/assets";
 
 const share_text = text_cfg.app_name + ' - ' + text_cfg.info.share_tip;
@@ -178,6 +179,18 @@ Page({
             icon: "icon-photo-plus"
           },
           {
+            name: "医疗记录审核",
+            path: "/pages/manage/checkMedical/checkMedical",
+            num: "numChkMedical",
+            icon: "icon-report-medical"
+          },
+          {
+            name: "猫际关系审核",
+            path: "/pages/manage/checkRelations/checkRelations",
+            num: "numChkRelations",
+            icon: "icon-relation"
+          },
+          {
             name: "人员管理",
             path: "/pages/manage/managers/managers",
             icon: "icon-user-check"
@@ -339,7 +352,7 @@ Page({
     }
     // 待处理照片（集合可能尚未创建，safeCount 已逐条容错）
     const imProcessQf = { photo_compressed: { $in: [undefined, ''] }, verified: true };
-    const [numChkPhotos, numChkComments, numImProcess, numChkAdoptions, numNewCats, numChkStickers] = await Promise.all([
+    const [numChkPhotos, numChkComments, numImProcess, numChkAdoptions, numNewCats, numChkStickers, numChkMedical, numChkRelations] = await Promise.all([
       safeCount('photo', { verified: false }),
       safeCount('comment', { needVerify: true }),
       safeCount('photo', imProcessQf),
@@ -348,6 +361,9 @@ Page({
       safeCount('newCatApply', { state: 'pending' }),
       // 表情包待审：新集合尚未创建时 safeCount 已容错
       safeCount('sticker', { verified: false }),
+      // 医疗记录 / 猫际关系待审：集合不在 dbOp 只读白名单（含提交人 openid 与待审内容），走云函数计数
+      api.medicalOp({ operation: 'pendingCount' }).then(r => (r && r.result && Number(r.count)) || 0).catch(() => 0),
+      api.catRelationOp({ op: 'pendingCount' }).then(r => (r && r.result && Number(r.count)) || 0).catch(() => 0),
     ]);
     const managerPayload = {
       "nums.numChkPhotos": numChkPhotos,
@@ -356,6 +372,8 @@ Page({
       "nums.numChkAdoptions": numChkAdoptions,
       "nums.numNewCats": numNewCats,
       "nums.numChkStickers": numChkStickers,
+      "nums.numChkMedical": numChkMedical,
+      "nums.numChkRelations": numChkRelations,
       "showCond.manager": true,
     };
     managerStatsCache = { payload: managerPayload, expireAt: Date.now() + STATS_TTL };

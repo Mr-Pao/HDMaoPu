@@ -49,6 +49,8 @@ function formFromRecord(record) {
 Component({
   properties: {
     catId: { type: String, value: '' },
+    // 管理员模式（列表/选择用户需要 admin 接口）：普通用户提交时只允许手输主导人
+    managerMode: { type: Boolean, value: false },
   },
 
   data: {
@@ -146,6 +148,8 @@ Component({
     },
 
     async toggleUserPicker() {
+      // 用户搜索接口仅管理员可用（userOp list），普通用户隐藏该入口
+      if (!this.properties.managerMode) return;
       const next = !this.data.showUserPicker;
       this.setData({ showUserPicker: next });
       if (next && !this.data.pickerUsers.length) await this.loadPickerUsers('');
@@ -263,8 +267,13 @@ Component({
         if (!res?.result) throw new Error(res?.msg || '保存失败');
         wx.hideLoading();
         this.setData({ show: false, submitting: false });
-        this.triggerEvent('saved', { recordId: editingId || res.data?._id || '' });
-        wx.showToast({ title: '保存成功', icon: 'success' });
+        this.triggerEvent('saved', { recordId: editingId || res.data?._id || '', pending: !!res.pending });
+        if (res.pending) {
+          // 普通用户提交：先审后发，成功提示同步说明待审核
+          wx.showToast({ title: '已提交，待审核', icon: 'none' });
+        } else {
+          wx.showToast({ title: '保存成功', icon: 'success' });
+        }
       } catch (error) {
         console.error('[medicalEditor] 保存失败', error);
         // 先关 loading 再提示：hideLoading 会连同 toast 一起关掉

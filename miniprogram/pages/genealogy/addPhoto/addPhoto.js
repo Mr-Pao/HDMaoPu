@@ -88,7 +88,7 @@ Page({
     photos: [],
     set_all: {},
     canUpload: false,
-    // 上传类型：照片 / 表情包（有上传权限）；医疗记录 / 猫际关系（管理员 level>=2）
+    // 上传类型：照片 / 表情包（有上传权限）；医疗记录 / 猫际关系（登录用户都可提交，普通用户提交后需管理员审核）
     isManager: false,
     tabs: [],
     activeTab: 'photo',
@@ -131,21 +131,10 @@ Page({
       });
     }
 
-    // 管理员（level>=2）才能添加医疗记录与猫际关系；判定失败按无权限处理
+    // 管理员（level>=2）提交的医疗记录与猫际关系直接生效；普通用户也可提交，但需管理员审核
     const isManager = demoMode ? false : await isManagerAsync(2).catch(() => false);
-    const tabs = [];
-    if (this.data.canUpload) {
-      tabs.push({ key: 'photo', label: '照片', icon: 'icon-photo' });
-      tabs.push({ key: 'sticker', label: '表情包', icon: 'icon-photo-plus' });
-    }
-    if (isManager) {
-      tabs.push({ key: 'medical', label: '医疗记录', icon: 'icon-report-medical' });
-      tabs.push({ key: 'relation', label: '猫际关系', icon: 'icon-relation' });
-    }
-    // 默认进第一项：没有上传权限但仍是管理员时，默认落到医疗记录
-    const activeTab = tabs.length ? tabs[0].key : 'photo';
-    this.setData({ isManager, tabs, activeTab });
-    if (activeTab === 'medical') this.loadMedicalSummary();
+    this.setData({ isManager });
+    this.buildTabs(true);
 
     const today = new Date();
     var now_date = today.getFullYear() + '-' +
@@ -178,8 +167,36 @@ Page({
     } else {
       await getPageUserInfo(this);
     }
-    // 回到页面时（比如从医疗记录详情返回）刷新摘要
-    if (this.data.activeTab === 'medical') this.loadMedicalSummary();
+    // 登录态（isAuth）在 onShow 才拿到：重新算一次页签，医疗记录/猫际关系对所有登录用户开放
+    // （在医疗页签时 buildTabs 内会顺带刷新医疗摘要）
+    this.buildTabs();
+  },
+
+  // 页签：照片/表情包受上传权限控制；医疗记录/猫际关系登录用户都可提交（普通用户提交后需审核）
+  buildTabs(resetActive) {
+    if (this.data.demoMode) {
+      const tabs = [];
+      if (this.data.canUpload) {
+        tabs.push({ key: 'photo', label: '照片', icon: 'icon-photo' });
+        tabs.push({ key: 'sticker', label: '表情包', icon: 'icon-photo-plus' });
+      }
+      this.setData({ tabs, activeTab: tabs.length ? tabs[0].key : 'photo' });
+      return;
+    }
+    const tabs = [];
+    if (this.data.canUpload) {
+      tabs.push({ key: 'photo', label: '照片', icon: 'icon-photo' });
+      tabs.push({ key: 'sticker', label: '表情包', icon: 'icon-photo-plus' });
+    }
+    if (this.data.isAuth || this.data.isManager) {
+      tabs.push({ key: 'medical', label: '医疗记录', icon: 'icon-report-medical' });
+      tabs.push({ key: 'relation', label: '猫际关系', icon: 'icon-relation' });
+    }
+    const current = this.data.activeTab;
+    const keep = !resetActive && tabs.some(t => t.key === current);
+    const activeTab = keep ? current : (tabs.length ? tabs[0].key : 'photo');
+    this.setData({ tabs, activeTab });
+    if (activeTab === 'medical') this.loadMedicalSummary();
   },
 
   onUnload: async function (options) {
@@ -216,7 +233,7 @@ Page({
     const key = e.currentTarget.dataset.key;
     if (!key || key === this.data.activeTab) return;
     this.setData({ activeTab: key });
-    // 医疗记录每次切进来都刷新摘要，管理员刚在别处改过也能看到最新状态
+    // 医疗记录每次切进来都刷新摘要，管理员刚在别处改过也能看到最新状态（普通用户只看已通过记录）
     if (key === 'medical') this.loadMedicalSummary();
   },
 

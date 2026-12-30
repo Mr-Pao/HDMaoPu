@@ -1,0 +1,37 @@
+<!-- 猫际关系审核：普通用户提交的关系申请（先审后发） -->
+<block wx:if="{{auth}}">
+  <view class="admin-page-hint">普通用户提交的猫际关系需审核通过后，才会写入双方猫猫的关系里。</view>
+  <view class="empty-tip" wx:if="{{!loading && !list.length}}">没有待审核的猫际关系啦~</view>
+
+  <view class="review-card" wx:for="{{list}}" wx:key="_id">
+    <view class="review-heading">
+      <view class="review-subject">
+        <view class="review-subject-copy">
+          <view class="review-name">{{item.source_name}}</view>
+          <view class="review-location">申请添加关系</view>
+        </view>
+      </view>
+      <view class="tag review-state">待审核</view>
+    </view>
+
+    <view class="relation-line">
+      <text class="rel-cat">{{item.source_name}}</text>
+      <text class="rel-type">{{item.relation_name}}</text>
+      <text class="rel-cat">{{item.target_name}}</text>
+    </view>
+
+    <view class="review-meta submitter-meta">
+      <text>提交人：{{item.submitterInfo.nickName || '匿名用户'}}</text>
+      <text wx:if="{{item.createdText}}">{{item.createdText}}</text>
+    </view>
+
+    <view class="card-actions">
+      <button class="form-button compact danger" bindtap="review" data-id="{{item._id}}" data-action="reject" disabled="{{submitting}}">驳回</button>
+      <button class="form-button compact primary" bindtap="review" data-id="{{item._id}}" data-action="approve" disabled="{{submitting}}">通过</button>
+    </view>
+  </view>
+
+  <view class="admin-page-hint" wx:if="{{loading}}">加载中...</view>
+  <view class="tab-bar-spacer"></view>
+</block>
+<no-auth wx:else tip-text="{{tipText}}" />

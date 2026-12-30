@@ -65,9 +65,9 @@
             <view class="iconfont icon-close"></view>
           </view>
         </view>
-        <view class="owner-pick {{showUserPicker ? 'active' : ''}}" bindtap="toggleUserPicker">选择用户</view>
+        <view class="owner-pick {{showUserPicker ? 'active' : ''}}" bindtap="toggleUserPicker" wx:if="{{managerMode}}">选择用户</view>
       </view>
-      <view class="user-picker" wx:if="{{showUserPicker}}">
+      <view class="user-picker" wx:if="{{showUserPicker && managerMode}}">
         <input class="user-picker-search" value="{{pickerKeyword}}" bindinput="onPickerKeyword" confirm-type="search" placeholder="搜索用户的昵称" />
         <view class="user-picker-tip" wx:if="{{pickerLoading}}">加载中...</view>
         <scroll-view class="user-picker-list" scroll-y="1" wx:else>

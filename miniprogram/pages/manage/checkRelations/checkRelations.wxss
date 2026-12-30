@@ -1,0 +1,43 @@
+@import "../adminPage.wxss";
+@import "/pages/public/wxss/formControls.wxss";
+@import "/pages/public/wxss/review.wxss";
+@import "/pages/public/wxss/iconfont.wxss";
+
+page {
+  box-sizing: border-box;
+  padding: var(--space-md) var(--space-lg)
+    calc(var(--space-lg) + env(safe-area-inset-bottom));
+  background: var(--color-gray-light);
+}
+
+.empty-tip {
+  padding: 100rpx 0;
+  text-align: center;
+  color: var(--color-gray-max);
+  font-size: 28rpx;
+}
+
+.relation-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0;
+  font-size: 30rpx;
+  line-height: 1.5;
+}
+
+.rel-cat {
+  color: var(--color-black-light);
+  font-weight: 500;
+}
+
+.rel-type {
+  padding: 4rpx 16rpx;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  color: var(--color-text-onPrimary);
+  font-size: 24rpx;
+}
+
+.submitter-meta { margin-top: var(--space-sm); }

@@ -10,7 +10,7 @@ const { getCampuses, isCampusPhotoKey } = require('./_objectPaths.js')
 //   /friendlink/logo/{stamp}{ext}
 //   /news/{uuid}.{ext}
 //   /user/avatar/{openid}.{ext}
-//   /medical/{catId}/{uuid}.{ext}
+//   /medical/{catId}/{uuid}.{ext}（普通用户提交医疗记录也可上传）
 //   /sticker/{catId}/{uuid}.{ext}（表情包，5MB 上限）
 //   /mpcode/{cat_id}.jpg（云函数内部调用）
 const VALID_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'mp4'])
@@ -113,12 +113,12 @@ module.exports = async (ctx) => {
       console.log('[getURL] forbidden path: ' + fileName)
       return { errMsg: 'forbidden: upload path', fileName, ok: false }
     }
+    // 普通用户也可提交医疗记录（先审后发）：/medical/ 不再要求管理员，按 level 0 每日配额限制
     level = fileName.startsWith('/news/') ? 3
       : fileName.startsWith('/mpcode/') ? 99
         : fileName.startsWith('/friendlink/') ? 99
           : ['/achievement/', '/badgeDef/', '/campus/'].some(prefix => fileName.startsWith(prefix)) ? 2
-            : fileName.startsWith('/medical/') ? 2
-              : fileName.startsWith('/compressed/') ? 1 : 0
+            : fileName.startsWith('/compressed/') ? 1 : 0
     if (level && !(await isManagerHandler(createInternalCtx(ctx, { openid, req: level })))) {
       return { errMsg: 'forbidden: upload path requires manager', ok: false }
     }

@@ -317,9 +317,9 @@
   <block wx:if="{{canUpload}}">
     <view class="island-sep"></view>
     <view class="island-seg primary" hover-class="island-seg-hover" hover-stay-time="80"
-          bindtap="bindAddPhoto" aria-role="button" aria-label="上传照片与资料">
+          bindtap="bindAddPhoto" aria-role="button" aria-label="记录喵照与资料">
       <text class="iconfont icon-camera island-ico"></text>
-      <text class="island-t">上传</text>
+      <text class="island-t">记录</text>
     </view>
   </block>
 </view>

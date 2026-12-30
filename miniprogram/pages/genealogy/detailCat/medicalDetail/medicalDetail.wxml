@@ -67,6 +67,6 @@
       </button>
     </view>
 
-    <medical-editor wx:if="{{isManager}}" id="medicalEditor" cat-id="{{record.cat_id}}" bind:saved="onSaved" />
+    <medical-editor wx:if="{{isManager}}" id="medicalEditor" cat-id="{{record.cat_id}}" manager-mode="{{true}}" bind:saved="onSaved" />
   </block>
 </view>

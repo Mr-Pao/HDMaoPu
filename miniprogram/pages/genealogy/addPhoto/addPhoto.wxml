@@ -4,11 +4,7 @@ module.exports.isHEIC = function (str) {
 }
 </wxs>
 <view class="form-page">
-  <view class="form-section" wx:if="{{!canUpload && !isManager}}">
-    <view class="form-state">暂时无法上传，请联系管理员 TAT...</view>
-    <button class="form-button primary" bindtap="goBackIndex">返回首页</button>
-  </view>
-  <block wx:else>
+  <block>
     <view class="form-section" wx:if="{{!isAuth}}">
       <profile-prompt context="为「{{cat.name}}」添加内容" bind:edit="getUInfo" />
     </view>
@@ -94,7 +90,7 @@ module.exports.isHEIC = function (str) {
       <block wx:if="{{activeTab === 'medical'}}">
         <view class="form-section">
           <view class="section-title">医疗记录</view>
-          <view class="field-hint upload-intro">记录疫苗、绝育、就诊、驱虫、伤病等信息，保存后会显示在详情页的医疗记录时间线里。</view>
+          <view class="field-hint upload-intro">记录疫苗、绝育、就诊、驱虫、伤病等信息。{{isManager ? '保存后会显示在详情页的医疗记录时间线里。' : '提交后需管理员审核通过，才会展示在详情页的医疗记录时间线里。'}}</view>
           <view class="latest-medical" wx:if="{{latestMedical}}">
             <text class="tag">{{latestMedical.typeName}}</text>
             <text class="latest-medical-title">{{latestMedical.title}}</text>
@@ -105,20 +101,20 @@ module.exports.isHEIC = function (str) {
             <button class="form-button primary with-icon" bindtap="openMedicalEditor"><text class="iconfont icon-circle-plus"></text><text>添加医疗记录</text></button>
           </view>
         </view>
-        <medical-editor id="medicalEditor" cat-id="{{cat._id}}" bind:saved="onMedicalSaved" />
+        <medical-editor id="medicalEditor" cat-id="{{cat._id}}" manager-mode="{{isManager}}" bind:saved="onMedicalSaved" />
       </block>
 
       <!-- 猫际关系 -->
       <block wx:if="{{activeTab === 'relation'}}">
         <view class="form-section">
           <view class="section-title">猫际关系</view>
-          <view class="field-hint upload-intro">添加或管理这只猫与其他猫的关系，保存后会显示在详情页的猫际关系里。</view>
+          <view class="field-hint upload-intro">{{isManager ? '添加或管理这只猫与其他猫的关系，保存后会显示在详情页的猫际关系里。' : '添加这只猫与其他猫的关系，提交后需管理员审核通过，才会展示在详情页的猫际关系里。'}}</view>
           <view class="form-actions upload-actions">
             <button class="form-button primary with-icon" bindtap="openAddRelation"><text class="iconfont icon-circle-plus"></text><text>添加关系</text></button>
           </view>
         </view>
         <view class="relation-wrap" wx:if="{{activeTab === 'relation'}}">
-          <relation-tab selected-cat="{{cat}}" id="relationTab"></relation-tab>
+          <relation-tab selected-cat="{{cat}}" id="relationTab" submit-only="{{!isManager}}"></relation-tab>
         </view>
       </block>
     </block>
