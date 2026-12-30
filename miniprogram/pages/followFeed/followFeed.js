@@ -5,6 +5,7 @@ import {
   formatShortDate
 } from "../../utils/utils";
 import { gt, toTime } from "../../utils/dateQuery";
+import { mergeFeedItems } from "../../utils/feedOrder";
 import {
   fillUserInfo,
   getUser
@@ -161,17 +162,11 @@ Page({
           user: cachedData.user  // 也恢复用户数据
         });
 
-        // 恢复缓存的jsData
-        if (cachedData.jsData) {
-          this.jsData.loadedCount = cachedData.jsData.loadedCount || { photo: 0, comment: 0 };
-          const cachedWaiting = cachedData.jsData.waitingList || {};
-          // 公告队列不进缓存：公告重新拉取时按 feed 里已展示的 _id 去重再排队
-          this.jsData.waitingList = {
-            photo: cachedWaiting.photo || [],
-            comment: cachedWaiting.comment || [],
-            news: [],
-          };
-        }
+        // 队列与计数不随缓存恢复：缓存只存 feed 前 FEED_CACHE_LIMIT 条，跟上次会话末尾的
+        // waitingList / loadedCount 对不上；恢复它们会让翻页重复拉回已展示的条目、版本错位。
+        // 统一从头续拉，去重与归位交给 _applyFeedItems。
+        this.jsData.loadedCount = { photo: 0, comment: 0 };
+        this.jsData.waitingList = { photo: [], comment: [], news: [] };
 
         console.log('从缓存加载Feed数据，缓存时间：', new Date(cachedData.timestamp).toLocaleString());
 
@@ -935,18 +930,23 @@ Page({
         });
       }
     }
-    // 更新feed数据，添加新项到现有feed中
-    if (newFeedItems.length > 0) {
-      const curFeed = this.data.feed;
-      if (Array.isArray(curFeed)) {
-        // 追加在尾部：只下发新增项（路径式 setData），不把整份 feed 重发一遍
-        const updates = {};
-        newFeedItems.forEach((item, i) => { updates[`feed[${curFeed.length + i}]`] = item; });
-        this.setData(updates);
-      } else {
-        this.setData({ feed: newFeedItems.slice() });
-      }
+    // 并入现有 feed：去重 + 按时间归位（快路径仍是只下发新增项）
+    this._applyFeedItems(newFeedItems);
+  },
+
+  // 把新 feed 项并入 this.data.feed：按 _id 去重后按时间降序归位。
+  // 顺序已正确时只下发新增项的路径更新；需要重排时整体替换。
+  _applyFeedItems(newItems) {
+    const curFeed = Array.isArray(this.data.feed) ? this.data.feed : [];
+    const { added, feed, appendedOnly } = mergeFeedItems(curFeed, newItems || []);
+    if (!added.length) return;
+    if (appendedOnly) {
+      const updates = {};
+      added.forEach((item, i) => { updates[`feed[${curFeed.length + i}]`] = item; });
+      this.setData(updates);
+      return;
     }
+    this.setData({ feed });
   },
 
   // 点公告卡片 → 公告详情
@@ -1258,13 +1258,6 @@ Page({
       followCats: this.data.followCats,
       loadnomore: this.data.loadnomore,
       user: this.data.user,  // 添加用户数据到缓存
-      jsData: {
-        loadedCount: this.jsData.loadedCount,
-        waitingList: {
-          photo: this.jsData.waitingList.photo,
-          comment: this.jsData.waitingList.comment,
-        }
-      },
       timestamp: Date.now()
     };
     try {
@@ -1406,10 +1399,8 @@ Page({
           currentGroup.items.push(item);
         }
       });
-      // 将新items添加到feed的前面
-      this.setData({
-        feed: [...newFeedItems, ...feed]
-      });
+      // 并入现有 feed：去重后按时间归位（新动态时间更晚，归位即插到顶部）
+      this._applyFeedItems(newFeedItems);
     } catch (error) {
       console.error('加载最新Feed数据失败:', error);
     } finally {
