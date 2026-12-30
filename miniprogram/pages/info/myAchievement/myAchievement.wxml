@@ -1,9 +1,9 @@
-<!--「我的成就」：68 枚成就徽章（新体系）-->
+<!--「我的成就」：68 枚成就（新体系）-->
 <view class="page">
   <!-- 顶部概览 -->
   <view class="hero">
     <view class="hero-title">我的成就</view>
-    <view class="hero-sub">记录与猫猫的每一次相遇，点亮属于你的徽章</view>
+    <view class="hero-sub">记录与猫猫的每一次相遇，点亮属于你的成就</view>
 
     <view class="stat-row">
       <view class="stat-cell">
@@ -13,7 +13,7 @@
       <view class="stat-divider"></view>
       <view class="stat-cell">
         <view class="stat-num">{{totalCount}}</view>
-        <view class="stat-label">全部徽章</view>
+        <view class="stat-label">全部成就</view>
       </view>
       <view class="stat-divider"></view>
       <view class="stat-cell">
@@ -25,7 +25,7 @@
     <view class="progress-bar">
       <view class="progress-inner" style="width: {{percent}}%;"></view>
     </view>
-    <view class="progress-text">已点亮 {{unlockedCount}} / {{totalCount}} 枚徽章</view>
+    <view class="progress-text">已点亮 {{unlockedCount}} / {{totalCount}} 枚成就</view>
   </view>
 
   <!-- 系列列表 -->
@@ -66,10 +66,10 @@
     </block>
   </view>
 
-  <view class="footer-tip">多记录猫猫日常、完善猫猫档案，解锁更多徽章吧~</view>
+  <view class="footer-tip">多记录猫猫日常、完善猫猫档案，解锁更多成就吧~</view>
 </view>
 
-<!-- 徽章详情弹窗 -->
+<!-- 成就详情弹窗 -->
 <popup
   id="badge-detail-popup"
   style="--popup-background: var(--color-surface);"

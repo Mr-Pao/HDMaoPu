@@ -82,7 +82,7 @@ Page({
     this.badgeId = (options && options.id) || '';
     this.setData({ loading: true, loadError: '', isNew: !this.badgeId, badgeId: this.badgeId });
     if (!await checkAuth(this, 2)) return;
-    wx.setNavigationBarTitle({ title: this.badgeId ? '编辑用户徽章' : '添加用户徽章' });
+    wx.setNavigationBarTitle({ title: this.badgeId ? '编辑用户成就' : '添加用户成就' });
     await this.loadCatalog();
   },
 
@@ -119,7 +119,7 @@ Page({
       }
 
       const def = (result.defs || []).find(d => d.id === this.badgeId);
-      if (!def) throw new Error('未找到这个徽章');
+      if (!def) throw new Error('未找到这个成就');
       const metricIndex = metricOptions.findIndex(m => m.key === def.metric);
       const metric = metricOptions[metricIndex] || {};
       const kind = metric.kind || 'number';
@@ -264,14 +264,14 @@ Page({
     const form = this.data.form;
     try {
       const name = (form.name || '').trim();
-      if (!name) throw new Error('请填写徽章名称');
+      if (!name) throw new Error('请填写成就名称');
       const series = this.data.seriesOptions[this.data.seriesIndex];
       if (!series) throw new Error('请选择系列');
       const metric = this.data.metricOptions[this.data.metricIndex]?.key || '';
       if (!metric) throw new Error('请选择统计指标');
       const condition = (form.condition || '').trim();
       if (!condition) throw new Error('请填写获得条件');
-      if (!form.image) throw new Error('请上传徽章图片');
+      if (!form.image) throw new Error('请上传成就图片');
       const levelRaw = this.data.levelOptions[this.data.levelIndex];
       const level = levelRaw && levelRaw !== LEVEL_NONE ? levelRaw : '';
       const def = {
@@ -303,8 +303,8 @@ Page({
   async removeBadge() {
     if (this.data.isNew || !this.badgeId || this.data.deleting || this.data.saving) return;
     const confirmed = await new Promise(resolve => wx.showModal({
-      title: '下架徽章',
-      content: '下架后该徽章不再展示、不再判定发放；已发放的获得记录保留。确定下架？',
+      title: '下架成就',
+      content: '下架后该成就不再展示、不再判定发放；已发放的获得记录保留。确定下架？',
       success: r => resolve(r.confirm),
       fail: () => resolve(false),
     }));

@@ -7,7 +7,7 @@
   <view class="form-page" wx:else>
     <view class="form-section">
       <view class="section-title">基本信息</view>
-      <view class="field-label">徽章 ID</view>
+      <view class="field-label">成就 ID</view>
       <view class="ub-id">{{badgeId || '保存后按系列自动编号（如 badge_01_05）'}}</view>
 
       <view class="field-label spaced-label field-required">系列</view>
@@ -16,13 +16,13 @@
       </picker>
 
       <view class="field-label spaced-label field-required">名称</view>
-      <input class="field-input" value="{{form.name}}" maxlength="20" placeholder="徽章名称，最多 20 个字" bindinput="onNameInput" aria-label="徽章名称" />
+      <input class="field-input" value="{{form.name}}" maxlength="20" placeholder="成就名称，最多 20 个字" bindinput="onNameInput" aria-label="成就名称" />
 
       <view class="field-label spaced-label">等级</view>
       <picker range="{{levelOptions}}" value="{{levelIndex}}" bindchange="onLevelChange">
         <view class="field-picker">{{levelOptions[levelIndex]}}</view>
       </picker>
-      <view class="field-hint">普通系列四阶段：初识 / 熟悉 / 资深 / 卓越；隐藏或自定义徽章可选「无」。</view>
+      <view class="field-hint">普通系列四阶段：初识 / 熟悉 / 资深 / 卓越；隐藏或自定义成就可选「无」。</view>
 
       <view class="ub-switch-row">
         <view class="ub-switch-copy">
@@ -134,11 +134,11 @@
       <view class="field-label field-required">获得条件</view>
       <textarea class="description-input" value="{{form.condition}}" maxlength="200" placeholder="展示在详情弹窗的条件说明（需与实际阈值一致）" bindinput="onConditionInput" aria-label="获得条件" />
       <view class="field-label spaced-label">简介</view>
-      <textarea class="description-input" value="{{form.intro}}" maxlength="300" placeholder="一句话的徽章故事或寄语（可选）" bindinput="onIntroInput" aria-label="简介" />
+      <textarea class="description-input" value="{{form.intro}}" maxlength="300" placeholder="一句话的成就故事或寄语（可选）" bindinput="onIntroInput" aria-label="简介" />
     </view>
 
     <view class="form-section">
-      <view class="section-title field-required">徽章图片</view>
+      <view class="section-title field-required">成就图片</view>
       <view class="ub-img-row">
         <view class="ub-img-item">
           <view class="field-label">彩色图（已解锁）</view>
@@ -163,7 +163,7 @@
     <view class="form-error" wx:if="{{formError}}">{{formError}}</view>
     <view class="save-bar">
       <button class="form-button action-delete" wx:if="{{!isNew}}" bindtap="removeBadge" loading="{{deleting}}" disabled="{{deleting || saving}}">下架</button>
-      <button class="form-button primary save-button" bindtap="save" loading="{{saving || choosing}}" disabled="{{saving || choosing || deleting}}">{{saving ? '保存中' : (isNew ? '添加徽章' : '保存修改')}}</button>
+      <button class="form-button primary save-button" bindtap="save" loading="{{saving || choosing}}" disabled="{{saving || choosing || deleting}}">{{saving ? '保存中' : (isNew ? '添加成就' : '保存修改')}}</button>
     </view>
   </view>
 </block>

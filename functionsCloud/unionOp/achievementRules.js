@@ -154,7 +154,7 @@ function ruleKey(rule) {
   ]);
 }
 
-// 计数用的标识：不含门槛，同条件不同门槛的徽章共用一次计数
+// 计数用的标识：不含门槛，同条件不同门槛的成就共用一次计数
 function countKey(rule) {
   return JSON.stringify([
     rule.metric,

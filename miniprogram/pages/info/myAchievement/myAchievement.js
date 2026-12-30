@@ -1,4 +1,4 @@
-// 「我的成就」：68 枚成就徽章展示（新体系，走 achievement 的 v2 分支）。
+// 「我的成就」：68 枚成就展示（新体系，走 achievement 的 v2 分支）。
 // 普通成就：已解锁显示彩色，未解锁显示灰度图 + 名称 + 条件 + 进度。
 // 特殊成就（奇遇/星光）：未解锁只显示神秘占位，不泄露真实名称/条件。
 import { getCatalog, sync, markRead } from "../../../utils/achievementV2";
@@ -26,13 +26,13 @@ Page({
     selected: null,
   },
 
-  // 点击徽章：已解锁或普通未解锁都可查看详情；特殊未解锁不响应
+  // 点击成就：已解锁或普通未解锁都可查看详情；特殊未解锁不响应
   onBadgeTap(e) {
     const { index, sub } = e.currentTarget.dataset;
     const badge = this.data.series[index]?.badges?.[sub];
     if (!badge) return;
     if (badge.hidden && !badge.unlocked) return;
-    // 已获得徽章：附加「我的记录」等展示信息（来自 sync 的 earned）
+    // 已获得成就：附加「我的记录」等展示信息（来自 sync 的 earned）
     const earned = (this._earnedMap || {})[badge.id];
     // 普通未获得：计算当前完成数据与剩余任务量（标量型 minimum 才有意义）
     const pending = (!badge.unlocked && !badge.hidden) ? this.pendingInfo(badge) : null;
@@ -230,7 +230,7 @@ Page({
     return def.condition || '';
   },
 
-  // 普通未获得徽章的当前完成数据与剩余任务量（标量型 minimum）
+  // 普通未获得成就的当前完成数据与剩余任务量（标量型 minimum）
   // 返回 { currentText, remainText, hasValue }；对象型多条件或值缺失时 hasValue=false
   pendingInfo(def) {
     const progress = this._progress || {};
@@ -270,7 +270,7 @@ Page({
   onImgError(e) {
     const id = e.currentTarget.dataset.id;
     if (!id) return;
-    // 尝试回退：若彩色加载失败，普通徽章回退灰度；特殊回退占位
+    // 尝试回退：若彩色加载失败，普通成就回退灰度；特殊回退占位
     const series = this.data.series;
     for (const s of series) {
       for (const b of s.badges) {

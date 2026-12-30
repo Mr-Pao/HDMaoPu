@@ -20,7 +20,7 @@ Page({
     role1Only: false,
     users: [],
     manager_types: ['0 非管理员', '1 审核管理', '2 内容管理', '3 公告管理', '99 超级管理'],
-    manager_descriptions: ['无管理员权限', '审核照片、删除便利贴', '修改猫猫、校区、关系、徽章', '发布公告', '管理成员、页面设置、处理图片'],
+    manager_descriptions: ['无管理员权限', '审核照片、删除便利贴', '修改猫猫、校区、关系、成就', '发布公告', '管理成员、页面设置、处理图片'],
     role_types: ['游客', '特邀用户'],
     showUserEditor: false,
     editingUser: null,

@@ -601,7 +601,7 @@ function describeRecord(metric, value) {
     }
     case 'same_resident_days': return scalar(`已在 ${n} 个不同日期去看望同一只猫猫`);
     case 'cover_photos': return scalar(`${n} 张照片被选为猫猫封面`);
-    case 'seasons': return scalar(`已集齐「四季陪伴」系列 ${n} 枚徽章`);
+    case 'seasons': return scalar(`已集齐「四季陪伴」系列 ${n} 枚成就`);
     case 'season': {
       if (!Array.isArray(value)) return empty;
       const count = value.length;

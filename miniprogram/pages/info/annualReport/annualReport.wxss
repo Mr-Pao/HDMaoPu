@@ -909,7 +909,7 @@ page {
   color: #2b211c;
 }
 
-/* ══════════ 高光徽章 + 结尾 ══════════ */
+/* ══════════ 高光成就 + 结尾 ══════════ */
 .ending {
   position: relative;
   box-sizing: border-box;

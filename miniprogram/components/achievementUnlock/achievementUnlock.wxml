@@ -6,7 +6,7 @@
   <!-- ============ 单枚解锁 ============ -->
   <block wx:if="{{mode === 'single' && unlocks.length}}">
     <view slot="header" class="unlock-head">
-      <view class="unlock-title">获得新徽章</view>
+      <view class="unlock-title">获得新成就</view>
     </view>
     <view class="single-body">
       <view class="single-art {{unlocks[0].hidden ? 'special' : ''}}">
@@ -45,7 +45,7 @@
   <!-- ============ 5 枚及以上（集合式） ============ -->
   <block wx:elif="{{mode === 'many'}}">
     <view slot="header" class="unlock-head">
-      <view class="unlock-title">点亮了 {{unlocks.length}} 枚徽章！</view>
+      <view class="unlock-title">点亮了 {{unlocks.length}} 枚成就！</view>
       <view class="unlock-subtitle">过去留下的每一个脚印，都被猫谱记住了。</view>
     </view>
     <view class="many-body">
@@ -55,8 +55,8 @@
           <view class="many-name">{{item.name}}</view>
         </view>
       </view>
-      <view class="many-rest" wx:if="{{!showAll && restCount > 0}}" bindtap="toggleShowAll">还有 {{restCount}} 枚徽章</view>
-      <view class="many-all" wx:if="{{!showAll}}" bindtap="toggleShowAll">查看全部徽章</view>
+      <view class="many-rest" wx:if="{{!showAll && restCount > 0}}" bindtap="toggleShowAll">还有 {{restCount}} 枚成就</view>
+      <view class="many-all" wx:if="{{!showAll}}" bindtap="toggleShowAll">查看全部成就</view>
       <view class="many-all" wx:else bindtap="toggleShowAll">收起</view>
     </view>
     <view slot="footer" class="unlock-foot">
@@ -77,8 +77,8 @@
           <view class="many-name">{{item.name}}</view>
         </view>
       </view>
-      <view class="many-rest" wx:if="{{!showAll && restCount > 0}}" bindtap="toggleShowAll">还有 {{restCount}} 枚徽章</view>
-      <view class="many-all" wx:if="{{!showAll}}" bindtap="toggleShowAll">查看全部徽章</view>
+      <view class="many-rest" wx:if="{{!showAll && restCount > 0}}" bindtap="toggleShowAll">还有 {{restCount}} 枚成就</view>
+      <view class="many-all" wx:if="{{!showAll}}" bindtap="toggleShowAll">查看全部成就</view>
       <view class="many-all" wx:else bindtap="toggleShowAll">收起</view>
     </view>
     <view slot="footer" class="unlock-foot">

@@ -99,7 +99,7 @@ const {
 //       生成不了，已撤回；关于页改用包内图片，见 miniprogram/config.js 的 mpcode_img
 // v1.53 新增 deploy_test=colourAudit / colourMigrate：把历史 cat.colour 与筛选项
 //       filter.colour 对齐到新版「添加新猫」的 11 个花色口径
-// v1.54 徽章抽取概率相关接口（getBadgeProbs / setBadgeWeights / getBadge）已于 v1.70 随猫猫徽章功能一并下线
+// v1.54 成就抽取概率相关接口（getBadgeProbs / setBadgeWeights / getBadge）已于 v1.70 随猫猫徽章功能一并下线
 // v1.55 移植上游猫乐园：新增 gameOp / detectiveOp（小游戏成绩榜与猫谱侦探），
 //       两者进 PUBLIC_ACTIONS 公开可读，写成绩/提交猜测由 handler 校验 ctx.openid
 //       gameOp：猫乐园小游戏成绩榜（猜猫 / 拼图 / 记忆翻牌 / 合成咪），表 game_record 一局一条，
@@ -107,11 +107,11 @@ const {
 //       两者均列入 PUBLIC_ACTIONS（未登录可看榜 / 预览），写操作在 handler 内校验 ctx.openid
 // v1.65 新增 annualReport：按年聚合用户年度吸猫报告（只读本人数据）
 // v1.66 移植「我的成就」68 枚 V2 成就：achievement 新增 v2Catalog/v2Sync/v2Event/v2Visit/v2Unread/
-//       v2MarkRead/v2Grant/v2Rejudge；旧 awardMetric 桥接到 V2；旧 V1 徽章体系冻结（只读，不再发放）
-// v1.67 新增 v2AdminCatalog：管理后台「用户徽章」只读目录（管理员 >=2 可读，含隐藏章真实信息与每枚持有人数）
-// v1.68 用户徽章支持后台编辑/新增/下架：新增 v2SaveDef / v2DeleteDef（定义存 achievement_def_v2 覆盖层，判定即时生效）；
+//       v2MarkRead/v2Grant/v2Rejudge；旧 awardMetric 桥接到 V2；旧 V1 成就体系冻结（只读，不再发放）
+// v1.67 新增 v2AdminCatalog：管理后台「用户成就」只读目录（管理员 >=2 可读，含隐藏章真实信息与每枚持有人数）
+// v1.68 用户成就支持后台编辑/新增/下架：新增 v2SaveDef / v2DeleteDef（定义存 achievement_def_v2 覆盖层，判定即时生效）；
 //       v2AdminCatalog 附带指标元信息；新增 v2PurgeV1（超管清理旧 V1 数据）
-const FUNCTION_VERSION = 'v1.70'
+const FUNCTION_VERSION = 'v1.71'
 
 const actionMap = {
     curdOp: curdOpHandler,

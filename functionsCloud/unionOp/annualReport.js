@@ -222,7 +222,7 @@ module.exports = async (ctx) => {
       colourCounts[name] = (colourCounts[name] || 0) + 1
     }
 
-    // 9. 徽章：当年解锁的成就按时间升序取前 6 个，名称/图片查 V2 徽章定义（基线 + 数据库覆盖层）
+    // 9. 成就：当年解锁的成就按时间升序取前 6 个，名称/图片查 V2 成就定义（基线 + 数据库覆盖层）
     const sortedAch = achRows
       .map(row => {
         const t = toTime(row && row.create_date)

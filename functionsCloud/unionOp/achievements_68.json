@@ -5,7 +5,7 @@
     "仅服务端使用（猫谱口径）。ID 与 metric 为逻辑标识；minimum 为「至少」阈值，对象形式表示各子条件均须满足。",
     "普通成就（13 系列 52 枚）未解锁时可见灰度图、名称、条件和进度；特殊成就（奇遇收藏家/星光纪念馆 16 枚）未解锁只下发神秘占位图，不泄露真实信息。",
     "全部统计由 achievementMetrics.js 按猫谱真实集合（photo/comment/inter/cat/user/newCatApply/adoption/detective/rating）实时计算，服务端权威判定。",
-    "收藏类（favorites/orange/black/calico/colours）按当前关注列表统计，可能下降，已获得的徽章永久保留并展示获得时快照。"
+    "收藏类（favorites/orange/black/calico/colours）按当前关注列表统计，可能下降，已获得的成就永久保留并展示获得时快照。"
   ],
   "badges": [
     {
@@ -764,7 +764,7 @@
       "position": "右下",
       "metric": "seasons",
       "minimum": 4,
-      "condition": "集齐「四季陪伴」系列 4 枚徽章"
+      "condition": "集齐「四季陪伴」系列 4 枚成就"
     },
     {
       "id": "badge_15_01",

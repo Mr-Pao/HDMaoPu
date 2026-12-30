@@ -109,7 +109,7 @@
 .shard-2 { animation-delay: 120ms; }
 .shard-3 { animation-delay: 240ms; }
 
-/* 特殊徽章：撕纸揭开 + 柔光扫光 */
+/* 特殊成就：撕纸揭开 + 柔光扫光 */
 .single-art.special .single-img {
   animation: special-reveal 1400ms ease both;
 }

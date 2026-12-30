@@ -226,7 +226,7 @@
       </view>
     </view>
 
-    <!-- ══════════ 高光徽章 + 结尾 ══════════ -->
+    <!-- ══════════ 高光成就 + 结尾 ══════════ -->
     <view class="ending {{badges.length ? '' : 'ending-solo'}}">
       <view class="ending-glow"></view>
 
@@ -235,7 +235,7 @@
           <view class="sec-line gold"></view>
           <text class="sec-kicker light">{{sectionNo.badge}} · 高光时刻</text>
         </view>
-        <view class="sec-title light">这些徽章，是你和小猫们的暗号</view>
+        <view class="sec-title light">这些成就，是你和小猫们的暗号</view>
 
         <view class="badge-list">
           <view class="badge-card" wx:for="{{badges}}" wx:key="id">

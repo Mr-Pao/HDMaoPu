@@ -5,7 +5,7 @@
 | handler | 作用 |
 |---|---|
 | `countPhoto.js` | 统计每只猫的精选/总照片数 |
-| `getBadgeRank.js` | 徽章排行榜（每日 0 点更新，北京时间） |
+| ~~`getBadgeRank.js`~~ | 旧猫猫徽章排行榜（已随猫猫徽章功能移除） |
 | `getPhotoRank.js` | 照片排行榜（每日 0 点更新，北京时间） |
 | `getTempCOS.js` | 临时 COS 缓存 |
 | `hubReport.js` | 友链中心状态上报 |

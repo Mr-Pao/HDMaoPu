@@ -47,7 +47,7 @@ async function emitEvent(metric) {
   }
 }
 
-// 浏览猫详情后触发判定：记录活跃日 / 夜间日 / 同猫陪伴天数，返回本次新发放的徽章 id
+// 浏览猫详情后触发判定：记录活跃日 / 夜间日 / 同猫陪伴天数，返回本次新发放的成就 id
 async function visit(catId) {
   try {
     const res = await invoke('v2Visit', catId ? { catId } : {});

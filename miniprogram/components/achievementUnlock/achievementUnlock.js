@@ -37,7 +37,7 @@ Component({
     // 布局模式：single(1枚) / few(2-4枚) / many(5枚+) / migrated(历史补发汇总)
     mode: 'single',
     unlocks: [],
-    // 集合式弹窗的可见徽章（前8枚）+ 剩余数
+    // 集合式弹窗的可见成就（前8枚）+ 剩余数
     preview: [],
     restCount: 0,
     showAll: false,

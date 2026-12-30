@@ -1,4 +1,4 @@
-// 用户成就：徽章定义和获得记录都由服务端维护，前端只负责展示
+// 用户成就：成就定义和获得记录都由服务端维护，前端只负责展示
 // 发放由 unionOp 的 achievement action 完成（op: catalog / sync / view）
 // 用户主页展示位存在 user 集合的 showcase_achievements 字段（最多 3 个 key）
 import { getUser } from "./user";
@@ -240,8 +240,8 @@ function windowStateText(window, state, today = beijingToday()) {
 
 const isPlainRule = rule => !rule.window && !rule.agg && !rule.filter;
 
-// 成就分组：系列里有带时间窗口的徽章 → 整个系列平铺（grid），按排序号排列；
-// 否则同一系列、同一统计条件的徽章按门槛排成一组阶梯（ladder）
+// 成就分组：系列里有带时间窗口的成就 → 整个系列平铺（grid），按排序号排列；
+// 否则同一系列、同一统计条件的成就按门槛排成一组阶梯（ladder）
 function buildLadders({ metrics, defs, displaySettings, progress }, unlocked = [], counts = null, ownerName = '') {
   const unlockTime = {};
   const serialNumbers = {};
@@ -287,7 +287,7 @@ function buildLadders({ metrics, defs, displaySettings, progress }, unlocked = [
         unit: AGG_UNITS[def.rule.agg] || metric.unit || '',
         tier: grid ? 1 : index + 1,
         tierCount: grid ? 1 : sorted.length,
-        // 平铺的徽章各自独立，展示位按单枚计
+        // 平铺的成就各自独立，展示位按单枚计
         ladderId: grid ? def.key : group.id,
         categoryName: group.name,
         series: group.series,
@@ -314,7 +314,7 @@ function buildLadders({ metrics, defs, displaySettings, progress }, unlocked = [
   });
 }
 
-// 成就页：强制同步一次，返回阶梯列表和本次新解锁的徽章名
+// 成就页：强制同步一次，返回阶梯列表和本次新解锁的成就名
 async function getMyAchievements() {
   const [data, user] = await Promise.all([syncAchievements({ force: true }), getUser()]);
   return {
@@ -352,7 +352,7 @@ function markBadgeSeen(key) {
   try {
     wx.setStorageSync(SEEN_NEW_KEY, [...seen]);
   } catch (error) {
-    console.warn('记录已看徽章失败', error);
+    console.warn('记录已看成就失败', error);
   }
 }
 
@@ -361,11 +361,11 @@ async function getNewBadgeCount() {
   return getV2UnreadCount();
 }
 
-// —— 主页展示位 / 榜单展示：改用「我的成就」（V2）徽章 ——
-// V2 每枚徽章 id 即 ladderId，key 形如 badge_01_01；user.showcase_achievements 存 id 数组。
+// —— 主页展示位 / 榜单展示：改用「我的成就」（V2）成就 ——
+// V2 每枚成就 id 即 ladderId，key 形如 badge_01_01；user.showcase_achievements 存 id 数组。
 const SHOWCASE_KEY_RE = /^badge_\d{2}_\d{2}$/;
 
-// 把 V2 目录 def + 获得记录转成展示位徽章结构（兼容旧展示字段名）
+// 把 V2 目录 def + 获得记录转成展示位成就结构（兼容旧展示字段名）
 function toV2ShowcaseBadge(def, rec) {
   return {
     key: def.id,
@@ -412,7 +412,7 @@ async function getUnlockedList() {
   }
 }
 
-// V2 每枚徽章 ladderId 即 id，无需按阶梯去重
+// V2 每枚成就 ladderId 即 id，无需按阶梯去重
 function highestUnlockedByCategory(list) {
   return (list || []).slice();
 }
@@ -455,7 +455,7 @@ async function getShowcase(openid) {
   }
 }
 
-// 隐藏章未在查看者目录中解锁时，只能拿占位图：从目录中任一正常徽章图片取资源前缀
+// 隐藏章未在查看者目录中解锁时，只能拿占位图：从目录中任一正常成就图片取资源前缀
 function catalogAssetPrefix(catalog) {
   const defs = catalog?.defs || [];
   for (const def of defs) {

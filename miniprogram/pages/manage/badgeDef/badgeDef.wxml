@@ -2,17 +2,17 @@
 <block wx:if="{{auth}}">
   <view class="badge-manage">
     <view class="catalog-heading catalog-main-heading">
-      <view class="section-title">用户徽章<text class="catalog-count">{{v2Total}} 枚 · 普通 {{v2Normal}} / 隐藏 {{v2Special}}</text></view>
+      <view class="section-title">用户成就<text class="catalog-count">{{v2Total}} 枚 · 普通 {{v2Normal}} / 隐藏 {{v2Special}}</text></view>
       <view class="v2-head-actions">
-        <view class="new-achievement" bindtap="onAddUserBadge" hover-class="tile-pressed" aria-role="button" aria-label="添加用户徽章">
-          <text class="iconfont icon-circle-plus"></text><text>添加徽章</text>
+        <view class="new-achievement" bindtap="onAddUserBadge" hover-class="tile-pressed" aria-role="button" aria-label="添加用户成就">
+          <text class="iconfont icon-circle-plus"></text><text>添加成就</text>
         </view>
-        <view class="new-achievement" bindtap="onReloadV2" hover-class="tile-pressed" aria-role="button" aria-label="刷新用户徽章目录">
+        <view class="new-achievement" bindtap="onReloadV2" hover-class="tile-pressed" aria-role="button" aria-label="刷新用户成就目录">
           <text class="iconfont icon-refresh"></text><text>刷新</text>
         </view>
       </view>
     </view>
-    <view class="v2-hint">点任意徽章可修改名称/等级/条件/阈值/图片，或下架；「添加徽章」新建一枚（按系列自动编号）。改动保存到数据库覆盖层，判定与展示即时生效；系列与指标为系统内置，新增指标需改代码。</view>
+    <view class="v2-hint">点任意成就可修改名称/等级/条件/阈值/图片，或下架；「添加成就」新建一枚（按系列自动编号）。改动保存到数据库覆盖层，判定与展示即时生效；系列与指标为系统内置，新增指标需改代码。</view>
     <view class="catalog-error" wx:if="{{v2Error}}" bindtap="onReloadV2">{{v2Error}} · 点击重试</view>
     <view class="catalog-empty" wx:if="{{v2Loading && !v2Series.length}}">加载中…</view>
 
@@ -44,10 +44,10 @@
         <view class="v2-actions">
           <button class="form-button compact" wx:for="{{certOptions}}" wx:key="type" data-type="{{item.type}}" bindtap="grantCert" disabled="{{acting}}">{{item.label}}</button>
         </view>
-        <view class="v2-sub-title">直接发放指定徽章（不校验条件，已有则跳过）</view>
+        <view class="v2-sub-title">直接发放指定成就（不校验条件，已有则跳过）</view>
         <view class="v2-search">
           <picker class="v2-picker" mode="selector" range="{{badgeOptions}}" range-key="label" value="{{badgeIndex}}" bindchange="onBadgePick">
-            <view class="v2-picker-value {{badgeIndex >= 0 ? '' : 'placeholder'}}">{{badgeIndex >= 0 ? badgeOptions[badgeIndex].label : '选择一枚徽章'}}</view>
+            <view class="v2-picker-value {{badgeIndex >= 0 ? '' : 'placeholder'}}">{{badgeIndex >= 0 ? badgeOptions[badgeIndex].label : '选择一枚成就'}}</view>
           </picker>
           <button class="form-button primary compact v2-search-btn" bindtap="grantBadge" disabled="{{acting || badgeIndex < 0}}">发放</button>
         </view>

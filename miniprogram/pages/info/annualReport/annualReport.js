@@ -44,7 +44,7 @@ function normalizeSummary(raw) {
   return out;
 }
 
-// 徽章日期 "2026-09-21" → "9 月 21 日解锁"；其他格式原样显示
+// 成就日期 "2026-09-21" → "9 月 21 日解锁"；其他格式原样显示
 function badgeDateLabel(date) {
   const text = date == null ? "" : String(date).trim();
   if (!text) return "";
@@ -197,7 +197,7 @@ Page({
     // 月度活跃
     monthBars: [],
     peakText: "",
-    // 高光徽章
+    // 高光成就
     badges: [],
   },
 
@@ -333,7 +333,7 @@ Page({
       }
     }
 
-    // ── 月度活跃 / 高光徽章 ──
+    // ── 月度活跃 / 高光成就 ──
     const month = buildMonthBars(res.months, res.peakMonth);
     const badges = buildBadges(res.badges);
 

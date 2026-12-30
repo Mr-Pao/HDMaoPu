@@ -219,7 +219,7 @@ async function checkDef(def, value, ctx) {
 }
 
 // —— 发放（确定性 _id 原子去重）——
-// snapshot：记录获得时的 metric 当前值，供收藏类（可下降）徽章展示「获得时记录」。
+// snapshot：记录获得时的 metric 当前值，供收藏类（可下降）成就展示「获得时记录」。
 async function grantBadge(db, openid, def, { reason = 'auto', snapshot } = {}) {
   const id = badgeRecordId(openid, def.id);
   const record = {
@@ -381,7 +381,7 @@ async function recomputeAll(db, openid, user) {
 
 // —— 管理员授予 ——
 // type ∈ builder / graduation / guardian：写 achievement_certifications 后对 target sync；
-// badgeId：直接 grantBadge 指定徽章。
+// badgeId：直接 grantBadge 指定成就。
 const CERT_TYPES = ['builder', 'graduation', 'guardian'];
 
 async function awardBadgeManually(db, target, { badgeId, type } = {}, issuer = '') {
@@ -403,7 +403,7 @@ async function awardBadgeManually(db, target, { badgeId, type } = {}, issuer = '
   if (badgeId) {
     const loaded = await defsModule.loadDefs(db);
     const def = loaded.DEFS.find(d => d.id === badgeId);
-    if (!def) return { ok: false, error: '未知徽章' };
+    if (!def) return { ok: false, error: '未知成就' };
     const { result: already } = await db.collection('achievement').findOne({ _id: badgeRecordId(target, badgeId) });
     if (already) return { ok: true, exists: true, awarded: [] };
     let snapshot;

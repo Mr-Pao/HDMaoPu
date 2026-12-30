@@ -210,7 +210,7 @@ Page({
             icon: "icon-sitemap"
           },
           {
-            name: "徽章管理",
+            name: "成就管理",
             path: "/pages/manage/badgeDef/badgeDef",
             icon: "icon-diamond"
           },
@@ -364,7 +364,7 @@ Page({
 
   // 「我的」卡片：头像/昵称/身份 + 关注猫猫/上传照片/便利贴/我的成就。
   // 统计口径与个人主页保持一致：关注 = user.followCats，上传照片 = 自己上传的 photo 总数，
-  // 便利贴 = 足迹页同一套 loadFootprintComments（过滤规则不另写一份），成就 = V2 已解锁徽章数
+  // 便利贴 = 足迹页同一套 loadFootprintComments（过滤规则不另写一份），成就 = V2 已解锁成就数
   async loadMyCard() {
     try {
       const user = await getUser({ nocache: true });

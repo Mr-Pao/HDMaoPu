@@ -1,9 +1,9 @@
-// 用户成就（旧 V1 3D 徽章体系已冻结，只读）+ 新 V2「我的成就」68 枚成就入口
+// 用户成就（旧 V1 3D 成就体系已冻结，只读）+ 新 V2「我的成就」68 枚成就入口
 //
 // V1（冻结，只读）：
-// - achievement_def：徽章定义；achievement：获得记录 { openid, key, create_date, serialNo, _openid }
+// - achievement_def：成就定义；achievement：获得记录 { openid, key, create_date, serialNo, _openid }
 // - 浏览记录存在 user.viewedCats（猫的 _id 数组）
-// - catalog / sync / view 仍可读：下发定义、已获记录、各统计项计数；**不再发放新徽章、不再弹旧解锁窗**
+// - catalog / sync / view 仍可读：下发定义、已获记录、各统计项计数；**不再发放新成就、不再弹旧解锁窗**
 //   （旧 award / takeUnnotified 已移除，发放入口只剩 V2）
 //
 // V2（当前生效）：见文件末尾「v2：68 枚我的成就成就」与 achievementV2.js / achievementDefs.js / achievementMetrics.js
@@ -51,7 +51,7 @@ function bySeriesAndSort(a, b) {
   return String(a.series).localeCompare(String(b.series)) || (a.sort || 0) - (b.sort || 0) || a.key.localeCompare(b.key);
 }
 
-// 测试状态的徽章只对超级管理员（99）展示，用于在正式环境验收
+// 测试状态的成就只对超级管理员（99）展示，用于在正式环境验收
 const TEST_VIEWER_LEVEL = 99;
 const visibleStatuses = user => Number(user?.manager) >= TEST_VIEWER_LEVEL ? ['active', 'test'] : ['active'];
 
@@ -75,7 +75,7 @@ async function loadDisplaySettings(db) {
 
 // ===== V1 发放已冻结 =====
 // 旧 award()（达标即发放 + serials.allocate 分配编号）与 takeUnnotified() 已按规格 §2/§6 移除：
-// V1 不再发放新徽章、不再取出待通知记录（前端不再弹旧解锁窗）。旧记录与旧 op 保持只读可查。
+// V1 不再发放新成就、不再取出待通知记录（前端不再弹旧解锁窗）。旧记录与旧 op 保持只读可查。
 
 // 互动写入成功后调用：桥接到 V2 成就（规格 §6 映射表）。失败只记日志，不影响主操作。
 // 旧 V1 metric 名 → V2 metric 列表：
@@ -229,7 +229,7 @@ async function v2AdminCatalog(db, openid, user) {
   };
 }
 
-// 后台保存徽章（编辑覆盖 / 新增）：仅管理员（>=2 级）
+// 后台保存成就（编辑覆盖 / 新增）：仅管理员（>=2 级）
 // 入参 def: { id?, name, series, level, hidden, metric, minimum, condition, intro, image, imageGray }
 async function v2SaveDef(db, openid, user, args) {
   if (Number(user?.manager) < 2) return { ok: false, error: '无权限' };
@@ -238,7 +238,7 @@ async function v2SaveDef(db, openid, user, args) {
   const existingById = Object.fromEntries(loaded.DEFS.map(d => [d.id, d]));
 
   let id = typeof raw.id === 'string' ? raw.id.trim() : '';
-  if (id && !/^badge_\d{2}_\d{2}$/.test(id)) return { ok: false, error: '徽章 ID 格式应为 badge_XX_YY' };
+  if (id && !/^badge_\d{2}_\d{2}$/.test(id)) return { ok: false, error: '成就 ID 格式应为 badge_XX_YY' };
   const isEdit = !!id && Object.prototype.hasOwnProperty.call(existingById, id);
   const base = id ? achievementDefs.BASE_BY_ID[id] : null;
 
@@ -247,11 +247,11 @@ async function v2SaveDef(db, openid, user, args) {
   if (!isEdit) {
     // 新增：未指定 id 时按系列自动编号（该系列最大序号 + 1）
     if (!id) id = achievementDefs.nextBadgeId(loaded, series);
-    if (!/^badge_\d{2}_\d{2}$/.test(id)) return { ok: false, error: '徽章 ID 格式应为 badge_XX_YY' };
+    if (!/^badge_\d{2}_\d{2}$/.test(id)) return { ok: false, error: '成就 ID 格式应为 badge_XX_YY' };
   }
 
   const name = String(raw.name || '').trim();
-  if (!name) return { ok: false, error: '请填写徽章名称' };
+  if (!name) return { ok: false, error: '请填写成就名称' };
   if (name.length > 20) return { ok: false, error: '名称最多 20 个字' };
 
   const levelRaw = raw.level ? String(raw.level) : '';
@@ -272,10 +272,10 @@ async function v2SaveDef(db, openid, user, args) {
   const hidden = !!raw.hidden;
   const imageRaw = typeof raw.image === 'string' ? raw.image.trim() : '';
   const grayRaw = typeof raw.imageGray === 'string' ? raw.imageGray.trim() : '';
-  if (imageRaw && !/^https:\/\//.test(imageRaw)) return { ok: false, error: '徽章图片地址无效' };
+  if (imageRaw && !/^https:\/\//.test(imageRaw)) return { ok: false, error: '成就图片地址无效' };
   if (grayRaw && !/^https:\/\//.test(grayRaw)) return { ok: false, error: '灰度图地址无效' };
   const image = imageRaw || (base ? base.image : '');
-  if (!image) return { ok: false, error: '请上传徽章图片' };
+  if (!image) return { ok: false, error: '请上传成就图片' };
   const imageGray = hidden ? '' : (grayRaw || (base ? base.imageGray : '') || image);
 
   const doc = {
@@ -297,13 +297,13 @@ async function v2SaveDef(db, openid, user, args) {
   return { ok: true, id, created: !isEdit };
 }
 
-// 后台下架徽章：仅管理员（>=2 级）。基线徽章写 deleted 覆盖；新增徽章直接删除覆盖记录
+// 后台下架成就：仅管理员（>=2 级）。基线成就写 deleted 覆盖；新增成就直接删除覆盖记录
 async function v2DeleteDef(db, openid, user, args) {
   if (Number(user?.manager) < 2) return { ok: false, error: '无权限' };
   const id = typeof args?.id === 'string' ? args.id.trim() : '';
-  if (!id) return { ok: false, error: '缺少徽章 ID' };
+  if (!id) return { ok: false, error: '缺少成就 ID' };
   const loaded = await achievementDefs.loadDefs(db);
-  if (!loaded.DEFS.some(d => d.id === id)) return { ok: false, error: '徽章不存在' };
+  if (!loaded.DEFS.some(d => d.id === id)) return { ok: false, error: '成就不存在' };
   if (achievementDefs.isBaseId(id)) {
     await db.collection(achievementDefs.OVERRIDE_COLLECTION)
       .updateOne({ _id: id }, { $set: { deleted: true, updatedAt: new Date(), updatedBy: openid } }, { upsert: true });
@@ -319,7 +319,7 @@ async function v2Sync(db, openid, user) {
   if (!result.ok) return result;
   const loaded = await achievementDefs.loadDefs(db);
   const defById = Object.fromEntries(loaded.DEFS.map(d => [d.id, d]));
-  // 为每枚已获得徽章附带「我的记录」展示数据（当前值 + 获得时快照），供详情弹窗展示实际完成情况。
+  // 为每枚已获得成就附带「我的记录」展示数据（当前值 + 获得时快照），供详情弹窗展示实际完成情况。
   const earned = (result.earned || []).map(e => {
     const def = defById[e.key];
     const metric = def?.metric;
@@ -414,7 +414,7 @@ async function v2Rejudge(db, openid, user, args) {
   return { ok: true, ...result };
 }
 
-// 清理旧 V1 3D 徽章体系遗留数据（仅 manager>=99）：achievement_def / achievement_material 全清、
+// 清理旧 V1 3D 成就体系遗留数据（仅 manager>=99）：achievement_def / achievement_material 全清、
 // achievement 中非 badge_ 记录删除、setting 旧键删除、user.showcase_achievements 旧 key 清理
 async function v2PurgeV1(db, openid, user) {
   if (!isSuperManager(user)) return { ok: false, error: '无权限' };

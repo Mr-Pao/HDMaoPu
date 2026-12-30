@@ -1,4 +1,4 @@
-// 68 枚「我的成就」成就徽章的服务端权威定义（猫谱口径）。
+// 68 枚「我的成就」成就的服务端权威定义（猫谱口径）。
 // 数据来源：achievements_68.json（规则表），本文件是其程序化投影，
 // 便于云函数直接 require 使用，并统一系列顺序、素材映射与 hidden 语义。
 //
@@ -31,13 +31,13 @@ const LEVEL_ORDER = ['初识', '熟悉', '资深', '卓越'];
 const PLACEHOLDER_SECRET = 'achievement_placeholder_secret';
 const PLACEHOLDER_STAR = 'achievement_placeholder_star';
 
-// —— 徽章素材云端地址（猫谱 COS：maopu-1258113633 / ap-guangzhou / static/achievements/）——
+// —— 成就素材云端地址（猫谱 COS：maopu-1258113633 / ap-guangzhou / static/achievements/）——
 // 文件名规则：彩色 badge_{id}.png；灰度 badge_{id}_gray.png（仅普通成就 52 枚）。
 // 特殊成就未解锁时用占位图 achievement_placeholder_secret / achievement_placeholder_star。
 // 注意必须用虚拟主机域名（bucket.cos.region）：路径式 cos.ap-guangzhou.myqcloud.com/bucket/... 会 403
 const ASSET_BASE_URL = 'https://maopu-1258113633.cos.ap-guangzhou.myqcloud.com/static/achievements/';
 
-// 把 assetId（或徽章 id）解析为完整云端 URL。
+// 把 assetId（或成就 id）解析为完整云端 URL。
 function assetUrl(id, { gray = false, placeholder = '' } = {}) {
   if (placeholder) return `${ASSET_BASE_URL}${placeholder}.png`;
   return `${ASSET_BASE_URL}${id}${gray ? '_gray' : ''}.png`;
@@ -96,11 +96,11 @@ DEFS.forEach(def => {
 const SPECIAL_METRICS = new Set(DEFS.filter(d => d.hidden).map(d => d.metric));
 
 // ===== 后台可编辑：数据库覆盖层（集合 achievement_def_v2）=====
-// 默认 68 枚仍以本文件为基线；管理员在后台修改/新增的徽章以文档形式存在该集合：
-//   _id = 徽章 id（badge_XX_YY）
+// 默认 68 枚仍以本文件为基线；管理员在后台修改/新增的成就以文档形式存在该集合：
+//   _id = 成就 id（badge_XX_YY）
 //   覆盖字段：name / series / level / hidden / metric / minimum / condition / intro / image / imageGray
 //   deleted: true 表示下架（不再下发、不再判定；已发放记录保留）
-//   新增徽章（id 不在基线内）整条来自该集合
+//   新增成就（id 不在基线内）整条来自该集合
 const OVERRIDE_COLLECTION = 'achievement_def_v2';
 const BASE_BY_ID = Object.fromEntries(DEFS.map(d => [d.id, d]));
 
@@ -121,6 +121,11 @@ function normalizeLevel(level) {
   return LEVEL_ORDER.includes(level) ? level : null;
 }
 
+// 统一叫法：后台早期保存的覆盖文案可能还写着「徽章」，下发前统一改为「成就」
+function unifyWording(text) {
+  return typeof text === 'string' ? text.replace(/成就徽章/g, '成就').replace(/徽章/g, '成就') : text;
+}
+
 function applyOverride(base, o) {
   const series = normalizeSeries(o.series, base.series);
   const hidden = o.hidden !== undefined ? !!o.hidden : base.hidden;
@@ -133,13 +138,13 @@ function applyOverride(base, o) {
     ...base,
     series,
     seriesNo: SERIES_NO[series] || 99,
-    name: typeof o.name === 'string' && o.name.trim() ? o.name.trim() : base.name,
+    name: typeof o.name === 'string' && o.name.trim() ? unifyWording(o.name.trim()) : base.name,
     level: o.level !== undefined ? normalizeLevel(o.level) : base.level,
     hidden,
     metric: typeof o.metric === 'string' && o.metric ? o.metric : base.metric,
     minimum: o.minimum !== undefined && o.minimum !== null ? o.minimum : base.minimum,
-    condition: typeof o.condition === 'string' ? o.condition : base.condition,
-    intro: typeof o.intro === 'string' ? o.intro : base.intro,
+    condition: typeof o.condition === 'string' ? unifyWording(o.condition) : base.condition,
+    intro: typeof o.intro === 'string' ? unifyWording(o.intro) : base.intro,
     image,
     imageGray,
     placeholder: placeholderFor(series, hidden),
@@ -156,13 +161,13 @@ function buildCustom(o) {
     id: o._id,
     series,
     seriesNo: SERIES_NO[series] || 99,
-    name: typeof o.name === 'string' && o.name.trim() ? o.name.trim() : o._id,
+    name: typeof o.name === 'string' && o.name.trim() ? unifyWording(o.name.trim()) : o._id,
     level: normalizeLevel(o.level),
     hidden,
     metric: o.metric,
     minimum: o.minimum,
-    condition: typeof o.condition === 'string' ? o.condition : '',
-    intro: typeof o.intro === 'string' ? o.intro : '',
+    condition: typeof o.condition === 'string' ? unifyWording(o.condition) : '',
+    intro: typeof o.intro === 'string' ? unifyWording(o.intro) : '',
     sheet: '',
     position: '',
     assetId: o._id,
@@ -212,7 +217,7 @@ function pack(list) {
   };
 }
 
-// 当前生效的全部徽章定义：基线 68 枚 + 数据库覆盖/新增（剔除已下架）
+// 当前生效的全部成就定义：基线 68 枚 + 数据库覆盖/新增（剔除已下架）
 async function loadDefs(db) {
   const overrides = await loadOverrides(db);
   const overrideById = {};
@@ -233,7 +238,7 @@ async function loadDefs(db) {
   return pack(sortDefs(list));
 }
 
-// 为某系列生成下一个可用徽章 id：badge_{系列两位}_{序号两位}
+// 为某系列生成下一个可用成就 id：badge_{系列两位}_{序号两位}
 function nextBadgeId(loaded, series) {
   const seriesNo = SERIES_NO[series] || 99;
   const prefix = `badge_${String(seriesNo).padStart(2, '0')}_`;

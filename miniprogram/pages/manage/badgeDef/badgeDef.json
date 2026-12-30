@@ -2,5 +2,5 @@
   "usingComponents": {
     "no-auth": "/components/noAuth/noAuth"
   },
-  "navigationBarTitleText": "徽章管理"
+  "navigationBarTitleText": "成就管理"
 }

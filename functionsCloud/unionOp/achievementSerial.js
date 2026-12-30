@@ -1,9 +1,9 @@
 const { randomUUID } = require('crypto');
 
-// 发号计数器集中存在 setting 的一条文档：counters.<徽章 key> = { seq, ready, leaseOwner, leaseUntil }。
-// 徽章 key 只含小写字母、数字、- 和 _，可直接作字段名。
+// 发号计数器集中存在 setting 的一条文档：counters.<成就 key> = { seq, ready, leaseOwner, leaseUntil }。
+// 成就 key 只含小写字母、数字、- 和 _，可直接作字段名。
 const DOC_ID = 'achievement_serial';
-// 旧版每枚徽章一条 setting 文档；首次用到时把号码搬进合并文档，旧文档不再读写。
+// 旧版每枚成就一条 setting 文档；首次用到时把号码搬进合并文档，旧文档不再读写。
 const legacyId = key => `achievement_serial:${key}`;
 const field = key => `counters.${key}`;
 
@@ -18,7 +18,7 @@ async function state(db, key) {
   return (await counters(db))[key] || null;
 }
 
-// 一次读出全部计数器（list/activateAll 用）；还没搬过来的徽章先看旧文档。
+// 一次读出全部计数器（list/activateAll 用）；还没搬过来的成就先看旧文档。
 async function states(db) {
   const map = new Map(Object.entries(await counters(db)));
   for (let skip = 0; skip < 100000; skip += 100) {
@@ -88,7 +88,7 @@ async function withLock(db, key, action) {
       await release(db, key, locked.leaseOwner);
     }
   }
-  throw new Error('徽章正在更新，请稍后重试');
+  throw new Error('成就正在更新，请稍后重试');
 }
 
 // 只在仍持有锁时写计数器。
@@ -100,10 +100,10 @@ const writeLocked = (db, key, owner, values) => settings(db).updateOne(
 async function allocate(db, key, issue = serialNo => serialNo) {
   return withLock(db, key, async locked => {
     const next = locked.seq + 1;
-    if (!Number.isSafeInteger(next) || next < 1) throw new Error('徽章编号分配失败');
+    if (!Number.isSafeInteger(next) || next < 1) throw new Error('成就编号分配失败');
     await writeLocked(db, key, locked.leaseOwner, { seq: next });
     const saved = await state(db, key);
-    if (saved?.leaseOwner !== locked.leaseOwner || saved.seq !== next) throw new Error('徽章编号分配失败');
+    if (saved?.leaseOwner !== locked.leaseOwner || saved.seq !== next) throw new Error('成就编号分配失败');
     return issue(next);
   });
 }

@@ -843,7 +843,7 @@ page {
   margin-right: var(--space-xxs);
 }
 
-/* 猫猫关系 / 徽章：名字胶囊压头像下沿，数量或关系类型放右上角 */
+/* 猫猫关系 / 成就：名字胶囊压头像下沿，数量或关系类型放右上角 */
 .relations,
 .badge-list {
   width: calc(100% + var(--space-lg) * 2);
@@ -883,7 +883,7 @@ page {
   border-radius: 100%;
   background-color: var(--color-white-dark);
 }
-/* 右上角小标：徽章放数量，关系放关系类型 */
+/* 右上角小标：成就放数量，关系放关系类型 */
 .relation-name,
 .badge-item-count {
   position: absolute;
@@ -987,7 +987,7 @@ page {
 .badge-level-C .user-badge-item-name {
   color: var(--color-badge-C);
 }
-/* 徽章品级色配白底胶囊，保证彩色字在浅绿画面上对比度足够 */
+/* 成就品级色配白底胶囊，保证彩色字在浅绿画面上对比度足够 */
 .badge-level-A .badge-item-name {
   background-color: var(--color-surface);
   color: var(--color-badge-A);

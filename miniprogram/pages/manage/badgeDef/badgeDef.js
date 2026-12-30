@@ -1,5 +1,5 @@
 // pages/manage/badgeDef/badgeDef.js
-// 管理后台「用户徽章」：V2 成就定义目录（68 枚基线 + 数据库覆盖层，支持编辑/新增/下架）与超管工具。
+// 管理后台「用户成就」：V2 成就定义目录（68 枚基线 + 数据库覆盖层，支持编辑/新增/下架）与超管工具。
 import { checkAuth, isManagerAsync } from "../../../utils/user";
 import { signCosUrl } from "../../../utils/common";
 
@@ -46,7 +46,7 @@ Page({
     await this.loadV2Catalog(true);
   },
 
-  // ===== 用户徽章 V2 目录（可编辑） =====
+  // ===== 用户成就 V2 目录（可编辑） =====
   async loadV2Catalog(force) {
     if (this.data.v2Loading) return;
     if (this.data.v2Loaded && !force) return;
@@ -76,7 +76,7 @@ Page({
         v2Loaded: true,
       });
     } catch (error) {
-      this.setData({ v2Error: error.message || '用户徽章读取失败' });
+      this.setData({ v2Error: error.message || '用户成就读取失败' });
     } finally {
       this.setData({ v2Loading: false });
     }
@@ -96,7 +96,7 @@ Page({
     wx.navigateTo({ url: '/pages/manage/badgeDef/editUserBadge/editUserBadge?id=' + id });
   },
 
-  // ===== 超管工具：按昵称搜用户 → 重算 / 授予认证 / 直接发徽章 =====
+  // ===== 超管工具：按昵称搜用户 → 重算 / 授予认证 / 直接发成就 =====
   onUserKeyword(e) {
     this.setData({ userKeyword: e.detail.value });
   },
@@ -139,7 +139,7 @@ Page({
     if (!target || this.data.acting) return;
     const confirmed = await new Promise(resolve => wx.showModal({
       title: '重算该用户成就',
-      content: `将删除 ${target.nickName} 的成就获得记录，并按当前数据重新判定全部徽章。`,
+      content: `将删除 ${target.nickName} 的成就获得记录，并按当前数据重新判定全部成就。`,
       success: res => resolve(res.confirm),
       fail: () => resolve(false),
     }));
@@ -171,7 +171,7 @@ Page({
     if (!target || !option || this.data.acting) return;
     const confirmed = await new Promise(resolve => wx.showModal({
       title: `授予「${option.label}」`,
-      content: `为 ${target.nickName} 写入「${option.label}」官方认证，并立即重算相关成就（认证类徽章仍需满足其它条件）。`,
+      content: `为 ${target.nickName} 写入「${option.label}」官方认证，并立即重算相关成就（认证类成就仍需满足其它条件）。`,
       success: res => resolve(res.confirm),
       fail: () => resolve(false),
     }));
@@ -185,7 +185,7 @@ Page({
       const awarded = (result.awarded || []).length;
       const msg = result.existed
         ? `此前已有「${option.label}」认证${awarded ? `，本次新点亮 ${awarded} 枚` : ''}`
-        : `已授予「${option.label}」认证${awarded ? `，新点亮 ${awarded} 枚徽章` : ''}`;
+        : `已授予「${option.label}」认证${awarded ? `，新点亮 ${awarded} 枚成就` : ''}`;
       this.setData({ actLog: `${target.nickName}：${msg}` });
       wx.showToast({ title: result.existed ? '已有该认证' : '已授予', icon: 'success' });
       await this.loadV2Catalog(true);
@@ -205,7 +205,7 @@ Page({
     const option = this.data.badgeOptions[this.data.badgeIndex];
     if (!target || !option || this.data.acting) return;
     const confirmed = await new Promise(resolve => wx.showModal({
-      title: '直接发放徽章',
+      title: '直接发放成就',
       content: `为 ${target.nickName} 发放「${option.label}」（不校验条件，已有则跳过）。`,
       success: res => resolve(res.confirm),
       fail: () => resolve(false),
@@ -218,7 +218,7 @@ Page({
       });
       if (!result?.ok) throw new Error(result?.error || '发放失败');
       const awarded = (result.awarded || []).length;
-      const msg = result.exists ? '该用户已拥有这枚徽章' : (awarded ? `已发放「${option.label}」` : '未发放');
+      const msg = result.exists ? '该用户已拥有这枚成就' : (awarded ? `已发放「${option.label}」` : '未发放');
       this.setData({ actLog: `${target.nickName}：${msg}` });
       wx.showToast({ title: result.exists ? '已拥有' : '已发放', icon: result.exists ? 'none' : 'success' });
       await this.loadV2Catalog(true);

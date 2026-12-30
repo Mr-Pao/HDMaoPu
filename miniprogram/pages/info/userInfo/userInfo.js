@@ -95,7 +95,7 @@ Page({
     wx.navigateTo({ url });
   },
 
-  // 顶部统计里需要自己查的两项：上传照片数（自己上传的 photo 总数）与已解锁成就数（V2 徽章）
+  // 顶部统计里需要自己查的两项：上传照片数（自己上传的 photo 总数）与已解锁成就数（V2 成就）
   async loadMyCounts() {
     const openid = this.data.user && this.data.user.openid;
     if (!openid) return;
@@ -195,7 +195,7 @@ Page({
     this.loadMyCounts();
   },
 
-  // 展示位：读取成就 V2 已解锁徽章 + 用户保存的展示位（旧 V1 key 自动回退为默认最近 3 枚）
+  // 展示位：读取成就 V2 已解锁成就 + 用户保存的展示位（旧 V1 key 自动回退为默认最近 3 枚）
   async loadShowcase() {
     try {
       const openid = this.data.user && this.data.user.openid;

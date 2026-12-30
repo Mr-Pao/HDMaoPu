@@ -18,7 +18,7 @@ const app = getApp();
 const share_text = config.text.app_name + ' - ' + config.text.genealogy.share_tip;
 
 // Keep a clear space for each badge; random offsets only vary its presentation.
-// 榜单行只带 openid 短哈希（隐私），展示位直接下发 V2 徽章 key；用公共目录渲染图片与名称。
+// 榜单行只带 openid 短哈希（隐私），展示位直接下发 V2 成就 key；用公共目录渲染图片与名称。
 // 对方是隐藏章且当前查看者尚未解锁时，目录不下发真实名称，用神秘占位图。
 function buildShowcaseFromKeys(keys, catalog) {
   const defs = (catalog && catalog.defs) || [];
