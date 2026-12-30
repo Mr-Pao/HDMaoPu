@@ -1,6 +1,9 @@
 {
   "component": true,
   "usingComponents": {
-    "searchCat": "/components/searchCat/searchCat"
+    "searchCat": "/components/searchCat/searchCat",
+    "cat-profile-form": "/components/catProfileForm/catProfileForm",
+    "relation-tab": "/components/relationTab/relationTab",
+    "medical-records": "/components/medicalRecords/medicalRecords"
   }
-} 
+}

@@ -123,6 +123,8 @@ function buildCat(apply, input, photoCount) {
     // adopt === 1 时要把 adopt_time 落上，否则数据看板的「本月领养」按时间统计会漏。
     const adopt = adoptOf(input.adopt !== undefined ? input.adopt : apply.adopt)
     const sterilized = input.sterilized !== undefined ? boolOf(input.sterilized) : boolOf(apply.sterilized)
+    const missing = input.missing !== undefined ? boolOf(input.missing) : boolOf(apply.missing)
+    const to_star = input.to_star !== undefined ? boolOf(input.to_star) : boolOf(apply.to_star)
     return {
         _no: 'c' + crypto.randomUUID().replace(/-/g, '').slice(0, 16),
         no: '',
@@ -145,10 +147,10 @@ function buildCat(apply, input, photoCount) {
         sterilized_time: sterilized ? now : null,
         adopt,
         adopt_time: adopt === 1 ? now : '',
-        missing: false,
-        missing_time: null,
-        to_star: false,
-        deceased_time: null,
+        missing,
+        missing_time: missing ? now : null,
+        to_star,
+        deceased_time: to_star ? now : null,
         relations: buildRelations(input, apply),
         haunts,
         rating: emptyRating(),

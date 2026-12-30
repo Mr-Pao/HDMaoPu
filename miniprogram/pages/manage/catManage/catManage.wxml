@@ -14,7 +14,7 @@
     </view>
   </view>
 
-  <!-- 内容区域：信息 → 猫际关系 → 医疗记录 平铺在同一页 -->
+  <!-- 内容区域：01 基本信息 → 02 特征与性格 → 03 猫际关系 → 04 医疗记录 → 05 照片 → 06 删除猫猫（全部在组件内按顺序平铺） -->
   <view class="content" wx:if="{{selectedCat || isNewMode}}">
     <!-- 猫咪信息编辑组件 -->
     <cat-info-tab selected-cat="{{selectedCat}}"
@@ -25,28 +25,6 @@
                  bind:catCreated="onCatCreated"
                  bind:catUpdated="onCatUpdated"
                  bind:modeChange="onInfoTabModeChange"></cat-info-tab>
-
-    <block wx:if="{{selectedCat}}">
-      <!-- 猫际关系 -->
-      <view class="manage-block">
-        <view class="block-head">
-          <text class="block-index">05</text>
-          <text class="block-title">猫际关系</text>
-          <view class="block-add" bindtap="handleAddRelation" hover-class="block-add-hover">+ 添加关系</view>
-        </view>
-        <relation-tab selected-cat="{{selectedCat}}" id="relationTab"></relation-tab>
-      </view>
-
-      <!-- 医疗记录 -->
-      <view class="manage-block">
-        <view class="block-head">
-          <text class="block-index">06</text>
-          <text class="block-title">医疗记录</text>
-          <view class="block-add" bindtap="handleAddMedical" hover-class="block-add-hover">+ 添加记录</view>
-        </view>
-        <medical-records cat-id="{{selectedCat._id}}" id="medicalRecords" bind:recordsChanged="onMedicalRecordsChanged"></medical-records>
-      </view>
-    </block>
 
     <!-- 浮动保存/新建按钮 -->
     <view class="floating-actions">

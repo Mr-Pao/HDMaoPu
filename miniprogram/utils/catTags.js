@@ -1,7 +1,8 @@
 // 新猫上报「性格与行为」多选标签池
 //
 // 值直接存中文文案（cat.personality / cat.features 都是字符串数组）。
-// 后端 functionsCloud/unionOp/_applyClean.js 里有同一份白名单，改动时两边必须同步。
+// 下面是预置选项，管理端/添加新猫也允许自定义标签（界面由 catProfileForm 统一维护）；
+// 后端 functionsCloud/unionOp/_applyClean.js 做同样的清洗（限长 12、去重、最多 20 个）。
 // 性格里的「不确定」与其它选项互斥：选了它，其它性格标签都要清掉。
 export const CAT_PERSONALITY = [
   "亲人",

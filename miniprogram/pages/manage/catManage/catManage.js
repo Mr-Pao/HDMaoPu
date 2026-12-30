@@ -189,20 +189,6 @@ Page({
     });
   },
 
-  // 添加关系
-  handleAddRelation() {
-    if (!this.data.selectedCat) return;
-    const relationTab = this.selectComponent('#relationTab');
-    if (relationTab) relationTab.addRelation();
-  },
-
-  // 添加医疗记录
-  handleAddMedical() {
-    if (!this.data.selectedCat) return;
-    const medicalRecords = this.selectComponent('#medicalRecords');
-    if (medicalRecords) medicalRecords.addRecord();
-  },
-
   // 新建猫咪
   handleCreateNewCat() {
     // 先设置新建模式状态
@@ -249,12 +235,6 @@ Page({
         title: '更新成功',
         icon: 'success'
       });
-    }
-  },
-
-  onMedicalRecordsChanged() {
-    if (this.data.selectedCat) {
-      this.getCatById(this.data.selectedCat._id, { nocache: true });
     }
   },
 

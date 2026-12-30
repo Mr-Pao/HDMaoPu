@@ -369,7 +369,7 @@ module.exports = async (ctx) => {
         // 通过/驳回只走 newCatOp（那边会同时建 cat 和 photo）
         if (collection === 'newCatApply') {
             data = pick(data, ['name', 'campus', 'area', 'colour', 'gender', 'characteristics',
-                'tutorial', 'adopt', 'sterilized', 'haunts', 'nickname', 'birthday',
+                'tutorial', 'adopt', 'sterilized', 'missing', 'to_star', 'haunts', 'nickname', 'birthday',
                 'relations', 'rating', 'medical', 'photos', 'shoot_date', 'user_id',
                 'personality', 'features', 'note', 'contact', 'helper', 'show_finder']);
             data.name = typeof data.name === 'string' ? data.name.trim().slice(0, 30) : '';
@@ -386,6 +386,9 @@ module.exports = async (ctx) => {
             data.adopt = applyAdopt === 1 || applyAdopt === 2 ? applyAdopt : 0;
             // 绝育状态只有两档，只认布尔 true
             data.sterilized = data.sterilized === true;
+            // 状态与去向：已失踪 / 返回喵星（与修改猫咪信息同一组字段）
+            data.missing = data.missing === true;
+            data.to_star = data.to_star === true;
             // 昵称、生日选填。生日是 date picker 给的纯日期字符串，
             // 和 cat.birthday 同格式（initData 里刻意不把它当 ISO 时间戳复活）
             data.nickname = typeof data.nickname === 'string' ? data.nickname.trim().slice(0, 20) : '';

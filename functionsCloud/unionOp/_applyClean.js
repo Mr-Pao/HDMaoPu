@@ -71,18 +71,25 @@ function cleanMedical(input) {
     return out
 }
 
-// 性格与行为标签池：与前端 miniprogram/utils/catTags.js 同一份中文文案，
-// 只认白名单内的值（客户端传什么都不可信），去重、保序，最多 20 个。
+// 性格与行为标签：预置词池与前端 miniprogram/utils/catTags.js 同一份中文文案，
+// 但管理端/添加新猫现在支持自定义标签，所以这里不再只认白名单：
+// 只做清洗（字符串、去空白、限长、去重、最多 20 个），词池仅保留给「不确定」互斥判断。
+// 任何脏数据（非字符串、超长、控制字符）一律丢弃。
 const CAT_PERSONALITY = ['亲人', '怕人', '胆小', '活泼', '安静', '喜欢跟人', '主动靠近', '警惕性高', '不确定']
 const CAT_FEATURES = ['佩戴项圈', '疑似剪耳', '尾巴较短', '耳朵缺损', '明显伤疤', '长毛', '异瞳']
 const PERSONALITY_UNSURE = '不确定'
 const MAX_TAGS = 20
+const MAX_TAG_LEN = 12
 
-function cleanTagList(input, pool) {
+function cleanTagList(input) {
     if (!Array.isArray(input)) return []
     const out = []
-    for (const v of input) {
-        if (typeof v !== 'string' || !pool.includes(v) || out.includes(v)) continue
+    for (const raw of input) {
+        if (typeof raw !== 'string') continue
+        const v = raw.trim()
+        if (!v || v.length > MAX_TAG_LEN) continue
+        if (/[\r\n\t]/.test(v)) continue
+        if (out.includes(v)) continue
         out.push(v)
         if (out.length >= MAX_TAGS) break
     }
@@ -91,13 +98,13 @@ function cleanTagList(input, pool) {
 
 // 性格表现：「不确定」与其它选项互斥，传了它就只留它
 function cleanPersonality(input) {
-    const out = cleanTagList(input, CAT_PERSONALITY)
+    const out = cleanTagList(input)
     if (out.includes(PERSONALITY_UNSURE)) return [PERSONALITY_UNSURE]
     return out
 }
 
 function cleanFeatures(input) {
-    return cleanTagList(input, CAT_FEATURES)
+    return cleanTagList(input)
 }
 
 module.exports = {

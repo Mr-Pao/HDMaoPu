@@ -1,145 +1,52 @@
-<!-- 猫咪信息编辑（管理端「猫猫管理 → 信息」）：01 基本信息（含状态）→ 02 特征与性格 → 03 其他操作 → 04 照片（小图） -->
+<!-- 猫咪信息编辑（管理端「猫猫管理」）：
+     01 基本信息 → 02 特征与性格（共用 cat-profile-form 组件）
+     → 03 猫际关系 → 04 医疗记录 → 05 照片（小图网格）→ 06 删除猫猫（最后） -->
 <view class="cat-info-section" wx:if="{{selectedCat || isNewMode || isNewCat}}">
   <!-- 编辑模式指示 -->
   <view class="edit-mode-indicator" wx:if="{{isNewCat || isNewMode}}">
     <text>添加新猫</text>
   </view>
 
-  <!-- 01 基本信息（含状态） -->
-  <view class="form-section">
-    <view class="photo-head">
-      <text class="photo-index">01</text>
-      <text class="photo-title">基本信息</text>
-      <text class="head-note">* 为必填</text>
-    </view>
+  <!-- 01 + 02：与「添加新猫」共用的档案表单 -->
+  <cat-profile-form
+    id="profileForm"
+    profile="{{cat}}"
+    orig-name="{{origName}}"
+    bind:change="onProfileChange"
+  ></cat-profile-form>
 
-    <view class="field-label field-required">花色</view>
-    <view class="colour-grid">
-      <view
-        wx:for="{{colourOptions}}"
-        wx:key="val"
-        class="colour-cell {{colourVal === item.val ? 'is-on' : ''}}"
-        data-val="{{item.val}}"
-        bindtap="pickColour"
-        hover-class="colour-cell-hover"
-        hover-stay-time="50"
-        aria-role="button"
-        aria-label="{{item.name}}"
-      >
-        <image wx:if="{{item.icon}}" class="colour-icon" src="{{item.icon}}" mode="aspectFit" />
-        <view class="colour-name">{{item.name}}</view>
-      </view>
-    </view>
-    <view class="field-hint" wx:if="{{colourUnknown}}">原花色为「{{colourUnknown}}」，不在新选项里；点选上面任一花色并保存即可更新。</view>
-
-    <view class="field-label spaced-label field-required">名字</view>
-    <view class="name-row">
-      <input class="field-input name-input" type="text" maxlength="30" placeholder="先给它起个名字" value="{{cat.name}}" bindinput="inputText" data-key="name" />
-      <view class="name-dice {{nameRolling ? 'rolling' : ''}}" bindtap="rollName" hover-class="name-dice-hover" hover-stay-time="60" aria-role="button" aria-label="随机起个名字">
-        <image class="dice-img" src="/pages/public/images/genealogy/dice.svg" />
-      </view>
-    </view>
-    <view class="field-hint name-dup" wx:if="{{nameDupMsg}}">{{nameDupMsg}}</view>
-
-    <view class="field-label spaced-label field-required">校区{{campusAreaUseMulti ? '及区域' : ''}}</view>
-    <block wx:if="{{campusAreaUseMulti}}">
-      <picker mode="multiSelector" range="{{pickers.campus_area}}" value="{{pickers.campus_index}}" bindchange="bindAreaChange" bindcolumnchange="pickerAreaColumnChange">
-        <view class="field-picker">
-          <text class="{{cat.campus ? '' : 'placeholder'}}">{{cat.campus ? (cat.campus + (cat.area ? ' · ' + cat.area : '')) : '请选择校区及区域'}}</text>
-          <view class="picker-arrow"></view>
-        </view>
-      </picker>
-    </block>
-    <picker wx:else mode="selector" range="{{pickers.campus_area[0]}}" value="{{pickers.campus_index[0]}}" bindchange="bindCampusChange">
-      <view class="field-picker">
-        <text class="{{cat.campus ? '' : 'placeholder'}}">{{cat.campus || '请选择校区'}}</text>
-        <view class="picker-arrow"></view>
-      </view>
-    </picker>
-
-    <view class="field-label spaced-label">常在哪儿出没</view>
-    <input class="field-input" type="text" maxlength="40" placeholder="比如「三食堂后门」" value="{{location}}" bindinput="inputLocation" />
-
-    <view class="field-label spaced-label">性别</view>
-    <picker mode="selector" range="{{genderList}}" value="{{genderIndex}}" bindchange="pickGender">
-      <view class="field-picker">{{genderList[genderIndex] || '未知'}}<view class="picker-arrow"></view></view>
-    </picker>
-
-    <view class="field-label spaced-label">昵称</view>
-    <input class="field-input" type="text" maxlength="20" placeholder="大家平时怎么叫它" value="{{cat.nickname}}" bindinput="inputText" data-key="nickname" />
-
-    <view class="field-label spaced-label">生日</view>
-    <view class="field-inline">
-      <picker mode="date" value="{{cat.birthday}}" bindchange="pickBirthday">
-        <view class="field-picker {{cat.birthday ? '' : 'placeholder'}}">{{cat.birthday || '不知道就空着'}}<view class="picker-arrow"></view></view>
-      </picker>
-      <view class="field-clear" wx:if="{{cat.birthday}}" bindtap="clearBirthday" aria-role="button" aria-label="清空生日">清除</view>
-    </view>
-
-    <view class="field-label spaced-label">状态</view>
-    <view class="tag-group tag-group-4">
-      <view class="tag-cell {{cat.adopt === 2 ? 'is-on' : ''}}" data-index="2" bindtap="pickAdopt" hover-class="tag-cell-hover" hover-stay-time="50" aria-role="button" aria-label="寻找领养中">寻找领养中</view>
-      <view class="tag-cell {{cat.adopt === 1 ? 'is-on' : ''}}" data-index="1" bindtap="pickAdopt" hover-class="tag-cell-hover" hover-stay-time="50" aria-role="button" aria-label="已领养">已领养</view>
-      <view class="tag-cell {{cat.missing ? 'is-on' : ''}}" bindtap="toggleMissing" hover-class="tag-cell-hover" hover-stay-time="50" aria-role="button" aria-label="已失踪">已失踪</view>
-      <view class="tag-cell {{cat.to_star ? 'is-on' : ''}}" bindtap="toggleToStar" hover-class="tag-cell-hover" hover-stay-time="50" aria-role="button" aria-label="返回喵星">返回喵星</view>
-    </view>
-    <view class="field-hint">领养状态再点一次可取消回「未领养」；绝育状态由医疗记录自动同步，不在这里改</view>
-  </view>
-
-  <!-- 02 特征与性格：标签多选（features / personality）+ 文本描述（characteristics / tutorial） -->
-  <view class="form-section">
-    <view class="photo-head">
-      <text class="photo-index">02</text>
-      <text class="photo-title">特征与性格</text>
-      <text class="head-note">选填</text>
-    </view>
-
-    <view class="behaviour-title">识别特征<text class="behaviour-sub">（可多选）</text></view>
-    <view class="behaviour-tags">
-      <view
-        wx:for="{{featureTags}}"
-        wx:key="name"
-        class="chip {{item.on ? 'active' : ''}}"
-        data-index="{{index}}"
-        bindtap="toggleFeature"
-        aria-role="button"
-        aria-label="{{item.name}}"
-      >{{item.name}}</view>
-    </view>
-    <textarea class="description-input spaced-input" maxlength="300" placeholder="毛色分布、体型、花纹等能用来认出它的细节" value="{{cat.characteristics}}" bindinput="inputText" data-key="characteristics"></textarea>
-
-    <view class="behaviour-title">性格特点<text class="behaviour-sub">（可多选）</text></view>
-    <view class="behaviour-tags">
-      <view
-        wx:for="{{personalityTags}}"
-        wx:key="name"
-        class="chip {{item.on ? 'active' : ''}}"
-        data-index="{{index}}"
-        bindtap="togglePersonality"
-        aria-role="button"
-        aria-label="{{item.name}}"
-      >{{item.name}}</view>
-    </view>
-    <textarea class="description-input spaced-input" maxlength="300" placeholder="亲人还是怕人、喜欢被摸哪里、怎么和它相处…" value="{{cat.tutorial}}" bindinput="inputText" data-key="tutorial"></textarea>
-  </view>
-
-  <!-- 03 其他操作 -->
+  <!-- 03 猫际关系 -->
   <view class="form-section">
     <view class="photo-head">
       <text class="photo-index">03</text>
-      <text class="photo-title">其他操作</text>
-      <text class="head-note" wx:if="{{!isNewMode && cat._id}}">人气值 {{cat.popularity || 0}}</text>
+      <text class="photo-title">猫际关系</text>
+      <view class="head-add" wx:if="{{cat._id}}" bindtap="handleAddRelation" hover-class="head-add-hover" aria-role="button">+ 添加关系</view>
+      <text class="head-note" wx:else>建档后可添加</text>
     </view>
-    <view class="form-actions" wx:if="{{cat._id}}">
-      <button class="form-button danger cat-danger-button" bindtap="deleteCat">删除猫猫（不可恢复，需要99管理员）</button>
-    </view>
-    <view class="field-hint">改完信息后点右下角 ✓ 保存</view>
+    <block wx:if="{{cat._id}}">
+      <relation-tab selected-cat="{{selectedCat}}" id="relationTab"></relation-tab>
+    </block>
+    <view class="field-hint" wx:else>先保存建档，再回来添加它和其他猫的关系。</view>
   </view>
 
-  <!-- 04 照片：小图网格，点击图片弹出操作（查看大图 / 精选 / 修改信息 / 转移 / 删除） -->
+  <!-- 04 医疗记录 -->
   <view class="form-section">
     <view class="photo-head">
       <text class="photo-index">04</text>
+      <text class="photo-title">医疗记录</text>
+      <view class="head-add" wx:if="{{cat._id}}" bindtap="handleAddMedical" hover-class="head-add-hover" aria-role="button">+ 添加记录</view>
+      <text class="head-note" wx:else>建档后可添加</text>
+    </view>
+    <block wx:if="{{cat._id}}">
+      <medical-records cat-id="{{cat._id}}" id="medicalRecords" bind:recordsChanged="onMedicalRecordsChanged"></medical-records>
+    </block>
+    <view class="field-hint" wx:else>先保存建档，再回来补充疫苗、绝育等记录。</view>
+  </view>
+
+  <!-- 05 照片：小图网格，点击图片弹出操作（查看大图 / 精选 / 修改信息 / 转移 / 删除） -->
+  <view class="form-section">
+    <view class="photo-head">
+      <text class="photo-index">05</text>
       <text class="photo-title">照片</text>
       <text class="head-note">{{cat._id ? (photo.length ? '共 ' + photo.length + ' 张' : '暂无照片') : '建档后上传'}}</text>
     </view>
@@ -176,6 +83,20 @@
     </block>
     <view class="field-hint" wx:else>新猫建档后，可以在它的详情页「记录」里添加照片。</view>
   </view>
+
+  <!-- 06 删除猫猫（危险操作放最后） -->
+  <view class="form-section" wx:if="{{cat._id}}">
+    <view class="photo-head">
+      <text class="photo-index">06</text>
+      <text class="photo-title">删除猫猫</text>
+      <text class="head-note">人气值 {{cat.popularity || 0}}</text>
+    </view>
+    <view class="form-actions">
+      <button class="form-button danger cat-danger-button" bindtap="deleteCat">删除猫猫（不可恢复，需要99管理员）</button>
+    </view>
+    <view class="field-hint">改完信息后点右下角 ✓ 保存</view>
+  </view>
+  <view class="save-tip" wx:else>改完信息后点右下角 ✓ 保存</view>
 </view>
 
 <!-- 修改照片信息（摄影师 / 拍摄日期） -->

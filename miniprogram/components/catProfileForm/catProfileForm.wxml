@@ -1,0 +1,122 @@
+<!-- 共用猫咪档案表单：01 基本信息（含状态与去向）→ 02 特征与性格（标签可自定义） -->
+<view>
+  <!-- 01 基本信息 -->
+  <view class="form-section">
+    <view class="photo-head">
+      <text class="photo-index">01</text>
+      <text class="photo-title">基本信息</text>
+      <text class="head-note">* 为必填</text>
+    </view>
+
+    <view class="field-label field-required">花色</view>
+    <view class="colour-grid">
+      <view
+        wx:for="{{colourOptions}}"
+        wx:key="val"
+        class="colour-cell {{colourVal === item.val ? 'is-on' : ''}}"
+        data-val="{{item.val}}"
+        bindtap="pickColour"
+        hover-class="colour-cell-hover"
+        hover-stay-time="50"
+        aria-role="button"
+        aria-label="{{item.name}}"
+      >
+        <image wx:if="{{item.icon}}" class="colour-icon" src="{{item.icon}}" mode="aspectFit" />
+        <view class="colour-name">{{item.name}}</view>
+      </view>
+    </view>
+    <view class="field-hint" wx:if="{{colourUnknown}}">原花色为「{{colourUnknown}}」，不在新选项里；点选上面任一花色并保存即可更新。</view>
+
+    <view class="field-label spaced-label field-required">名字</view>
+    <view class="name-row">
+      <input class="field-input name-input" type="text" maxlength="30" placeholder="先给它起个名字" value="{{name}}" bindinput="inputName" />
+      <view class="name-dice {{nameRolling ? 'rolling' : ''}}" bindtap="rollName" hover-class="name-dice-hover" hover-stay-time="60" aria-role="button" aria-label="随机起个名字">
+        <image class="dice-img" src="/pages/public/images/genealogy/dice.svg" />
+      </view>
+    </view>
+    <view class="field-hint name-dup" wx:if="{{nameDupMsg}}">{{nameDupMsg}}</view>
+
+    <view class="field-label spaced-label field-required">校区{{campusAreaUseMulti ? '及区域' : ''}}</view>
+    <block wx:if="{{campusAreaUseMulti}}">
+      <picker mode="multiSelector" range="{{[campusList, areas]}}" value="{{[campusIndex, areaIndex]}}" bindchange="pickAreaChange" bindcolumnchange="pickAreaColumnChange">
+        <view class="field-picker">
+          <text class="{{campus ? '' : 'placeholder'}}">{{campus ? (campus + (area ? ' · ' + area : '')) : '请选择校区及区域'}}</text>
+          <view class="picker-arrow"></view>
+        </view>
+      </picker>
+    </block>
+    <picker wx:else mode="selector" range="{{campusList}}" value="{{campusIndex}}" bindchange="pickCampus">
+      <view class="field-picker">
+        <text class="{{campus ? '' : 'placeholder'}}">{{campus || '请选择校区'}}</text>
+        <view class="picker-arrow"></view>
+      </view>
+    </picker>
+
+    <view class="field-label spaced-label">常在哪儿出没</view>
+    <input class="field-input" type="text" maxlength="40" placeholder="比如「三食堂后门」" value="{{location}}" bindinput="inputLocation" />
+
+    <view class="field-label spaced-label">性别</view>
+    <picker mode="selector" range="{{genderList}}" value="{{genderIndex}}" bindchange="pickGender">
+      <view class="field-picker">{{genderList[genderIndex] || '未知'}}<view class="picker-arrow"></view></view>
+    </picker>
+
+    <view class="field-label spaced-label">昵称</view>
+    <input class="field-input" type="text" maxlength="20" placeholder="大家平时怎么叫它" value="{{nickname}}" bindinput="inputNickname" />
+
+    <view class="field-label spaced-label">生日</view>
+    <view class="field-inline">
+      <picker mode="date" value="{{birthday}}" bindchange="pickBirthday">
+        <view class="field-picker {{birthday ? '' : 'placeholder'}}">{{birthday || '不知道就空着'}}<view class="picker-arrow"></view></view>
+      </picker>
+      <view class="field-clear" wx:if="{{birthday}}" bindtap="clearBirthday" aria-role="button" aria-label="清空生日">清除</view>
+    </view>
+
+    <view class="field-label spaced-label">状态与去向</view>
+    <view class="tag-group tag-group-4">
+      <view class="tag-cell {{adopt === 2 ? 'is-on' : ''}}" data-index="2" bindtap="pickAdopt" hover-class="tag-cell-hover" hover-stay-time="50" aria-role="button" aria-label="寻找领养中">寻找领养中</view>
+      <view class="tag-cell {{adopt === 1 ? 'is-on' : ''}}" data-index="1" bindtap="pickAdopt" hover-class="tag-cell-hover" hover-stay-time="50" aria-role="button" aria-label="已领养">已领养</view>
+      <view class="tag-cell {{missing ? 'is-on' : ''}}" bindtap="toggleMissing" hover-class="tag-cell-hover" hover-stay-time="50" aria-role="button" aria-label="已失踪">已失踪</view>
+      <view class="tag-cell {{to_star ? 'is-on' : ''}}" bindtap="toggleToStar" hover-class="tag-cell-hover" hover-stay-time="50" aria-role="button" aria-label="返回喵星">返回喵星</view>
+    </view>
+    <view class="field-hint">领养状态再点一次可取消回「未领养」；绝育状态由医疗记录自动同步，不在这里改</view>
+  </view>
+
+  <!-- 02 特征与性格：识别特征 = features + characteristics；性格特点 = personality + tutorial -->
+  <view class="form-section">
+    <view class="photo-head">
+      <text class="photo-index">02</text>
+      <text class="photo-title">特征与性格</text>
+      <text class="head-note">选填</text>
+    </view>
+
+    <view class="behaviour-title">识别特征<text class="behaviour-sub">（可多选，也可自定义）</text></view>
+    <view class="behaviour-tags">
+      <view
+        wx:for="{{featureTags}}"
+        wx:key="name"
+        class="chip {{item.on ? 'active' : ''}} {{item.custom ? 'chip-custom' : ''}}"
+        data-index="{{index}}"
+        bindtap="toggleFeature"
+        aria-role="button"
+        aria-label="{{item.name}}"
+      ><text>{{item.name}}</text><text wx:if="{{item.custom}}" class="chip-x" data-index="{{index}}" catchtap="removeCustomFeature" aria-role="button" aria-label="删除自定义标签">×</text></view>
+      <view class="chip chip-add" bindtap="addCustomFeature" aria-role="button" aria-label="添加自定义识别特征">+ 自定义</view>
+    </view>
+    <textarea class="description-input spaced-input" maxlength="300" placeholder="毛色分布、体型、花纹等能用来认出它的细节" value="{{characteristics}}" bindinput="inputDesc"></textarea>
+
+    <view class="behaviour-title">性格特点<text class="behaviour-sub">（可多选，也可自定义）</text></view>
+    <view class="behaviour-tags">
+      <view
+        wx:for="{{personalityTags}}"
+        wx:key="name"
+        class="chip {{item.on ? 'active' : ''}} {{item.custom ? 'chip-custom' : ''}}"
+        data-index="{{index}}"
+        bindtap="togglePersonality"
+        aria-role="button"
+        aria-label="{{item.name}}"
+      ><text>{{item.name}}</text><text wx:if="{{item.custom}}" class="chip-x" data-index="{{index}}" catchtap="removeCustomPersonality" aria-role="button" aria-label="删除自定义标签">×</text></view>
+      <view class="chip chip-add" bindtap="addCustomPersonality" aria-role="button" aria-label="添加自定义性格特点">+ 自定义</view>
+    </view>
+    <textarea class="description-input spaced-input" maxlength="300" placeholder="亲人还是怕人、喜欢被摸哪里、怎么和它相处…" value="{{tutorial}}" bindinput="inputTutorial"></textarea>
+  </view>
+</view>

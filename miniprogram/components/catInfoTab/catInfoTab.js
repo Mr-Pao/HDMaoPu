@@ -112,7 +112,9 @@ Component({
     loadingPhotos: false,
     text_cfg: text_cfg,
     only_best_photo: false,
-    isNewMode: false
+    isNewMode: false,
+    // 原名：传给共用表单做查重时排除自己
+    origName: ''
   },
 
   jsData: null,
@@ -228,6 +230,7 @@ Component({
         cat: defaultCatState,
         photo: [],
         isNewMode: true,
+        origName: '',
         'pickers.campus_index': [0, 0]
       });
       this._resetUiState();
@@ -326,7 +329,8 @@ Component({
         colourVal: matchColourVal(cat.colour),
         colourUnknown: (cat.colour && !matchColourVal(cat.colour)) ? String(cat.colour) : '',
         nameDupMsg: '',
-        isNewMode: false
+        isNewMode: false,
+        origName: cat.name || ''
       };
       // 校区/区域 picker 回显到当前猫的值
       const ca = this.data.pickers.campus_area;
@@ -721,7 +725,8 @@ Component({
       // 名字再确认一次（防抖可能还没触发）
       if (this._nameTimer) clearTimeout(this._nameTimer);
       wx.showLoading({ title: '检查名字...', mask: true });
-      const dupMsg = await this.checkNameNow(cat.name);
+      const profileForm = this.selectComponent('#profileForm');
+      const dupMsg = profileForm ? await profileForm.checkNameNow() : await this.checkNameNow(cat.name);
       wx.hideLoading();
       if (dupMsg) {
         wx.showModal({ title: '重名了', content: dupMsg, showCancel: false });
@@ -734,11 +739,7 @@ Component({
       });
       try {
         const { sterilized: _sterilized, sterilized_time: _sterilizedTime, ...editableCat } = cat;
-        // 列表式字段以界面态为准
-        const loc = String(this.data.location || '').trim();
-        editableCat.haunts = loc ? [loc] : [];
-        editableCat.personality = (this.data.personalityTags || []).filter(t => t.on).map(t => t.name);
-        editableCat.features = (this.data.featureTags || []).filter(t => t.on).map(t => t.name);
+        // 列表式字段（haunts / personality / features）由共用表单通过 change 事件同步进 cat，这里不再覆盖
         editableCat.birthday = editableCat.birthday || '';
         editableCat.gender = editableCat.gender || '未知';
         var res = await api.updateCat({
@@ -754,6 +755,8 @@ Component({
           this.jsData.cat_id = res.insertedId;
         }
         this.jsData.origName = String(cat.name || '').trim();
+        this.setData({ origName: this.jsData.origName });
+        if (profileForm) profileForm.markSaved();
         wx.showToast({
           title: '操作成功',
         });
@@ -782,6 +785,28 @@ Component({
         wx.hideLoading();
       }
     },
+    // 共用档案表单（01 基本信息 + 02 特征与性格）变更：合并进 cat
+    onProfileChange(e) {
+      const p = e.detail && e.detail.profile;
+      if (!p) return;
+      this.setData({ cat: Object.assign({}, this.data.cat, p) });
+    },
+
+    // 03 猫际关系 / 04 医疗记录：组件已内置在本组件内
+    handleAddRelation() {
+      const relationTab = this.selectComponent('#relationTab');
+      if (relationTab) relationTab.addRelation();
+    },
+
+    handleAddMedical() {
+      const medicalRecords = this.selectComponent('#medicalRecords');
+      if (medicalRecords) medicalRecords.addRecord();
+    },
+
+    onMedicalRecordsChanged() {
+      this.loadCat();
+    },
+
     // 小图网格：点图片弹出操作菜单
     onPhotoTap(e) {
       const index = Number(e.currentTarget.dataset.index);

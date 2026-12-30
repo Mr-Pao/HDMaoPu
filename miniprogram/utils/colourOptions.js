@@ -1,8 +1,10 @@
 // 「添加新猫」的花色选项卡
 //
 // 图标来自 iconfont 集合「萌宠图标合集」（#51002，作者 qiqilili，原创、商用需打赏），
-// 已缩成 160px 透明 PNG 放在 addCat 分包里（pages/genealogy/addCat/images/colour），
-// 不占主包体积。合集里猫只有 9 只，另两张是这里补的：
+// 图标放在主包（pages/public/images/genealogy/colour），不能放 addCat 分包：
+// addCat 自己也在分包里，但主包里的 catInfoTab 组件引用分包图片时不会显示。
+// 已缩成 160px 透明 PNG，12 张合计约 50KB，放主包不占多少体积。
+// 合集里猫只有 9 只，另两张是这里补的：
 //   · tabby.png —— 用同套的橘猫改色派生（灰褐底 + 深褐虎斑）。合集里没有狸花，
 //     而狸花是校园里最常见的一种，缺了这一栏就不好用了；
 //   · silver.png —— 用同套的蓝猫提亮派生（浅银底 + 灰蓝渐层 + 绿眼）。合集里也没有银渐层；
@@ -11,7 +13,7 @@
 // val 是真正存进 cats.colour 的值，name 只是格子里显示的字。两者分开是有意的：
 // 老数据里存的是「狸花」「三花」「橘」「黑」这种短名，val 沿用旧值，历史猫才不会
 // 因为这次改版而筛选不到。
-const ICON_BASE = "/pages/genealogy/addCat/images/colour/";
+const ICON_BASE = "/pages/public/images/genealogy/colour/";
 
 export const COLOUR_OPTIONS = [
   // 顺序按「一眼能不能认出来」排：黑、白、橘、蓝这四种没歧义，排前面；

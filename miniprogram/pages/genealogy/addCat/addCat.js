@@ -2,7 +2,6 @@
 // 数据落 newCatApply（普通用户可写、字段白名单在云函数里），审核通过由 newCatOp
 // 一次性建成 cat 文档并转正照片，前端这里只负责收集和上传。
 import { getPageUserInfo, checkCanUpload } from "../../../utils/user";
-import { loadFilter } from "../../../utils/page";
 import { uploadFile, signCosUrl } from "../../../utils/common";
 import { compressImage, generateUUID } from "../../../utils/utils";
 import { isDemoMode } from "../../../utils/demo";
@@ -15,12 +14,7 @@ import api from "../../../utils/cloudApi";
 import { MEDICAL_TYPES } from "../../../utils/medical";
 // 评分维度（猫德/颜值/社交/干饭/活力 → r1..r5）：用公共定义，别在这里再抄一份
 import { genDefaultRating } from "../../../utils/rating";
-// 骰子摇名的词库与挑选规则
-import { randomCatName } from "../../../utils/catName";
-// 花色图标选项：图标随分包走，val 沿用老数据里的短名
-import { COLOUR_OPTIONS } from "../../../utils/colourOptions";
-// 性格与行为多选标签池（与后端 _applyClean.js 白名单同一份文案）
-import { CAT_PERSONALITY, CAT_FEATURES, PERSONALITY_UNSURE, toTagItems } from "../../../utils/catTags";
+// 基本信息与特征性格表单由共用组件 catProfileForm 提供（与「修改猫咪信息」同一套）
 
 const app = getApp();
 
@@ -79,39 +73,12 @@ Page({
     shootDate: todayYmd(),
     today: todayYmd(),
 
-    name: "",
-    // 名字查重的即时提示：非空就说明这个名字已经被占用（正式猫或排队中的申请）
-    nameDupMsg: "",
-    // 骰子摇名：转圈动画用，摇的过程中别让人连点
-    nameRolling: false,
-    campusList: [],
-    campusIndex: 0,
-    colourOptions: COLOUR_OPTIONS,
-    // 存的是 val，不是下标：以后往中间插一项也不会把已选的花色串了
-    colourVal: "",
-    genderList: ["未知", "公", "母"],
-    genderIndex: 0,
-    location: "",
-    characteristics: "",
-    // 撸猫指南：详情页「撸猫指南」那一栏，与 characteristics 分开存
-    tutorial: "",
-    // 状态标签只列「偏离默认」的正向状态：已绝育 / 寻找领养中 / 已领养。
-    // 都不选即默认普通在校猫（未领养、未绝育），所以不出现「未领养」「待绝育」这类默认标签。
-    // adoptIndex 仍是 cat.adopt 的下标（0 未领养 / 1 已领养 / 2 寻找领养中，天然互斥）；
-    // sterilizedIndex 仍是 0 待绝育 / 1 已绝育
-    adoptIndex: 0,
-    sterilizedIndex: 0,
-    // 性格与行为（选填多选）：[{ name, on }]，提交时只取 on 为 true 的文案
-    personalityTags: toTagItems(CAT_PERSONALITY),
-    featureTags: toTagItems(CAT_FEATURES),
-    // 补充信息：说明/联系方式只给管理员看；helper=愿意协助后续补充；showFinder=同意公开「最初发现者」昵称
-    applyNote: "",
-    contact: "",
-    helper: false,
-    showFinder: false,
-    // 昵称、生日（选填）：详情页有这两栏，建档时随 cat 文档一起写
-    nickname: "",
-    birthday: "",
+    // 01 基本信息 + 02 特征与性格：由共用组件 cat-profile-form 编辑，change 事件回写
+    profile: {
+      name: "", nickname: "", campus: "", area: "", birthday: "", colour: "",
+      gender: "未知", characteristics: "", tutorial: "", personality: [], features: [],
+      haunts: [], adopt: 0, missing: false, to_star: false,
+    },
 
     // 猫际关系（最多 MAX_RELATIONS 条）。只存 cat_id / type / alias，
     // 详情页 loadRelations 会用 cat_id 重新查猫和头像补快照，这里不用存冗余字段。
@@ -176,7 +143,6 @@ Page({
       this.setData({ photos: [{ path }] });
     }
 
-    await this.loadFilters();
     if (isDemoMode()) {
       this.setData({ canUpload: true });
       return;
@@ -201,22 +167,6 @@ Page({
   // 用户中途返回时作废还在路上的识猫请求，免得回来看到过期的建议
   onUnload() {
     this.jsData.recognizeGen += 1;
-  },
-
-  async loadFilters() {
-    try {
-      const res = await loadFilter();
-      if (!res) return;
-      const campusList = res.campuses || [];
-      // 区域不在提交表单里了（统一留空，进猫谱后在管理端补）。
-      // 花色也不再读 res.colour：选项和图标绑在一起，改用本地 colourOptions。
-      this.setData({
-        campusList,
-        campusIndex: 0,
-      });
-    } catch (err) {
-      console.warn("[addCat] 读筛选项失败", err);
-    }
   },
 
   // ── 照片 ──
@@ -479,113 +429,10 @@ Page({
     }
   },
 
-  // ── 表单 ──
-  inputName(e) {
-    const name = e.detail.value;
-    this.setData({ name });
-    this.checkNameLater(name);
-  },
-
-  // ── 名字查重 ──
-  // 边打字边发请求既费流量又会让提示乱闪，所以停手 400ms 才问一次。
-  // 判定在服务端（unionOp/_catName.js），前端这套只是为了「早点告诉用户」，
-  // 真正的闸门在提交端和审批端，这里漏了也不会写进脏数据。
-  checkNameLater(name) {
-    if (this._nameTimer) clearTimeout(this._nameTimer);
-    const key = String(name || "").trim();
-    if (!key) {
-      this.setData({ nameDupMsg: "" });
-      return;
-    }
-    this._nameTimer = setTimeout(() => { this.checkNameNow(key); }, 400);
-  },
-
-  // 返回命中的提示文案（没重名返回空串），提交前也会 await 一次拿最新结果
-  async checkNameNow(name) {
-    const key = String(name || "").trim();
-    if (!key) {
-      this.setData({ nameDupMsg: "" });
-      return "";
-    }
-    // 只认最后一次输入：请求回来时用户可能已经改过名字了
-    this._nameChecking = key;
-    try {
-      const res = await api.checkCatName(key);
-      if (this._nameChecking !== key) return "";
-      const msg = (res && res.ok && res.dup && res.msg) || "";
-      this.setData({ nameDupMsg: msg });
-      return msg;
-    } catch (err) {
-      // 预检失败不拦人，交给提交端的服务端校验
-      if (this._nameChecking === key) this.setData({ nameDupMsg: "" });
-      return "";
-    }
-  },
-
-  // ── 骰子：随机起个名字 ──
-  // 先按已选花色挑（橘猫给「橘子」这种），本地避开这轮摇过的，再问服务端有没有重名。
-  // 最多试 5 轮：都撞名就提示再来一次，绝不硬塞一个占用中的名字。
-  async rollName() {
-    if (this._rolling) return;
-    this._rolling = true;
-    this.setData({ nameRolling: true });
-    try {
-      // 花色值直接喂给词库匹配：catName 里是按「橘/狸/三花」这些关键字挑词库的
-      const colour = this.data.colourVal;
-      // 记着这页摇出来过的名字：连按骰子不该来回就给那两三个
-      this._rolledNames = this._rolledNames || [];
-      const tried = this._rolledNames.concat(this.data.name);
-      for (let i = 0; i < 5; i++) {
-        const candidate = randomCatName({ colour, exclude: tried });
-        if (!candidate) break;
-        tried.push(candidate);
-        let dup = false;
-        try {
-          const res = await api.checkCatName(candidate);
-          dup = !!(res && res.ok && res.dup);
-        } catch (err) {
-          // 查不了不算「重名」：真正的闸门在提交端和审批端
-          dup = false;
-        }
-        if (dup) continue;
-        // 停掉正在排队的查重，免得它回来把新名字的提示又刷一遍
-        if (this._nameTimer) clearTimeout(this._nameTimer);
-        this._nameChecking = candidate;
-        this._rolledNames.push(candidate);
-        if (this._rolledNames.length > 40) this._rolledNames = this._rolledNames.slice(-40);
-        this.setData({ name: candidate, nameDupMsg: "" });
-        return;
-      }
-      wx.showToast({ title: "没摇到不重名的，再来一次", icon: "none" });
-    } finally {
-      this._rolling = false;
-      if (this.data.nameRolling) this.setData({ nameRolling: false });
-    }
-  },
-
-  inputLocation(e) {
-    this.setData({ location: e.detail.value });
-  },
-
-  inputDesc(e) {
-    this.setData({ characteristics: e.detail.value });
-  },
-
-  inputTutorial(e) {
-    this.setData({ tutorial: e.detail.value });
-  },
-
-  inputNickname(e) {
-    this.setData({ nickname: e.detail.value });
-  },
-
-  // 生日：picker 的 value 是 "YYYY-MM-DD"，空串表示没填
-  pickBirthday(e) {
-    this.setData({ birthday: e.detail.value || "" });
-  },
-
-  clearBirthday() {
-    this.setData({ birthday: "" });
+  // 共用表单（01 基本信息 + 02 特征与性格）变更：保存最新 profile 供提交
+  onProfileChange(e) {
+    const p = e.detail && e.detail.profile;
+    if (p) this.setData({ profile: p });
   },
 
   // ── 猫际关系 ──
@@ -699,46 +546,6 @@ Page({
     this.setData({ [`medicalList[${index}].note`]: e.detail.value });
   },
 
-  // 领养状态标签（寻找领养中 / 已领养）：下标即 cat.adopt 的值，再点一次取消回「未领养」
-  pickAdopt(e) {
-    const idx = Number(e.currentTarget.dataset.index);
-    this.setData({ adoptIndex: this.data.adoptIndex === idx ? 0 : idx });
-  },
-
-  // 绝育标签（已绝育）：1 <-> 0 切换，提交时转成 true / false
-  pickSterilized(e) {
-    const idx = Number(e.currentTarget.dataset.index);
-    this.setData({ sterilizedIndex: this.data.sterilizedIndex === idx ? 0 : idx });
-  },
-
-  // 性格表现多选：点一下开/关；「不确定」互斥——点它清掉其它，点其它清掉它
-  togglePersonality(e) {
-    const idx = Number(e.currentTarget.dataset.index);
-    const tags = (this.data.personalityTags || []).map(t => ({ ...t }));
-    const target = tags[idx];
-    if (!target) return;
-    const turnOn = !target.on;
-    if (target.name === PERSONALITY_UNSURE) {
-      tags.forEach(t => { t.on = t.name === PERSONALITY_UNSURE ? turnOn : false; });
-    } else {
-      target.on = turnOn;
-      if (turnOn) {
-        const unsure = tags.find(t => t.name === PERSONALITY_UNSURE);
-        if (unsure) unsure.on = false;
-      }
-    }
-    this.setData({ personalityTags: tags });
-  },
-
-  // 明显特征多选：各选项独立，没有互斥
-  toggleFeature(e) {
-    const idx = Number(e.currentTarget.dataset.index);
-    const tags = (this.data.featureTags || []).map(t => ({ ...t }));
-    if (!tags[idx]) return;
-    tags[idx].on = !tags[idx].on;
-    this.setData({ featureTags: tags });
-  },
-
   // 补充信息：其他情况说明 / 联系方式 / 两个开关
   inputApplyNote(e) {
     this.setData({ applyNote: e.detail.value });
@@ -754,21 +561,6 @@ Page({
 
   toggleShowFinder(e) {
     this.setData({ showFinder: !!e.detail.value });
-  },
-
-  pickCampus(e) {
-    this.setData({ campusIndex: Number(e.detail.value) });
-  },
-
-  // 「不确定」现在也是网格里的一个格子，走同一条 pickColour，不需要单独的方法
-  pickColour(e) {
-    const val = e.currentTarget.dataset.val;
-    if (val === this.data.colourVal) return;
-    this.setData({ colourVal: val === undefined ? "" : val });
-  },
-
-  pickGender(e) {
-    this.setData({ genderIndex: Number(e.detail.value) });
   },
 
   getUInfo() {
@@ -790,8 +582,9 @@ Page({
     // 只靠它挡不住连点，会重复上传照片
     if (this.data.submitting || this.jsData.submitLock) return;
 
-    const name = (this.data.name || "").trim();
-    const campus = this.data.campusList[this.data.campusIndex] || "";
+    const p = this.data.profile || {};
+    const name = String(p.name || "").trim();
+    const campus = p.campus || "";
     if (!this.data.photos.length) {
       wx.showToast({ title: "至少传一张照片", icon: "none" });
       return;
@@ -806,9 +599,9 @@ Page({
     }
     // 名字再确认一次：上面那条即时提示可能是几百毫秒前的旧结果，
     // 也可能用户打完字就直接点了提交、防抖还没触发
-    if (this._nameTimer) clearTimeout(this._nameTimer);
     wx.showLoading({ title: "检查名字...", mask: true });
-    const dupMsg = await this.checkNameNow(name);
+    const profileForm = this.selectComponent("#profileForm");
+    const dupMsg = profileForm ? await profileForm.checkNameNow() : "";
     if (dupMsg) {
       wx.hideLoading();
       wx.showModal({ title: "重名了", content: dupMsg, showCancel: false });
@@ -871,27 +664,28 @@ Page({
       const data = {
         name,
         campus,
-        // 区域这一栏从提交表单里去掉了，统一留空；管理员建档时可以再补
-        area: "",
-        colour: this.data.colourVal || "",
-        gender: this.data.genderList[this.data.genderIndex] || "未知",
-        characteristics: (this.data.characteristics || "").trim(),
-        haunts: (this.data.location || "").trim() ? [(this.data.location || "").trim()] : [],
-        // 详情页「撸猫指南」那一栏，和 characteristics 是两个独立字段
-        tutorial: (this.data.tutorial || "").trim(),
-        // 领养 / 绝育状态：新发现的猫默认「未领养」「待绝育」，用户能确认再改
-        adopt: Number(this.data.adoptIndex) || 0,
-        sterilized: Number(this.data.sterilizedIndex) === 1,
-        // 性格与行为（选填）：只传选中的中文文案，顺序与标签池一致
-        personality: (this.data.personalityTags || []).filter(t => t.on).map(t => t.name),
-        features: (this.data.featureTags || []).filter(t => t.on).map(t => t.name),
+        area: p.area || "",
+        colour: p.colour || "",
+        gender: p.gender || "未知",
+        characteristics: String(p.characteristics || "").trim(),
+        haunts: Array.isArray(p.haunts) ? p.haunts : [],
+        // 详情页「撸猫指南」那一栏（组件里叫「性格特点」），和 characteristics 是两个独立字段
+        tutorial: String(p.tutorial || "").trim(),
+        // 状态与去向：与「修改猫咪信息」同一组（未领养 0 / 已领养 1 / 寻找领养中 2）
+        // 绝育不在这里勾，由医疗记录里的绝育记录自动同步
+        adopt: Number(p.adopt) || 0,
+        missing: !!p.missing,
+        to_star: !!p.to_star,
+        // 性格与特征（选填）：组件产出的标签（含自定义），顺序与界面一致
+        personality: Array.isArray(p.personality) ? p.personality : [],
+        features: Array.isArray(p.features) ? p.features : [],
         // 补充信息：说明/联系方式只存申请里给管理员看，不落公开的 cat；show_finder 决定是否公开发现者昵称
         note: (this.data.applyNote || "").trim(),
         contact: (this.data.contact || "").trim(),
         helper: !!this.data.helper,
         show_finder: !!this.data.showFinder,
-        nickname: (this.data.nickname || "").trim(),
-        birthday: (this.data.birthday || "").trim(),
+        nickname: String(p.nickname || "").trim(),
+        birthday: String(p.birthday || "").trim(),
         // 关系只传 cat_id / type，详情页会用 cat_id 重新查猫和头像
         relations: (this.data.relationList || []).map(r => ({
           cat_id: r.cat_id,

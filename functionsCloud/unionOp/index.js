@@ -117,7 +117,9 @@ const {
 // v1.73 管理端「修改猫咪信息」与「添加新猫」对齐：updateCat 放开 personality / features / haunts
 //       （同一份白名单清洗），前端编辑表单改为与 addCat 一致的编号分区布局
 // v1.74 managePhoto setPher 支持同时修改摄影师与拍摄日期（shooting_date）
-const FUNCTION_VERSION = 'v1.74'
+// v1.75 自定义标签放开（_applyClean 清洗不再只认白名单，保留「不确定」互斥）；
+//       新猫申请支持 missing / to_star（与修改猫咪信息状态合并）
+const FUNCTION_VERSION = 'v1.75'
 
 const actionMap = {
     curdOp: curdOpHandler,
