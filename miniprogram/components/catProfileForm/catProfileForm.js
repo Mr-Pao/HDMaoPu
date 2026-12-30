@@ -78,10 +78,20 @@ Component({
       observer: function (val) {
         this._origName = val || "";
       }
+    },
+    // 分区编号起始值：默认 01/02；「添加新猫」页照片在最前，传 2 变成 02/03
+    indexBase: {
+      type: Number,
+      value: 1,
+      observer: function (val) {
+        this.setIndexBase(val);
+      }
     }
   },
 
   data: {
+    indexA: "01",
+    indexB: "02",
     colourOptions: COLOUR_OPTIONS,
     colourVal: "",
     colourUnknown: "",
@@ -117,6 +127,7 @@ Component({
   lifetimes: {
     attached() {
       this._origName = this.properties.origName || "";
+      this.setIndexBase(this.properties.indexBase);
       if (this.properties.profile) {
         const norm = pickProfile(this.properties.profile);
         this._lastKey = JSON.stringify(norm);
@@ -130,6 +141,12 @@ Component({
   },
 
   methods: {
+    setIndexBase(base) {
+      const b = Number(base) >= 1 ? Math.floor(Number(base)) : 1;
+      const pad = n => (n < 10 ? "0" + n : "" + n);
+      this.setData({ indexA: pad(b), indexB: pad(b + 1) });
+    },
+
     applyProfile(p) {
       const colourVal = matchColourVal(p.colour);
       const colour = typeof p.colour === "string" ? p.colour : "";

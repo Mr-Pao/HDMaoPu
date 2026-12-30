@@ -1,9 +1,9 @@
-<!-- 共用猫咪档案表单：01 基本信息（含状态与去向）→ 02 特征与性格（标签可自定义） -->
+<!-- 共用猫咪档案表单：基本信息（含状态与去向）→ 特征与性格（标签可自定义）；编号由 indexBase 决定 -->
 <view>
   <!-- 01 基本信息 -->
   <view class="form-section">
     <view class="photo-head">
-      <text class="photo-index">01</text>
+      <text class="photo-index">{{indexA}}</text>
       <text class="photo-title">基本信息</text>
       <text class="head-note">* 为必填</text>
     </view>
@@ -84,7 +84,7 @@
   <!-- 02 特征与性格：识别特征 = features + characteristics；性格特点 = personality + tutorial -->
   <view class="form-section">
     <view class="photo-head">
-      <text class="photo-index">02</text>
+      <text class="photo-index">{{indexB}}</text>
       <text class="photo-title">特征与性格</text>
       <text class="head-note">选填</text>
     </view>
