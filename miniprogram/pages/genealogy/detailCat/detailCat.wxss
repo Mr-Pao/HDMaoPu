@@ -338,8 +338,8 @@ page {
 .badge-btn .badge-all {
   margin-left: 0;
 }
-/* 分享走原生 button open-type="share"，去掉默认底色、圆角和描边，和旁边文字按钮同款 */
-.badge-all.share-btn {
+/* 标题行里的按钮（反馈/分享）都是原生 button，去掉默认底色、圆角和描边，和 .badge-all 文字按钮同款 */
+.badge-all.action-btn {
   display: inline-flex;
   align-items: center;
   margin: 0;
@@ -352,7 +352,7 @@ page {
   color: var(--color-primary-text);
   border-bottom: 2rpx solid currentColor;
 }
-.badge-all.share-btn::after {
+.badge-all.action-btn::after {
   display: none;
 }
 

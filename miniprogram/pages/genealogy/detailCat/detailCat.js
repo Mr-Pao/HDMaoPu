@@ -621,12 +621,6 @@ Page({
     }
   },
 
-  bindTapFeedback() {
-    wx.navigateTo({
-      url: '/pages/genealogy/feedbackDetail/feedbackDetail?cat_id=' + this.data.cat._id,
-    });
-  },
-
   bindAddPhoto() {
     wx.navigateTo({
       url: '/pages/genealogy/addPhoto/addPhoto?cat_id=' + this.data.cat._id,
