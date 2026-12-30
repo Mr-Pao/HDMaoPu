@@ -66,6 +66,11 @@
       </view>
     </view>
 
+  <!-- 动态列表：头像栏前的小标题 -->
+  <view class="follow-title-row" wx:if="{{followCats && followCats.length > 0}}">
+    <text class="follow-title">关注的猫咪</text>
+  </view>
+
   <scroll-view scroll-x="true" enable-flex="true" show-scrollbar="false" enhanced="true" class="story-bar" wx:if="{{followCats && followCats.length > 0}}">
     <view class="story-container">
       <block wx:for="{{followCatsList}}" wx:key="_id">
@@ -90,6 +95,22 @@
   </view>
   
   <block wx:for="{{feed}}" wx:for-item="feedItem" wx:key="_id" wx:for-index="outerIndex" data-feed-index="{{outerIndex}}">
+    <!-- 公告：按时间混入动态流，点击进公告详情 -->
+    <view wx:if="{{feedItem.dtype == 'news'}}" class="feed-news" bindtap="clickFeedNews" data-news_id="{{feedItem.news._id}}" hover-class="feed-news-hover" aria-role="button" aria-label="猫咪公告：{{feedItem.news.title}}">
+      <view class="feed-news-head">
+        <view class="feed-news-tag"><text class="iconfont icon-message"></text><text>猫咪公告</text></view>
+        <text class="feed-news-class" wx:if="{{feedItem.news.class}}">{{feedItem.news.class}}</text>
+        <text class="feed-news-date">{{feedItem.news.sdate}}</text>
+      </view>
+      <view class="feed-news-body">
+        <view class="feed-news-main">
+          <view class="feed-news-title">{{feedItem.news.title}}</view>
+          <view class="feed-news-summary" wx:if="{{feedItem.news.summary}}">{{feedItem.news.summary}}</view>
+        </view>
+        <image wx:if="{{feedItem.news.coverPath}}" class="feed-news-cover" src="{{feedItem.news.coverPath}}" mode="aspectFill" lazy-load="true"></image>
+      </view>
+    </view>
+
     <view wx:if="{{feedItem.dtype == 'photo'}}" class="photo-block">
       <view class="cat-info" bind:tap="toCat" data-cat_id='{{feedItem.cat._id}}'>
         <view class="cat-avatar">

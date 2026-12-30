@@ -56,6 +56,7 @@ Page({
     waitingList: {
       photo: [],
       comment: [],
+      news: [],
     },
     loadedCount: {
       photo: 0,
@@ -73,6 +74,10 @@ Page({
     newsLoaded: false,
     newsAt: 0,
     newsLock: false,
+    // 公告混入动态流（仅「全部动态」展示）：全量公告缓存与加载标记
+    feedNewsAll: [],
+    feedNewsLoaded: false,
+    feedNewsLoading: false,
   },
   data: {
     navVars: '',
@@ -159,7 +164,13 @@ Page({
         // 恢复缓存的jsData
         if (cachedData.jsData) {
           this.jsData.loadedCount = cachedData.jsData.loadedCount || { photo: 0, comment: 0 };
-          this.jsData.waitingList = cachedData.jsData.waitingList || { photo: [], comment: [] };
+          const cachedWaiting = cachedData.jsData.waitingList || {};
+          // 公告队列不进缓存：公告重新拉取时按 feed 里已展示的 _id 去重再排队
+          this.jsData.waitingList = {
+            photo: cachedWaiting.photo || [],
+            comment: cachedWaiting.comment || [],
+            news: [],
+          };
         }
 
         console.log('从缓存加载Feed数据，缓存时间：', new Date(cachedData.timestamp).toLocaleString());
@@ -406,8 +417,12 @@ Page({
     // 重置队列与计数，统一交给 onLoad 走一次全新加载；
     // 不能在这里调 resetFeedData()——它会自己触发一次 loadMoreFeed 并抢占 loadingLock，
     // 与 onLoad 里的加载相撞，反而可能刷成空白
-    this.jsData.waitingList = { photo: [], comment: [] };
+    this.jsData.waitingList = { photo: [], comment: [], news: [] };
     this.jsData.loadedCount = { photo: 0, comment: 0 };
+    // 下拉刷新时公告一并重拉
+    this.jsData.feedNewsAll = [];
+    this.jsData.feedNewsLoaded = false;
+    this.jsData.feedNewsLoading = false;
     this.setData({ feed: [], loadnomore: false });
 
     try {
@@ -465,6 +480,7 @@ Page({
     this.jsData.waitingList = {
       photo: [],
       comment: [],
+      news: [],
     };
     this.jsData.loadedCount = {
       photo: 0,
@@ -783,9 +799,13 @@ Page({
         }
       }
 
+      // 公告（仅「全部动态」）与照片/评论并行；拉取失败不影响动态流
+      const newsPromise = currentCatId ? Promise.resolve() : this._loadFeedNews();
+
       // 并行等待数据加载完成
       let photoRes = photoPromise ? await photoPromise : [];
       let commentRes = commentPromise ? await commentPromise : [];
+      await newsPromise;
 
       // 检查是否还有更多数据可加载
       if (photoRes.length === loadCount + 1 || commentRes.length === loadCount + 1) {
@@ -816,7 +836,7 @@ Page({
 
   async _sortedMerge() {
     let { waitingList } = this.jsData;
-    let { loadnomore, feed } = this.data;
+    let { loadnomore } = this.data;
 
     // 排序优化：只在必要时进行排序
     if (waitingList.photo.length > 1) {
@@ -825,6 +845,8 @@ Page({
     if (waitingList.comment.length > 1) {
       waitingList.comment.sort((a, b) => toTime(b.create_date) - toTime(a.create_date));
     }
+    // 公告只混入「全部动态」；点某只猫筛选（currentCatId）时不展示
+    const newsQueue = this.data.currentCatId ? [] : (waitingList.news || []);
 
     // 创建新的数组以存储要添加的feed项
     let newFeedItems = [];
@@ -839,45 +861,34 @@ Page({
     const MAX_PHOTOS_PER_GROUP = 6;
     const MAX_COMMENTS_PER_GROUP = 3;
 
-    // 归并排序照片和评论，按时间降序排列
+    const hasPhoto = () => waitingList.photo.length > keepCount;
+    const hasComment = () => waitingList.comment.length > keepCount;
+
+    // 三条队列（照片 / 留言 / 公告）里挑时间最新的一条；公告单独成项，不合组
+    const pickType = () => {
+      const p = hasPhoto() ? toTime(waitingList.photo[0].create_date) : -1;
+      const c = hasComment() ? toTime(waitingList.comment[0].create_date) : -1;
+      const n = newsQueue.length ? toTime(newsQueue[0].create_date) : -1;
+      if (p < 0 && c < 0 && n < 0) return null;
+      if (n >= p && n >= c) return 'news';
+      return p >= c ? 'photo' : 'comment';
+    };
+
+    // 按时间降序归并照片 / 留言 / 公告
     while ((newFeedItems.length < loadCount || loadnomore) &&
-      (waitingList.photo.length > keepCount || waitingList.comment.length > keepCount)) {
-      // 如果照片队列已空，添加评论
-      if (waitingList.photo.length <= keepCount) {
-        const comment = waitingList.comment.shift();
-        if (comment.photo_id) { continue; }  // 兜底：照片评论不进动态流
-        comment.dtype = 'comment';
+      (hasPhoto() || hasComment() || newsQueue.length > 0)) {
+      const type = pickType();
+      if (!type) break;
+      const latestFeedItem = newFeedItems.length > 0 ? newFeedItems[newFeedItems.length - 1] : null;
 
-        // 获取最新的feed项
-        const latestFeedItem = newFeedItems.length > 0 ? newFeedItems[newFeedItems.length - 1] : null;
-
-        // 检查是否可以合并到现有组
-        const canMerge = latestFeedItem &&
-          latestFeedItem.dtype === 'comment' &&
-          latestFeedItem.cat._id === comment.cat_id &&
-          latestFeedItem.items.length < MAX_COMMENTS_PER_GROUP &&
-          Math.abs(new Date(latestFeedItem.items[0].create_date).getTime() -
-            new Date(comment.create_date).getTime()) <= TIME_INTERVAL;
-
-        if (canMerge) {
-          latestFeedItem.items.push(comment);
-        } else {
-          newFeedItems.push({
-            _id: `comment_${Date.now()}_${Math.random()}`,
-            dtype: 'comment',
-            cat: comment.cat,
-            items: [comment]
-          });
-        }
+      if (type === 'news') {
+        newFeedItems.push(newsQueue.shift());
         continue;
       }
-      // 如果评论队列已空，添加照片
-      if (waitingList.comment.length <= keepCount) {
+
+      if (type === 'photo') {
         const photo = waitingList.photo.shift();
         photo.dtype = 'photo';
-
-        // 获取最新的feed项
-        const latestFeedItem = newFeedItems.length > 0 ? newFeedItems[newFeedItems.length - 1] : null;
 
         // 检查是否可以合并到现有组
         const canMerge = latestFeedItem &&
@@ -900,61 +911,28 @@ Page({
         }
         continue;
       }
-      // 比较照片和评论的时间，较新的先加入
-      const latestPhoto = waitingList.photo[0];
-      const latestComment = waitingList.comment[0];
-      if (latestPhoto.create_date > latestComment.create_date) {
-        const photo = waitingList.photo.shift();
-        photo.dtype = 'photo';
 
-        // 获取最新的feed项
-        const latestFeedItem = newFeedItems.length > 0 ? newFeedItems[newFeedItems.length - 1] : null;
+      const comment = waitingList.comment.shift();
+      if (comment.photo_id) { continue; }  // 兜底：照片评论不进动态流
+      comment.dtype = 'comment';
 
-        // 检查是否可以合并到现有组
-        const canMerge = latestFeedItem &&
-          latestFeedItem.dtype === 'photo' &&
-          latestFeedItem.cat._id === photo.cat_id &&
-          latestFeedItem.items[0]._openid === photo._openid &&
-          latestFeedItem.items.length < MAX_PHOTOS_PER_GROUP &&
-          Math.abs(new Date(latestFeedItem.items[0].create_date).getTime() -
-            new Date(photo.create_date).getTime()) <= TIME_INTERVAL;
+      // 检查是否可以合并到现有组
+      const canMerge = latestFeedItem &&
+        latestFeedItem.dtype === 'comment' &&
+        latestFeedItem.cat._id === comment.cat_id &&
+        latestFeedItem.items.length < MAX_COMMENTS_PER_GROUP &&
+        Math.abs(new Date(latestFeedItem.items[0].create_date).getTime() -
+          new Date(comment.create_date).getTime()) <= TIME_INTERVAL;
 
-        if (canMerge) {
-          latestFeedItem.items.push(photo);
-        } else {
-          newFeedItems.push({
-            _id: `photo_${Date.now()}_${Math.random()}`,
-            dtype: 'photo',
-            cat: photo.cat,
-            items: [photo]
-          });
-        }
+      if (canMerge) {
+        latestFeedItem.items.push(comment);
       } else {
-        const comment = waitingList.comment.shift();
-        if (comment.photo_id) { continue; }  // 兜底：照片评论不进动态流
-        comment.dtype = 'comment';
-
-        // 获取最新的feed项
-        const latestFeedItem = newFeedItems.length > 0 ? newFeedItems[newFeedItems.length - 1] : null;
-
-        // 检查是否可以合并到现有组
-        const canMerge = latestFeedItem &&
-          latestFeedItem.dtype === 'comment' &&
-          latestFeedItem.cat._id === comment.cat_id &&
-          latestFeedItem.items.length < MAX_COMMENTS_PER_GROUP &&
-          Math.abs(new Date(latestFeedItem.items[0].create_date).getTime() -
-            new Date(comment.create_date).getTime()) <= TIME_INTERVAL;
-
-        if (canMerge) {
-          latestFeedItem.items.push(comment);
-        } else {
-          newFeedItems.push({
-            _id: `comment_${Date.now()}_${Math.random()}`,
-            dtype: 'comment',
-            cat: comment.cat,
-            items: [comment]
-          });
-        }
+        newFeedItems.push({
+          _id: `comment_${Date.now()}_${Math.random()}`,
+          dtype: 'comment',
+          cat: comment.cat,
+          items: [comment]
+        });
       }
     }
     // 更新feed数据，添加新项到现有feed中
@@ -968,6 +946,51 @@ Page({
       } else {
         this.setData({ feed: newFeedItems.slice() });
       }
+    }
+  },
+
+  // 点公告卡片 → 公告详情
+  clickFeedNews(e) {
+    const newsId = e.currentTarget.dataset.news_id;
+    if (!newsId) return;
+    wx.navigateTo({
+      url: '/pages/news/detailNews/detailNews?news_id=' + newsId,
+    });
+  },
+
+  // 拉取公告并加工成 feed 项，排队等 _sortedMerge 按时间混入动态流（只拉一次，下拉刷新后重置）
+  async _loadFeedNews() {
+    if (this.jsData.feedNewsLoading || this.jsData.feedNewsLoaded) return;
+    this.jsData.feedNewsLoading = true;
+    try {
+      const { result } = await app.cloud.db.collection('news').find({}, { sort: { date: -1 }, limit: 200 });
+      const list = (Array.isArray(result) ? result : []).filter(n => n && n._id);
+      const items = await Promise.all(list.map(async n => {
+        const news = Object.assign({}, n);
+        if (news.coverPath) news.coverPath = await signCosUrl(news.coverPath).catch(() => '');
+        news.sdate = formatShortDate(news.date);
+        const raw = String(news.mainContent || '').replace(/\s+/g, ' ').trim();
+        news.summary = raw.length > 90 ? raw.slice(0, 90) + '…' : raw;
+        delete news.mainContent;
+        return {
+          _id: 'news_' + n._id,
+          dtype: 'news',
+          news,
+          create_date: n.date,
+        };
+      }));
+      items.sort((a, b) => toTime(b.create_date) - toTime(a.create_date));
+      this.jsData.feedNewsAll = items;
+      this.jsData.feedNewsLoaded = true;
+      // feed 里已有的（缓存恢复的）不重复排队
+      const shown = {};
+      (this.data.feed || []).forEach(f => { if (f) shown[f._id] = true; });
+      this.jsData.waitingList.news = items.filter(it => !shown[it._id]);
+    } catch (err) {
+      console.error('喵友圈公告加载失败', err);
+      this.jsData.feedNewsAll = [];
+    } finally {
+      this.jsData.feedNewsLoading = false;
     }
   },
 
@@ -1101,6 +1124,8 @@ Page({
     this.jsData.waitingList = {
       photo: [],
       comment: [],
+      // 已拉过的公告重新排队；还没拉过时由 loadMoreFeed 里的 _loadFeedNews 拉取
+      news: (this.jsData.feedNewsAll || []).slice(),
     };
     this.jsData.loadedCount = {
       photo: 0,
@@ -1235,7 +1260,10 @@ Page({
       user: this.data.user,  // 添加用户数据到缓存
       jsData: {
         loadedCount: this.jsData.loadedCount,
-        waitingList: this.jsData.waitingList
+        waitingList: {
+          photo: this.jsData.waitingList.photo,
+          comment: this.jsData.waitingList.comment,
+        }
       },
       timestamp: Date.now()
     };

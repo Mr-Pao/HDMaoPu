@@ -1103,3 +1103,96 @@ image {
 
 /* 这条横滑里不放关注按钮：整张胶囊点开就是猫咪详情（模板传 action='view'，按钮由 wx:if 摘掉）。
  * 右侧不再挂箭头——箭头挤在名字后面像列表项，也不好看；胶囊本身可点就够了。 */
+
+/* 动态流头像栏前的小标题 */
+.follow-title-row {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 20rpx var(--space-lg) 0;
+  display: flex;
+  align-items: center;
+}
+.follow-title {
+  font-size: var(--font-size-section);
+  font-weight: 600;
+  color: var(--color-text-main);
+}
+
+/* 公告卡片：按时间混入动态流，与照片/留言同一套分隔样式 */
+.feed-news {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 30rpx var(--space-lg) 20rpx;
+  border-top: 1rpx solid var(--color-gray);
+  animation: fadeIn 0.3s;
+}
+.feed-news-hover {
+  opacity: 0.82;
+}
+.feed-news-head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-bottom: 14rpx;
+}
+.feed-news-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 4rpx 16rpx;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary-light);
+  color: var(--color-primary-text);
+  font-size: 22rpx;
+  line-height: 1.5;
+}
+.feed-news-tag .iconfont {
+  font-size: 22rpx;
+  color: var(--color-primary-text);
+  animation: none;
+}
+.feed-news-class {
+  padding: 4rpx 16rpx;
+  border-radius: var(--radius-pill);
+  background: var(--color-gray-light);
+  color: var(--color-text-secondary);
+  font-size: 22rpx;
+  line-height: 1.5;
+}
+.feed-news-date {
+  margin-left: auto;
+  font-size: 22rpx;
+  color: var(--color-text-muted);
+}
+.feed-news-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 20rpx;
+}
+.feed-news-main {
+  flex: 1;
+  min-width: 0;
+}
+.feed-news-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--color-text-main);
+}
+.feed-news-summary {
+  margin-top: 10rpx;
+  font-size: 26rpx;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.feed-news-cover {
+  flex-shrink: 0;
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: var(--radius-md);
+  background-color: var(--color-gray-light);
+}
