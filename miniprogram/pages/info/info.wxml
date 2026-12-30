@@ -19,17 +19,21 @@
     <view class="my-home-link">个人主页<text class="iconfont icon-chevron-right"></text></view>
   </view>
   <view class="my-stats">
-    <view class="my-stat" bindtap="goStat" data-type="follows" hover-class="my-card-hover" aria-role="button" aria-label="我的关注">
+    <view class="my-stat" bindtap="goStat" data-type="follows" hover-class="my-card-hover" aria-role="button" aria-label="关注猫猫">
       <view class="my-stat-num">{{myStats.follows}}</view>
-      <view class="my-stat-label">我的关注</view>
+      <view class="my-stat-label">关注猫猫</view>
     </view>
     <view class="my-stat" bindtap="goStat" data-type="photos" hover-class="my-card-hover" aria-role="button" aria-label="上传照片">
       <view class="my-stat-num">{{myStats.photos}}</view>
       <view class="my-stat-label">上传照片</view>
     </view>
-    <view class="my-stat" bindtap="goStat" data-type="comments" hover-class="my-card-hover" aria-role="button" aria-label="我的留言">
+    <view class="my-stat" bindtap="goStat" data-type="comments" hover-class="my-card-hover" aria-role="button" aria-label="便利贴">
       <view class="my-stat-num">{{myStats.comments}}</view>
-      <view class="my-stat-label">我的留言</view>
+      <view class="my-stat-label">便利贴</view>
+    </view>
+    <view class="my-stat" bindtap="goStat" data-type="achievements" hover-class="my-card-hover" aria-role="button" aria-label="我的成就">
+      <view class="my-stat-num">{{myStats.achievements}}</view>
+      <view class="my-stat-label">我的成就</view>
     </view>
   </view>
 </view>

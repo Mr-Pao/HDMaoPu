@@ -12,21 +12,21 @@
     </view>
 
     <view class="num-info">
-      <view class="num" bindtap="openStat" data-type="photos">
-        <view class="num-title">{{numUserLiked !== null && numUserLiked !== undefined ? numUserLiked : '0'}}</view>
-        <text class='small-title'>照片被赞</text>
-      </view>
-      <view class="num" bindtap="openStat" data-type="cats">
-        <view class="num-title">{{numCats !== null && numCats !== undefined ? numCats : '0'}}</view>
-        <text class='small-title'>拍过猫猫</text>
-      </view>
       <view class="num" bindtap="openStat" data-type="follows">
         <view class="num-title">{{numFollowCats !== null && numFollowCats !== undefined ? numFollowCats : '0'}}</view>
         <text class='small-title'>关注猫猫</text>
       </view>
+      <view class="num" bindtap="openStat" data-type="photos">
+        <view class="num-title">{{numPhotos !== null && numPhotos !== undefined ? numPhotos : '0'}}</view>
+        <text class='small-title'>上传照片</text>
+      </view>
       <view class="num" bindtap="openStat" data-type="comments">
         <view class="num-title">{{numUserComments !== null && numUserComments !== undefined ? numUserComments : '0'}}</view>
         <text class='small-title'>便利贴</text>
+      </view>
+      <view class="num" bindtap="openStat" data-type="achievements">
+        <view class="num-title">{{numAchievements !== null && numAchievements !== undefined ? numAchievements : '0'}}</view>
+        <text class='small-title'>我的成就</text>
       </view>
     </view>
   </view>
@@ -60,7 +60,7 @@
   <view wx:for="{{menu}}" wx:key="type" wx:for-index="typeIndex">
     <!-- 如果不是第一个type，则添加分割线 -->
     <view wx:if="{{typeIndex > 0}}" class="type-separator"></view>
-      <view class="menu-item" wx:for="{{item.items}}" wx:key="label" wx:if="{{!item.needFeedback || canFeedback}}" bindtap="clickbtn" data-to="{{item.action}}">
+      <view class="menu-item" wx:for="{{item.items}}" wx:key="label" bindtap="clickbtn" data-to="{{item.action}}">
         <button wx:if="{{item.btnAble}}" open-type="{{item.btnType}}" style="width: 100%; height: 100%; position: absolute; top: 0; left: 0; opacity: 0;" data-to="{{item.action}}"></button>
         <view class="icon-and-text">
           <image wx:if="{{item.img}}" class="menu-icon-img" src="{{item.img}}" mode="aspectFit"></image>

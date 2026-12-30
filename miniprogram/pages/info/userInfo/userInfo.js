@@ -1,13 +1,13 @@
 import { confirmDiscard } from "../../../utils/popup";
 import { getUser } from "../../../utils/user";
 import { deepcopy, formatDate } from "../../../utils/utils";
-import { getUnlockedList, getShowcase, highestUnlockedByCategory, resolveShowcase, setShowcase } from "../../../utils/achievement";
+import { getUnlockedList, getMyAchievementCount, getShowcase, highestUnlockedByCategory, resolveShowcase, setShowcase } from "../../../utils/achievement";
 import config from "../../../config";
 
 const app = getApp();
 const defaultAvatarUrl = "/pages/public/images/info/default_avatar.png"
 // 分享的标语
-import { checkCanAchievement, checkCanFeedback } from "../../../utils/user";
+import { checkCanAchievement } from "../../../utils/user";
 
 const share_text = config.text.app_name + ' - ' + config.text.genealogy.share_tip;
 
@@ -16,10 +16,11 @@ Page({
     defaultAvatarUrl: defaultAvatarUrl,
     user: null,
     showEdit: false,
+    numPhotos: 0,
+    numAchievements: 0,
 
     // 成就展示位（审核期整块不出现）
     canAchievement: false,
-    canFeedback: true,
     showcase: [],
     hasUnlockedAchv: false,
     showAchvPicker: false,
@@ -50,11 +51,6 @@ Page({
             label:"我的新猫",
             icon:"icon-cat",
             action:"/pages/info/myNewCats/myNewCats",
-            btnAble: false,
-          }, {
-            label:"信息反馈",
-            icon:"icon-mail",
-            action:"/pages/info/feedback/feedback",
             btnAble: false,
           },
         ]
@@ -87,12 +83,34 @@ Page({
     });
   },
 
+  // 顶部四项统计：关注猫猫 / 上传照片 / 便利贴 / 我的成就，各自进入对应页面
   openStat(e) {
     const type = e.currentTarget.dataset.type;
-    const url = type === 'follows'
-      ? '/pages/info/myFollowCats/myFollowCats'
-      : `/pages/info/myFootprint/myFootprint?type=${type}${type === 'photos' ? '&sort=likes' : ''}`;
+    let url = '/pages/info/myFollowCats/myFollowCats';
+    if (type === 'achievements') {
+      url = '/pages/info/myAchievement/myAchievement';
+    } else if (type === 'photos' || type === 'comments') {
+      url = `/pages/info/myFootprint/myFootprint?type=${type}`;
+    }
     wx.navigateTo({ url });
+  },
+
+  // 顶部统计里需要自己查的两项：上传照片数（自己上传的 photo 总数）与已解锁成就数（V2 徽章）
+  async loadMyCounts() {
+    const openid = this.data.user && this.data.user.openid;
+    if (!openid) return;
+    try {
+      const [photoRes, achievements] = await Promise.all([
+        app.cloud.db.collection('photo').count({ _openid: openid }).catch(() => ({ result: 0 })),
+        getMyAchievementCount().catch(() => 0),
+      ]);
+      this.setData({
+        numPhotos: (photoRes && photoRes.result) || 0,
+        numAchievements: achievements || 0,
+      });
+    } catch (err) {
+      console.warn('[userInfo] loadMyCounts failed', err);
+    }
   },
 
   onFootprintStats(e) {
@@ -147,6 +165,7 @@ Page({
     try {
       await this.loadUser();
       this.setData({ numFollowCats: (this.data.user.followCats || []).length });
+      this.loadMyCounts();
       this.selectComponent('#footprint-overview')?.refresh();
     } catch (err) {
       wx.showToast({ title: '缓存已清理，用户信息刷新失败', icon: 'none' });
@@ -170,9 +189,10 @@ Page({
     app.globalData.eventBus.$on('userInfoUpdated', this.boundLoadUser);
 
     // 受限功能判定：入口不可用时就不必再请求成就数据
-    const [canAchievement, canFeedback] = await Promise.all([checkCanAchievement(), checkCanFeedback()]);
-    this.setData({ canAchievement, canFeedback });
+    const canAchievement = await checkCanAchievement();
+    this.setData({ canAchievement });
     if (canAchievement) this.loadShowcase();
+    this.loadMyCounts();
   },
 
   // 展示位：读取拾光册 V2 已解锁徽章 + 用户保存的展示位（旧 V1 key 自动回退为默认最近 3 枚）
@@ -288,6 +308,7 @@ Page({
       if (this.data.canAchievement) this.loadShowcase();
       this.loadUser().then(() => {
         this.setData({ numFollowCats: ((this.data.user && this.data.user.followCats) || []).length });
+        this.loadMyCounts();
         this.selectComponent('#footprint-overview')?.refresh();
       }).catch(() => {
         wx.showToast({ title: '用户信息刷新失败', icon: 'none' });

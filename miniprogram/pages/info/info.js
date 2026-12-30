@@ -1,6 +1,7 @@
 // miniprogram/pages/info/info.js
 import { isManagerAsync, isAuditModeOn, getUser } from "../../utils/user";
 import { loadFootprintComments } from "../../utils/footprint";
+import { getMyAchievementCount } from "../../utils/achievement";
 import { text as text_cfg, mpcode_img, app_version } from "../../config";
 import { showTab, tabBarOnScroll, getNavBottom } from "../../utils/page";
 import { signCosUrl } from "../../utils/common";
@@ -91,11 +92,11 @@ Page({
     // 「受限版本」下拉都读它，改一处就全同步，不用挨个改
     app_version: app_version,
 
-    // 数据看板下方的「我的」卡片：用户资料 + 我的关注/上传照片/我的留言。
+    // 数据看板下方的「我的」卡片：用户资料 + 关注猫猫/上传照片/便利贴/我的成就。
     // 未登录或取不到用户资料时 myInfo 为 null，整卡不渲染
     defaultAvatarUrl: "/pages/public/images/info/default_avatar.png",
     myInfo: null,
-    myStats: { follows: 0, photos: 0, comments: 0 },
+    myStats: { follows: 0, photos: 0, comments: 0, achievements: 0 },
     // 简便审核模式：隐藏「我的」卡片与上报新猫
     auditMode: false,
 
@@ -369,9 +370,9 @@ Page({
     this.setData(managerPayload);
   },
 
-  // 「我的」卡片：头像/昵称/身份 + 我的关注/上传照片/我的留言。
+  // 「我的」卡片：头像/昵称/身份 + 关注猫猫/上传照片/便利贴/我的成就。
   // 统计口径与个人主页保持一致：关注 = user.followCats，上传照片 = 自己上传的 photo 总数，
-  // 留言 = 足迹页同一套 loadFootprintComments（过滤规则不另写一份）
+  // 便利贴 = 足迹页同一套 loadFootprintComments（过滤规则不另写一份），成就 = V2 已解锁徽章数
   async loadMyCard() {
     try {
       const user = await getUser({ nocache: true });
@@ -382,9 +383,10 @@ Page({
       const info = user.userInfo || {};
       const roleName = user.manager > 0 ? "管理员" : (user.role === 1 ? "特邀用户" : "普通用户");
       const openid = user.openid;
-      const [photoRes, comments] = await Promise.all([
+      const [photoRes, comments, achievements] = await Promise.all([
         app.cloud.db.collection('photo').count({ _openid: openid }).catch(() => ({ result: 0 })),
         loadFootprintComments(openid).catch(() => []),
+        getMyAchievementCount().catch(() => 0),
       ]);
       this.setData({
         myInfo: {
@@ -396,6 +398,7 @@ Page({
           follows: (user.followCats || []).length,
           photos: (photoRes && photoRes.result) || 0,
           comments: (comments || []).length,
+          achievements: achievements || 0,
         },
       });
     } catch (err) {
@@ -409,12 +412,18 @@ Page({
     wx.navigateTo({ url: "/pages/info/userInfo/userInfo" });
   },
 
-  // 三项个人统计各自跳到对应列表页（与个人主页的 openStat 同一套落地页）
+  // 四项个人统计各自跳到对应页面：关注猫猫 → 我的关注，上传照片/便利贴 → 足迹列表，
+  // 我的成就 → 我的拾光册（成就页）
   goStat(e) {
     const type = e.currentTarget.dataset.type;
-    const url = type === "follows"
-      ? "/pages/info/myFollowCats/myFollowCats"
-      : `/pages/info/myFootprint/myFootprint?type=${type}${type === "photos" ? "&sort=likes" : ""}`;
+    let url = "/pages/info/myFollowCats/myFollowCats";
+    if (type === "achievements") {
+      url = "/pages/info/myAchievement/myAchievement";
+    } else if (type === "photos") {
+      url = "/pages/info/myFootprint/myFootprint?type=photos";
+    } else if (type === "comments") {
+      url = "/pages/info/myFootprint/myFootprint?type=comments";
+    }
     wx.navigateTo({ url });
   },
 
