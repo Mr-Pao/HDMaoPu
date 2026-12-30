@@ -163,6 +163,9 @@ Page({
   data: {
     // 品牌名取 config.text.app_name 唯一致源，改名自动同步（不要在页面写死）
     appName: text_cfg.app_name,
+    // 沉浸式导航：pageNav 回传的导航栏高度（px）、是否已滚过封面（决定导航栏材质）
+    navH: 64,
+    navScrolled: false,
     // loading | error | ready
     status: "loading",
     empty: false,
@@ -201,6 +204,40 @@ Page({
     this.loadReport();
   },
 
+  onShow() {
+    // 别的页面（如二级页 pageNav）会把状态栏改成黑字并带走，回到本页按当前位置重设
+    const loadingOrEmpty = this.data.status !== "ready" || this.data.empty;
+    this.syncStatusBar(loadingOrEmpty ? 999 : (this._lastScrollTop || 0), true);
+  },
+
+  onPageScroll(e) {
+    const top = (e && e.scrollTop) || 0;
+    this._lastScrollTop = top;
+    // 只在跨阈值时 setData，滚动过程零开销
+    const scrolled = top > 48;
+    if (scrolled !== this.data.navScrolled) this.setData({ navScrolled: scrolled });
+    this.syncStatusBar(top);
+  },
+
+  // pageNav 算好导航栏高度后回传，封面顶部据此让位
+  onNavMetrics(e) {
+    const h = e && e.detail && e.detail.navH;
+    if (h && h !== this.data.navH) this.setData({ navH: h });
+  },
+
+  // 导航栏还没淡入材质时（封面顶部）状态栏压在深绿上 → 白字；
+  // 一旦滚过阈值、浅色材质盖上来（此后包括结尾屏）→ 黑字，始终和导航栏底色一致
+  syncStatusBar(scrollTop, force) {
+    const dark = scrollTop <= 48;
+    if (!force && dark === this._statusDark) return;
+    this._statusDark = dark;
+    wx.setNavigationBarColor({
+      frontColor: dark ? "#ffffff" : "#000000",
+      backgroundColor: dark ? "#0C5F03" : "#f7f6f4",
+      animation: { duration: 150 },
+    });
+  },
+
   async loadReport() {
     this.setData({ status: "loading", empty: false });
     try {
@@ -209,6 +246,7 @@ Page({
     } catch (err) {
       console.error("[annualReport] 加载年度报告失败:", err);
       this.setData({ status: "error" });
+      this.syncStatusBar(999, true);
     }
   },
 
@@ -219,6 +257,7 @@ Page({
         return;
       }
       this.setData({ status: "error" });
+      this.syncStatusBar(999, true);
       return;
     }
 
@@ -331,7 +370,7 @@ Page({
       monthBars: month.monthBars,
       peakText: month.peakText,
       badges,
-    });
+    }, () => this.syncStatusBar(this._lastScrollTop || 0, true));
   },
 
   // 空态：未登录 / 今年没有任何记录
@@ -356,6 +395,7 @@ Page({
       topCatPic: "",
       topCatPicFailed: false,
     });
+    this.syncStatusBar(999, true);
   },
 
   goGenealogy() {

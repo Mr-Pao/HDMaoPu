@@ -1,3 +1,12 @@
+<!-- 沉浸式自定义导航：浮在深绿封面上，滚过封面后淡入材质并显示标题；加载/错误/空态直接显示材质 -->
+<page-nav
+  title="年度吸猫报告"
+  scrolled="{{navScrolled || status !== 'ready' || empty}}"
+  titleMode="scrolled"
+  overlay="{{true}}"
+  bind:metrics="onNavMetrics"
+/>
+
 <view class="page">
   <!-- 加载中 -->
   <view class="state" wx:if="{{status === 'loading'}}">
@@ -25,8 +34,8 @@
   </view>
 
   <block wx:else>
-    <!-- ══════════ 屏 1：封面 ══════════ -->
-    <view class="screen cover">
+    <!-- ══════════ 屏 1：封面（沉浸式：铺到状态栏下，顶部留出导航栏高度） ══════════ -->
+    <view class="screen cover" style="padding-top: {{navH + 12}}px">
       <view class="cover-glow"></view>
       <view class="cover-top">
         <view class="brand">

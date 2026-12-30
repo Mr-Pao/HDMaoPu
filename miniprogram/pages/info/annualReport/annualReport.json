@@ -1,9 +1,12 @@
 {
+  "navigationStyle": "custom",
   "navigationBarTitleText": "年度吸猫报告",
   "navigationBarBackgroundColor": "#0C5F03",
   "navigationBarTextStyle": "white",
   "backgroundColor": "#f7f6f4",
   "backgroundTextStyle": "dark",
   "enablePullDownRefresh": false,
-  "usingComponents": {}
+  "usingComponents": {
+    "page-nav": "/components/pageNav/pageNav"
+  }
 }
