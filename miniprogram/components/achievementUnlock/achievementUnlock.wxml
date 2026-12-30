@@ -20,7 +20,7 @@
       <view class="single-desc">{{unlocks[0].description}}</view>
     </view>
     <view slot="footer" class="unlock-foot">
-      <button class="form-button unlock-continue" bindtap="close">收进拾光册</button>
+      <button class="form-button unlock-continue" bindtap="close">收进成就</button>
     </view>
   </block>
 
@@ -38,7 +38,7 @@
       </view>
     </view>
     <view slot="footer" class="unlock-foot">
-      <button class="form-button unlock-continue" bindtap="close">收进拾光册</button>
+      <button class="form-button unlock-continue" bindtap="close">收进成就</button>
     </view>
   </block>
 
@@ -60,7 +60,7 @@
       <view class="many-all" wx:else bindtap="toggleShowAll">收起</view>
     </view>
     <view slot="footer" class="unlock-foot">
-      <button class="form-button unlock-continue" bindtap="close">收进拾光册</button>
+      <button class="form-button unlock-continue" bindtap="close">收进成就</button>
     </view>
   </block>
 
@@ -82,7 +82,7 @@
       <view class="many-all" wx:else bindtap="toggleShowAll">收起</view>
     </view>
     <view slot="footer" class="unlock-foot">
-      <button class="form-button unlock-continue" bindtap="close">收进拾光册</button>
+      <button class="form-button unlock-continue" bindtap="close">收进成就</button>
     </view>
   </block>
 </popup>

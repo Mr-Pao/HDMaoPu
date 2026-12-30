@@ -12,9 +12,7 @@
     {
       "root": "pages/packageA",
       "pages": [
-        "pages/recognize/recognize",
-        "pages/info/badge/badge",
-        "pages/info/badge/badgeHistory/badgeHistory"
+        "pages/recognize/recognize"
       ]
     },
     {
@@ -24,18 +22,13 @@
         "checkPhotos/checkPhotos",
         "filters/filters",
         "managers/managers",
-        "checkFeedbacks/checkFeedbacks",
-        "replyFeedback/replyFeedback",
         "rewards/rewards",
         "pageSettings/pageSettings",
         "stickerManage/stickerManage",
         "friendLinks/friendLinks",
         "badgeDef/badgeDef",
-        "badgeDef/addBadgeDef/addBadgeDef",
         "badgeDef/editUserBadge/editUserBadge",
         "checkComment/checkComment",
-        "badgeCode/badgeCode",
-        "badgeCode/addBadgeCode/addBadgeCode",
         "catManage/catManage",
         "checkAdoption/checkAdoption",
         "checkNewCats/checkNewCats"
@@ -57,7 +50,6 @@
       "root": "pages/genealogy/detailCat",
       "pages": [
         "detailCat",
-        "badgeDetail/badgeDetail",
         "ratingDetail/ratingDetail",
         "relationGraph/relationGraph",
         "medicalDetail/medicalDetail"
@@ -193,12 +185,6 @@
         "merge/merge",
         "detective/detective",
         "eagleEye/eagleEye"
-      ]
-    },
-    {
-      "root": "components/badge3d",
-      "pages": [
-        "pages/placeholder"
       ]
     }
   ],

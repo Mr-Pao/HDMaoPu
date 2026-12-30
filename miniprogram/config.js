@@ -39,10 +39,6 @@ module.exports = {
   // 图在 readme/maopu_huoda.png，已复制进代码包。改成 URL 也能用（signCosUrl 会放过非 COS 链接）
   mpcode_img: "/pages/public/images/info/mpcode.jpg",
 
-  // 徽章排行榜的数量榜logo
-  badge_rank_count_img: `https://cos.ap-guangzhou.myqcloud.com/maopu-1258113633/系统/badge_rank_count.png`,
-  // 徽章排行榜的价值榜logo
-  badge_rank_score_img: `https://cos.ap-guangzhou.myqcloud.com/maopu-1258113633/系统/badge_rank_score.png`,
 
   // 猫猫领养状态字符串，对应数据库cat.adopt中的数字下标
   cat_status_adopt: ["未领养", "已领养", "寻找领养中"],
@@ -79,7 +75,7 @@ module.exports = {
       bottom_text_end: "- THE END -",
       popularity_tip: "热力值 = 人气值 + 照片/精选/留言/点赞得分，越久没新照片得分越少",
       comment_tip: "猫猫便利贴数",
-      button_feedback: "信息纠错",
+      button_feedback: "信息反馈",
       label_nickname: "昵称",
       label_location: "常驻地",
       label_birthday: "生日",

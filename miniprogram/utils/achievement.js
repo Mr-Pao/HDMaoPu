@@ -79,7 +79,7 @@ async function applyResult(result, user, version, requestId) {
   };
   if (version !== cacheVersion) return syncAchievements();
   if (result.migrated) finishViewMigration();
-  // 解锁弹窗改由「拾光册」（V2）驱动，旧响应不再入队。
+  // 解锁弹窗改由「成就」（V2）驱动，旧响应不再入队。
   if (requestId < appliedRequestId) return syncCache;
   appliedRequestId = requestId;
   syncCache = data;
@@ -119,7 +119,7 @@ async function syncAchievements({ force = false } = {}) {
 
 let v2SyncRequest = null;
 
-// 「拾光册」（V2）兜底同步：拉目录 + 同步，把本次新解锁映射成弹窗需要的结构后入队。
+// 「成就」（V2）兜底同步：拉目录 + 同步，把本次新解锁映射成弹窗需要的结构后入队。
 // 失败静默（V2 尚未就绪时不影响旧成就读取）。
 function syncAchievementV2() {
   if (v2SyncRequest) return v2SyncRequest;
@@ -146,7 +146,7 @@ function syncAchievementV2() {
       });
       queueAchievementUnlocks(list, ids, { migrated: (result?.migrated || []).length > 0 });
     } catch (error) {
-      console.warn('拾光册同步失败', error);
+      console.warn('成就同步失败', error);
     }
   })().finally(() => { v2SyncRequest = null; });
   return v2SyncRequest;
@@ -157,7 +157,7 @@ function refreshAchievements() {
   syncAchievements({ force: true }).catch(error => console.warn('成就同步失败', error));
 }
 
-// 打开猫详情页时调用：服务端记录浏览，同一只猫本次启动只发一次；成功后通知拾光册记录陪伴足迹
+// 打开猫详情页时调用：服务端记录浏览，同一只猫本次启动只发一次；成功后通知成就记录陪伴足迹
 async function trackViewCat(catId) {
   if (!catId || sentViews.has(catId)) return;
   sentViews.add(catId);
@@ -169,7 +169,7 @@ async function trackViewCat(catId) {
     console.warn('记录浏览失败', error);
     return;
   }
-  // 拾光册：记录活跃日 / 夜间日 / 同一只猫的陪伴天数，失败忽略（内部已 catch）
+  // 成就：记录活跃日 / 夜间日 / 同一只猫的陪伴天数，失败忽略（内部已 catch）
   visitV2(catId);
 }
 
@@ -323,7 +323,7 @@ async function getMyAchievements() {
   };
 }
 
-// 已获得的成就数（拾光册 V2 口径，与排行榜一致）
+// 已获得的成就数（成就 V2 口径，与排行榜一致）
 async function getMyAchievementCount() {
   return (await getUnlockedList()).length;
 }
@@ -356,12 +356,12 @@ function markBadgeSeen(key) {
   }
 }
 
-// 未读解锁通知数（拾光册），清除角标由 myAchievement 展示后 markRead 完成
+// 未读解锁通知数（成就），清除角标由 myAchievement 展示后 markRead 完成
 async function getNewBadgeCount() {
   return getV2UnreadCount();
 }
 
-// —— 主页展示位 / 榜单展示：改用「我的拾光册」（V2）徽章 ——
+// —— 主页展示位 / 榜单展示：改用「我的成就」（V2）徽章 ——
 // V2 每枚徽章 id 即 ladderId，key 形如 badge_01_01；user.showcase_achievements 存 id 数组。
 const SHOWCASE_KEY_RE = /^badge_\d{2}_\d{2}$/;
 

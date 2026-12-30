@@ -336,7 +336,7 @@ page {
 .menu-item:active { background: var(--color-gray-light); }
 .right-arrow .iconfont { margin: 0; font-size: 28rpx; color: var(--color-gray-max); }
 
-/* 成就详情弹窗（拾光册 V2） */
+/* 成就详情弹窗（成就 V2） */
 .achv-detail {
   padding: var(--space-sm) 0 var(--space-sm);
   text-align: center;

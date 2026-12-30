@@ -10,7 +10,7 @@
 //
 // 权限分档：
 //   匿名（未登录）：只能读公开集合；user 仅允许按 followCats 精确 count（猫详情页未登录要数关注数）；
-//                   aggregate 仅限公开聚合集合（cat/photo/comment/rating/badge_def/achievement_def）；
+//                   aggregate 仅限公开聚合集合（cat/photo/comment/rating/achievement_def）；
 //                   setting 仅可读 _id 白名单文档（pages/filter/relation/friendLink），并剥离 hubConfig / secret / apiKey，
 //                   额外剥离 accessCtrl.whiteList / ctrlUser。
 //   登录：公开集合 + 登录集合可读；user 只能 find/findOne/count 且非超管仅允许按 openid 精确查（$in 批量）/ 按 followCats count（禁止 aggregate）；
@@ -29,9 +29,6 @@ const ANON_READ_COLLECTIONS = new Set([
   'achievement',
   'achievement_def',
   'achievement_material',
-  'badge',
-  'badge_def',
-  'badge_rank',
   'cat',
   'comment',
   'news',
@@ -48,9 +45,6 @@ const AUTH_READ_COLLECTIONS = new Set([
   'achievement_def',
   'achievement_material',
   'adoption',
-  'badge',
-  'badge_def',
-  'badge_rank',
   'cat',
   'comment',
   'feedback',
@@ -71,7 +65,7 @@ const NEVER_ALLOWED = new Set(['session', 'cache'])
 const READ_OPS = new Set(['find', 'findOne', 'count', 'aggregate'])
 
 // 允许 aggregate 的公开集合（匿名亦可；user / setting 另行禁止）
-const AGGREGATE_COLLECTIONS = new Set(['cat', 'photo', 'comment', 'rating', 'badge_def', 'achievement_def'])
+const AGGREGATE_COLLECTIONS = new Set(['cat', 'photo', 'comment', 'rating', 'achievement_def'])
 
 // 即使在聚合里也不允许出现的阶段，避免被当成写通道或者注入脚本。
 // $lookup / $graphLookup / $unionWith / $facet 可跨集合关联或拼出大数据集，一律禁止

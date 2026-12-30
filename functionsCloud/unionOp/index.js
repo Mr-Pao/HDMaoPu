@@ -3,16 +3,11 @@ const curdOpHandler = require('./curdOp.js')
 const getAllSciHandler = require('./getAllSci.js')
 const catRelationOpHandler = require('./catRelationOp.js')
 const commentCheckHandler = require('./commentCheck.js')
-const genBadgeCodeHandler = require('./genBadgeCode.js')
 const userOpHandler = require('./userOp.js')
 const sendMsgV2Handler = require('./sendMsgV2.js')
 const getMpCodeHandler = require('./getMpCode.js')
 const managePhotoHandler = require('./managePhoto.js')
 const updateCatHandler = require('./updateCat.js')
-const getBadgeHandler = require('./getBadge.js')
-const getBadgeProbsHandler = require('./getBadgeProbs.js')
-const setBadgeWeightsHandler = require('./setBadgeWeights.js')
-const giveBadgeHandler = require('./giveBadge.js')
 const getUserStatsHandler = require('./getUserStats.js')
 const updateCatRatingHandler = require('./updateCatRating.js')
 const getCatStatsHandler = require('./getCatStats.js')
@@ -104,36 +99,30 @@ const {
 //       生成不了，已撤回；关于页改用包内图片，见 miniprogram/config.js 的 mpcode_img
 // v1.53 新增 deploy_test=colourAudit / colourMigrate：把历史 cat.colour 与筛选项
 //       filter.colour 对齐到新版「添加新猫」的 11 个花色口径
-// v1.54 徽章抽取概率改存 setting.badge_weights（默认 S1/A9/B30/C60）：新增 getBadgeProbs（公开只读，
-//       返回实际生效概率）和 setBadgeWeights（管理员 ≥2 保存，合计 100、无徽章等级须为 0），getBadge 读同一份配置
+// v1.54 徽章抽取概率相关接口（getBadgeProbs / setBadgeWeights / getBadge）已于 v1.70 随猫猫徽章功能一并下线
 // v1.55 移植上游猫乐园：新增 gameOp / detectiveOp（小游戏成绩榜与猫谱侦探），
 //       两者进 PUBLIC_ACTIONS 公开可读，写成绩/提交猜测由 handler 校验 ctx.openid
 //       gameOp：猫乐园小游戏成绩榜（猜猫 / 拼图 / 记忆翻牌 / 合成咪），表 game_record 一局一条，
 //               两个榜都在读取时聚合；detectiveOp：猫谱侦探（detective 集合，一人一天一条）。
 //       两者均列入 PUBLIC_ACTIONS（未登录可看榜 / 预览），写操作在 handler 内校验 ctx.openid
 // v1.65 新增 annualReport：按年聚合用户年度吸猫报告（只读本人数据）
-// v1.66 移植「我的拾光册」68 枚 V2 成就：achievement 新增 v2Catalog/v2Sync/v2Event/v2Visit/v2Unread/
+// v1.66 移植「我的成就」68 枚 V2 成就：achievement 新增 v2Catalog/v2Sync/v2Event/v2Visit/v2Unread/
 //       v2MarkRead/v2Grant/v2Rejudge；旧 awardMetric 桥接到 V2；旧 V1 徽章体系冻结（只读，不再发放）
 // v1.67 新增 v2AdminCatalog：管理后台「用户徽章」只读目录（管理员 >=2 可读，含隐藏章真实信息与每枚持有人数）
 // v1.68 用户徽章支持后台编辑/新增/下架：新增 v2SaveDef / v2DeleteDef（定义存 achievement_def_v2 覆盖层，判定即时生效）；
 //       v2AdminCatalog 附带指标元信息；新增 v2PurgeV1（超管清理旧 V1 数据）
-const FUNCTION_VERSION = 'v1.69'
+const FUNCTION_VERSION = 'v1.70'
 
 const actionMap = {
     curdOp: curdOpHandler,
     getAllSci: getAllSciHandler,
     catRelationOp: catRelationOpHandler,
     commentCheck: commentCheckHandler,
-    genBadgeCode: genBadgeCodeHandler,
     userOp: userOpHandler,
     sendMsgV2: sendMsgV2Handler,
     getMpCode: getMpCodeHandler,
     managePhoto: managePhotoHandler,
     updateCat: updateCatHandler,
-    getBadge: getBadgeHandler,
-    getBadgeProbs: getBadgeProbsHandler,
-    setBadgeWeights: setBadgeWeightsHandler,
-    giveBadge: giveBadgeHandler,
     getUserStats: getUserStatsHandler,
     updateCatRating: updateCatRatingHandler,
     getCatStats: getCatStatsHandler,
@@ -180,7 +169,6 @@ const SERVER_ONLY_ACTIONS = { getAccessToken: true, deleteFiles: true, deleteCos
 const PUBLIC_ACTIONS = {
     getAllSci: true,
     getAchievementRank: true,
-    getBadgeProbs: true,
     getSignedCOSURL: true,
     getTempCOS: true,
     // 猫名查重预检：纯读、只回「这个名字是否已被占用」。

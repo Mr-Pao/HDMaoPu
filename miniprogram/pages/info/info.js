@@ -178,12 +178,6 @@ Page({
             icon: "icon-photo-plus"
           },
           {
-            name: "反馈处理",
-            path: "/pages/manage/checkFeedbacks/checkFeedbacks",
-            num: "numFeedbacks",
-            icon: "icon-mail"
-          },
-          {
             name: "人员管理",
             path: "/pages/manage/managers/managers",
             icon: "icon-user-check"
@@ -345,10 +339,9 @@ Page({
     }
     // 待处理照片（集合可能尚未创建，safeCount 已逐条容错）
     const imProcessQf = { photo_compressed: { $in: [undefined, ''] }, verified: true };
-    const [numChkPhotos, numChkComments, numFeedbacks, numImProcess, numChkAdoptions, numNewCats, numChkStickers] = await Promise.all([
+    const [numChkPhotos, numChkComments, numImProcess, numChkAdoptions, numNewCats, numChkStickers] = await Promise.all([
       safeCount('photo', { verified: false }),
       safeCount('comment', { needVerify: true }),
-      safeCount('feedback', { dealed: false }),
       safeCount('photo', imProcessQf),
       safeCount('adoption', { status: 'pending' }),
       // 新猫申请：集合可能还没建过（老库没有），safeCount 已经逐条容错
@@ -359,7 +352,6 @@ Page({
     const managerPayload = {
       "nums.numChkPhotos": numChkPhotos,
       "nums.numChkComments": numChkComments,
-      "nums.numFeedbacks": numFeedbacks,
       "nums.numImProcess": numImProcess,
       "nums.numChkAdoptions": numChkAdoptions,
       "nums.numNewCats": numNewCats,
@@ -413,7 +405,7 @@ Page({
   },
 
   // 四项个人统计各自跳到对应页面：关注猫猫 → 我的关注，上传照片/便利贴 → 足迹列表，
-  // 我的成就 → 我的拾光册（成就页）
+  // 我的成就 → 我的成就（成就页）
   goStat(e) {
     const type = e.currentTarget.dataset.type;
     let url = "/pages/info/myFollowCats/myFollowCats";

@@ -1,7 +1,7 @@
 // timeTrigger 云函数统一入口（支付宝云版）
 // 5 个子 handler：
 //   - countPhoto + getTempCOS + photoProcess：保持原频率（定时触发，约 5 分钟一次）
-//   - getBadgeRank（徽章收集榜）+ getPhotoRank（拍照月榜）：每日 0 点更新（北京时间）
+//   - getPhotoRank（拍照月榜）：每日 0 点更新（北京时间）；旧徽章收集榜 getBadgeRank 已随猫猫徽章功能移除
 //     通过 setting 集合 rankDailyGate 记录上次运行日期，每天 0 点后第一次触发时执行
 // 手动强制刷新榜单：控制台试运行，参数 {"force_rank": true}
 //
@@ -49,7 +49,6 @@
 const countPhotoHandler = require('./countPhoto.js')
 // 自动失踪：超过 N 天没有任何新数据的猫标成「失踪」（内部按天守门）
 const autoMissingHandler = require('./autoMissing.js')
-const getBadgeRankHandler = require('./getBadgeRank.js')
 const getPhotoRankHandler = require('./getPhotoRank.js')
 const getTempCOSHandler = require('./getTempCOS.js')
 // 一次性运维入口：回填 cat 的排序加速字段（comment_count / hot_score）
@@ -65,7 +64,7 @@ const {
     createHttpClient,
 } = require('./_adapter.js')
 
-const FUNCTION_VERSION = 'v1.31'
+const FUNCTION_VERSION = 'v1.32'
 const RANK_GATE_ID = 'rankDailyGate'
 
 // 北京时间今日日期串（如 2026-09-18）
@@ -220,7 +219,6 @@ exports.main = async (event, context) => {
         tasks.push((async () => {
             try {
                 const res = await Promise.allSettled([
-                    getBadgeRankHandler(ctx),
                     getPhotoRankHandler(ctx),
                 ])
                 if (res.some(item => item.status === 'rejected')) {

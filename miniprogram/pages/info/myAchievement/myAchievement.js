@@ -1,4 +1,4 @@
-// 「我的拾光册」：68 枚成就徽章展示（新体系，走 achievement 的 v2 分支）。
+// 「我的成就」：68 枚成就徽章展示（新体系，走 achievement 的 v2 分支）。
 // 普通成就：已解锁显示彩色，未解锁显示灰度图 + 名称 + 条件 + 进度。
 // 特殊成就（奇遇/星光）：未解锁只显示神秘占位，不泄露真实名称/条件。
 import { getCatalog, sync, markRead } from "../../../utils/achievementV2";
@@ -98,8 +98,8 @@ Page({
         queueAchievementUnlocks(unlockedDefs, syncResult.newlyUnlocked, { migrated: isMigrated });
       }
     } catch (e) {
-      console.error('加载拾光册失败', e);
-      wx.showToast({ title: '拾光册加载失败，请稍后重试', icon: 'none' });
+      console.error('加载成就失败', e);
+      wx.showToast({ title: '成就加载失败，请稍后重试', icon: 'none' });
     } finally {
       wx.hideLoading();
       this.setData({ loaded: true });
@@ -140,7 +140,7 @@ Page({
         percent: totalCount ? Math.round(unlockedCount * 100 / totalCount) : 0,
       });
     } catch (e) {
-      console.warn('刷新拾光册进度失败', e);
+      console.warn('刷新成就进度失败', e);
     }
   },
 
@@ -286,12 +286,12 @@ Page({
 
   onShareAppMessage() {
     return {
-      title: '快来看看我的拾光册~',
+      title: '快来看看我的成就~',
       path: '/pages/info/myAchievement/myAchievement',
     };
   },
 
   onShareTimeline() {
-    return { title: '快来看看我的拾光册~' };
+    return { title: '快来看看我的成就~' };
   },
 });

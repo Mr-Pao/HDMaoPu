@@ -195,7 +195,7 @@ Page({
     this.loadMyCounts();
   },
 
-  // 展示位：读取拾光册 V2 已解锁徽章 + 用户保存的展示位（旧 V1 key 自动回退为默认最近 3 枚）
+  // 展示位：读取成就 V2 已解锁徽章 + 用户保存的展示位（旧 V1 key 自动回退为默认最近 3 枚）
   async loadShowcase() {
     try {
       const openid = this.data.user && this.data.user.openid;

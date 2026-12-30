@@ -68,7 +68,7 @@ App({
     this.touchAchievementV2();
   },
 
-  // 拾光册（V2）：每日一次上报活跃（记录活跃日 / 夜间日），不等结果、失败忽略
+  // 成就（V2）：每日一次上报活跃（记录活跃日 / 夜间日），不等结果、失败忽略
   touchAchievementV2() {
     try {
       const today = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -76,7 +76,7 @@ App({
       wx.setStorageSync('v2_touch_day', today);
       visitAchievementV2().catch(() => {});
     } catch (error) {
-      console.warn('拾光册每日活跃记录失败', error);
+      console.warn('成就每日活跃记录失败', error);
     }
   },
 

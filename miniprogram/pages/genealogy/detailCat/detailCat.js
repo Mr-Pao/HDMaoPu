@@ -39,7 +39,6 @@ const app = getApp();
 // 精选照片区基础高度（rpx），实际高度另加 --nav-bottom（与 detailCat.wxss 的 .hero 一致）
 const HERO_HEIGHT_RPX = 600;
 
-import { loadUserBadge, loadBadgeDefMap, loadCatBadge, mergeAndSortBadges, } from "../../../utils/badge";
 import { toTime } from "../../../utils/dateQuery";
 import hotScore from "../../../utils/hotScore";
 
@@ -119,8 +118,6 @@ Page({
     adopt_desc: config.cat_status_adopt,
     text_cfg: config.text,
 
-    activeUserBadge: -1,
-
     // 相似猫推荐：同校区 + 同花色的其他猫，翻完相册后的顺延浏览入口
     similarCats: [],
 
@@ -159,8 +156,7 @@ Page({
     infoHeight: 0, // 单位是px
     heights: {}, // 系统的各种heights
     cat_id: "",
-    album_raw: [],
-    badgeDefMap: null
+    album_raw: []
   },
 
   /**
@@ -261,7 +257,6 @@ Page({
       checkCanFeedback(),
       checkCanRating(),
       checkCanAdopt(),
-      this.reloadUserBadge(),
     ]).then(([_, canUpload, canComment, canFeedback, canRating, canAdopt]) => {
       this.setData({
         canUpload: !!canUpload,
@@ -490,7 +485,6 @@ Page({
       this.reloadPhotos(),
       this.loadCommentCount(),
       this.loadRelations(),
-      this.reloadCatBadge(),
       this.getMedicalTimeline(cat._id),
     ]);
 
@@ -951,189 +945,6 @@ Page({
     });
   },
 
-  // 检查是否配置了徽章
-  async checkBadgeDefEmpty() {
-    const m = this.jsData.badgeDefMap;
-    if (!Object.keys(m).length) {
-      return;
-    }
-
-    this.setData({ showBadge: true });
-  },
-
-  // 更新用户的徽章库存（不需要onload）
-  async reloadUserBadge() {
-    if (!this.jsData.badgeDefMap) {
-      this.jsData.badgeDefMap = await loadBadgeDefMap();
-      await this.checkBadgeDefEmpty();
-    }
-    if (!this.data.user) {
-      await this.loadUser();
-    }
-    this.setData({
-      userBadges: await loadUserBadge(this.data.user.openid, this.jsData.badgeDefMap, { keepZero: true }),
-    });
-  },
-
-  // 赠予徽章
-  async doGiveBadge() {
-    if (this.jsData.badgeGiving) {
-      return;
-    }
-    this.jsData.badgeGiving = true;
-    try {
-      const index = this.data.activeUserBadge;
-      // 徽章列表未加载完或索引越界时不提交，直接复位选中态
-      const badge = (this.data.userBadges || [])[index];
-      if (!badge || !badge._id) {
-        this.setData({ activeUserBadge: -1 });
-        return;
-      }
-      const badgeDef = badge._id;
-      const res = await api.giveBadge({
-        catId: this.data.cat._id,
-        badgeDef: badgeDef
-      });
-      if (res.ok) {
-        wx.showToast({
-          title: '赠予成功',
-          icon: "success"
-        });
-      } else {
-        wx.showToast({
-          title: '赠予失败',
-          icon: "error"
-        });
-      }
-
-      this.setData({
-        activeUserBadge: -1,
-      });
-
-      await Promise.all([
-        this.reloadUserBadge(),
-        this.reloadCatBadge()
-      ]);
-    } catch (err) {
-      console.error('赠予徽章失败:', err);
-      wx.showToast({
-        title: '赠予失败',
-        icon: "error"
-      });
-    } finally {
-      this.jsData.badgeGiving = false;
-    }
-  },
-
-  // 点击赠予徽章
-  async toGiveBadge(e) {
-    if (this.data.activeUserBadge === -1) {
-      return;
-    }
-    await this.doGiveBadge();
-  },
-
-  // 点击获取徽章
-  async toGetBadge(e) {
-    wx.navigateTo({
-      url: '/pages/packageA/pages/info/badge/badge',
-    });
-  },
-
-  // 更新猫的徽章，TODO(zing): 减少调用次数，考虑做个中间表
-  async reloadCatBadge() {
-    const catId = this.data.cat._id;
-    if (!this.jsData.badgeDefMap) {
-      this.jsData.badgeDefMap = await loadBadgeDefMap();
-      await this.checkBadgeDefEmpty();
-    }
-    let badges = await loadCatBadge(catId);
-    badges.sort((a, b) => toTime(b.givenTime) - toTime(a.givenTime));
-    let mergedBadges = await mergeAndSortBadges(badges, this.jsData.badgeDefMap);
-    this.setData({
-      catBadges: mergedBadges,
-      detailBadges: badges,
-    });
-  },
-
-  async bindTapUserBadge(e) {
-    let { index } = e.currentTarget.dataset;
-    if (this.data.userBadges[index].count === 0) {
-      wx.showToast({
-        title: '请先获取该徽章~',
-        icon: "none"
-      });
-      return;
-    }
-    if (this.data.activeUserBadge === index) {
-      index = -1;
-    }
-    this.setData({
-      activeUserBadge: index,
-    });
-  },
-
-  async showGiveBadge() {
-    this.setData({
-      showGiveBadge: true,
-    })
-  },
-
-  async hideGiveBadge() {
-    this.setData({
-      showGiveBadge: false,
-    })
-  },
-
-  async toBadgeDetail() {
-    if (this.data.detailBadges.length === 0) {
-      wx.showToast({
-        title: '暂无徽章~',
-        icon: 'none'
-      });
-      return;
-    }
-    // user 是异步加载的：未回来时先补拉一次，避免读 this.data.user.openid 抛错
-    if (!this.data.user || !this.data.user.openid) {
-      try {
-        await this.loadUser();
-      } catch (e) {
-        console.warn('[toBadgeDetail] 加载用户信息失败:', e);
-      }
-    }
-    // 新开一个页面，用缓存来传值
-    wx.setStorageSync('cat-badge-info', {
-      catName: this.data.cat.name,
-      userOpenid: (this.data.user && this.data.user.openid) || ''
-    });
-    wx.setStorageSync('cat-badge-detail', this.data.detailBadges);
-    // 跳转
-    wx.navigateTo({
-      url: '/pages/genealogy/detailCat/badgeDetail/badgeDetail',
-    });
-  },
-
-  // 展示弹窗
-  showBadgeModal(e) {
-    const { index } = e.currentTarget.dataset;
-    const badge = this.data.catBadges[index];
-    const modal = {
-      show: true,
-      title: "徽章详情",
-      name: badge.name,
-      img: badge.img,
-      desc: badge.desc,
-      level: badge.level,
-      tip: `共拥有${badge.count}枚`,
-    };
-    this.setData({ modal });
-  },
-  hideBadgeModal() {
-    // Page 没有 triggerEvent；按 badgeModal 的 show 字段复位弹层
-    this.setData({
-      'modal.show': false,
-    });
-  },
   bindDetailRating(e) {
     let { showDetailRating } = this.data;
 

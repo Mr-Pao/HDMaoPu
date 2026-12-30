@@ -1,7 +1,8 @@
+// pages/manage/badgeDef/badgeDef.js
+// 管理后台「用户徽章」：V2 成就定义目录（68 枚基线 + 数据库覆盖层，支持编辑/新增/下架）与超管工具。
 import { checkAuth, isManagerAsync } from "../../../utils/user";
 import { signCosUrl } from "../../../utils/common";
-import { levelOrderMap, roundRate } from "../../../utils/badge";
-import api from "../../../utils/cloudApi";
+
 const app = getApp();
 
 // 超管授予认证类型（对应 achievementV2.awardBadgeManually 的 type）
@@ -11,40 +12,8 @@ const CERT_OPTIONS = [
   { type: 'guardian', label: '猫谱守护者' },
 ];
 
-// 把云函数返回的实际概率取到一位小数，并保证合计正好 100（最大余数法）
-function roundRates(probs, levels) {
-  // 先换成整数（单位 0.01%），避免浮点误差
-  const tenths = probs.map(p => {
-    const hundredths = Math.round(p.rate * 100);
-    return { level: p.level, remainder: hundredths % 10, value: Math.floor(hundredths / 10) };
-  });
-  let rest = 1000 - tenths.reduce((acc, item) => acc + item.value, 0);
-  [...tenths].sort((a, b) => b.remainder - a.remainder).forEach(item => {
-    if (rest > 0) { item.value++; rest--; }
-  });
-  const rates = Object.fromEntries(levels.map(level => [level, 0]));
-  for (const item of tenths) rates[item.level] = item.value / 10;
-  return rates;
-}
-
 Page({
-
-  /**
-   * 页面的初始数据
-   */
   data: {
-    activeTab: 'cat',
-    // 猫猫徽章（badge_def / 抽取概率 / 兑换码）——独立于成就体系，保持原样
-    badgeDefs: [],
-    catGroups: [],
-    catLoading: false,
-    catError: '',
-    weightRows: [],
-    weightHint: '',
-    weightError: '',
-    weightsDirty: false,
-    savingWeights: false,
-    // 用户徽章 → V2 拾光册（68 枚默认定义 + 数据库覆盖层，支持后台编辑/新增/下架 + 超管工具）
     superManager: false,
     v2Loading: false,
     v2Loaded: false,
@@ -64,37 +33,17 @@ Page({
     actLog: '',
   },
 
-  jsData: {
-    weightLevels: [],   // 全部等级，顺序同云函数
-    presentLevels: [],  // 已有徽章的等级
-    rateInputs: {},     // 输入框里的百分比（字符串）
-    rateValues: {},     // 按当前输入算出的各等级百分比（含自动补齐）
-    savedRates: {},     // 当前生效的百分比
-  },
-
-  /**
-   * 生命周期函数--监听页面加载
-   */
   async onLoad() {
     await checkAuth(this, 2);
     if (this.data.auth) {
       this.setData({ canEdit: true, superManager: !!(await isManagerAsync(99)) });
-      await this.loadBadgeDefs();
+      await this.loadV2Catalog(true);
     }
   },
 
   async onShow() {
     if (!this.data.auth) return;
-    if (this.data.activeTab === 'cat') await this.loadBadgeDefs();
-    else await this.loadV2Catalog(true);
-  },
-
-  switchTab(e) {
-    const activeTab = e.currentTarget.dataset.tab;
-    if (activeTab === this.data.activeTab) return;
-    this.setData({ activeTab });
-    if (activeTab === 'cat') this.loadBadgeDefs();
-    else this.loadV2Catalog();
+    await this.loadV2Catalog(true);
   },
 
   // ===== 用户徽章 V2 目录（可编辑） =====
@@ -190,7 +139,7 @@ Page({
     if (!target || this.data.acting) return;
     const confirmed = await new Promise(resolve => wx.showModal({
       title: '重算该用户成就',
-      content: `将删除 ${target.nickName} 的用户徽章获得记录，并按当前数据重新判定全部徽章。`,
+      content: `将删除 ${target.nickName} 的成就获得记录，并按当前数据重新判定全部徽章。`,
       success: res => resolve(res.confirm),
       fail: () => resolve(false),
     }));
@@ -279,124 +228,4 @@ Page({
       this.setData({ acting: false });
     }
   },
-
-  // ===== 猫猫徽章（独立体系：badge_def / 抽取概率 / 兑换码） =====
-  async loadBadgeDefs() {
-    if (this.data.catLoading) return;
-    this.setData({ catLoading: true, catError: '' });
-    try {
-      const { result: total } = await app.cloud.db.collection('badge_def').count({});
-      const rows = [];
-      while (rows.length < total) {
-        const { result: batch } = await app.cloud.db.collection('badge_def').find({}, { skip: rows.length, limit: 100 });
-        if (!batch?.length) break;
-        rows.push(...batch);
-      }
-      const badgeDefs = await Promise.all(rows.map(async badge => ({
-        ...badge,
-        img: badge.img ? await signCosUrl(badge.img) : '',
-        count: (await app.cloud.db.collection('badge').count({ badgeDef: badge._id })).result || 0,
-      })));
-      const levels = [...new Set([...Object.keys(levelOrderMap), ...badgeDefs.map(badge => badge.level)])];
-      this.setData({
-        badgeDefs,
-        catGroups: levels.map(level => ({ level, items: badgeDefs.filter(badge => badge.level === level) })).filter(group => group.items.length),
-      });
-      await this.loadWeights();
-    } catch (error) {
-      this.setData({ catError: '猫猫徽章读取失败，请重试' });
-    } finally {
-      this.setData({ catLoading: false });
-    }
-  },
-
-  // 读取当前生效的抽取概率；未保存的修改不覆盖
-  async loadWeights() {
-    if (this.data.weightsDirty) return;
-    let res = null;
-    try {
-      res = await api.getBadgeProbs();
-    } catch (error) {
-      console.warn('读取抽取概率失败', error);
-    }
-    if (!res?.ok || !res.weights) return;
-    const weightLevels = Object.keys(res.weights);
-    this.jsData.weightLevels = weightLevels;
-    // 只保留云函数认识且确实有徽章的等级，避免未知等级打乱自动补齐
-    this.jsData.presentLevels = (res.levels || []).filter(level => weightLevels.includes(level));
-    this.jsData.savedRates = roundRates(res.probs || [], weightLevels);
-    this.jsData.rateInputs = Object.fromEntries(weightLevels.map(level => [level, String(this.jsData.savedRates[level])]));
-    this.refreshWeightRows();
-  },
-
-  onWeightInput(e) {
-    this.jsData.rateInputs[e.currentTarget.dataset.level] = e.detail.value;
-    this.refreshWeightRows();
-  },
-
-  // 管理员直接填各等级概率（%）。还没有徽章的等级锁定为 0；最低一个有徽章的等级不用填，自动补齐到 100
-  refreshWeightRows() {
-    const { presentLevels, weightLevels, rateInputs, savedRates } = this.jsData;
-    const autoLevel = [...presentLevels].pop();
-    if (!autoLevel) {
-      this.jsData.rateValues = {};
-      this.setData({ weightRows: [], weightHint: '', weightError: '', weightsDirty: false });
-      return;
-    }
-    const editable = presentLevels.filter(level => level !== autoLevel);
-    const values = Object.fromEntries(weightLevels.map(level => [level, 0]));
-    editable.forEach(level => { values[level] = rateInputs[level] === '' ? NaN : Number(rateInputs[level]); });
-    const filled = roundRate(editable.reduce((acc, level) => acc + (values[level] || 0), 0));
-    values[autoLevel] = roundRate(100 - filled);
-    const invalid = editable.find(level => !Number.isFinite(values[level]) || values[level] < 0);
-    let weightError = '';
-    if (invalid) weightError = `请填写 ${invalid} 级的概率`;
-    else if (filled > 100) weightError = `${editable.join('、')} 级合计 ${filled}%，超过了 100%`;
-    this.jsData.rateValues = values;
-    this.setData({
-      weightRows: weightLevels.map(level => ({
-        level,
-        hasBadge: presentLevels.includes(level),
-        auto: level === autoLevel,
-        value: editable.includes(level) ? rateInputs[level] : String(Math.max(0, values[level])),
-        width: weightError ? 0 : Math.max(0, values[level]),
-      })),
-      weightHint: '合计 100%',
-      weightError,
-      weightsDirty: weightLevels.some(level => values[level] !== savedRates[level]),
-    });
-  },
-
-  async saveWeights() {
-    if (this.data.savingWeights || !this.data.weightsDirty || this.data.weightError) return;
-    this.setData({ savingWeights: true });
-    try {
-      const weights = { ...this.jsData.rateValues };
-      const res = await api.setBadgeWeights(weights);
-      if (!res?.ok) throw new Error(res?.msg || '保存失败');
-      this.jsData.savedRates = weights;
-      wx.showToast({ title: '已保存', icon: 'success' });
-    } catch (error) {
-      wx.showToast({ title: error.message || '保存失败', icon: 'none' });
-    } finally {
-      this.setData({ savingWeights: false });
-      this.refreshWeightRows();
-    }
-  },
-
-  // 修改猫猫徽章定义
-  onEdit(e) {
-    if (!this.data.canEdit) return;
-    const id = e.currentTarget.dataset.id || '';
-    wx.navigateTo({
-      url: `/pages/manage/badgeDef/addBadgeDef/addBadgeDef${id ? `?id=${encodeURIComponent(id)}` : ''}`,
-    });
-  },
-
-  // 徽章兑换码
-  onBadgeCode() {
-    wx.navigateTo({
-      url: '/pages/manage/badgeCode/badgeCode',
-    });
-  },
-})
+});

@@ -205,39 +205,6 @@
         </view>
       </view>
 
-      <!-- 徽章口袋 -->
-      <view class="detail-section" wx:if="{{showBadge}}">
-        <view class="card-header">
-          <view class="card-title">
-            <view class="iconfont icon-diamond"></view>
-            徽章口袋
-          </view>
-          <view class="badge-btn">
-            <view class="badge-all" bindtap="showGiveBadge" wx:if="{{detailBadges.length > 4}}">赠予徽章</view>
-            <view class="badge-all" bindtap="toBadgeDetail" wx:if="{{detailBadges.length}}">查看详情</view>
-          </view>
-        </view>
-        <view class="content-card card">
-          <scroll-view class="badge-list" scroll-x="1">
-            <view class="cat-strip-content">
-              <view class="badge-item badge-level-{{item.level}}" wx:for="{{catBadges}}" wx:key="_id" hover-class="tap" bindtap="showBadgeModal" data-index="{{index}}">
-                <view class="cat-avatar">
-                  <image class="badge-item-avatar" src="{{item.img}}" mode="aspectFill" lazy-load='true'/>
-                  <view class="badge-item-count">x{{item.count}}</view>
-                  <view class="badge-item-name">{{item.name}}</view>
-                </view>
-              </view>
-              <view class="relation-block add" hover-class="tap" bindtap="showGiveBadge">
-                <view class="cat-avatar">
-                  <image class="badge-item-avatar add-art" src="/pages/public/images/button/plus2.svg" mode="aspectFit"></image>
-                  <view class="badge-item-name">赠予徽章</view>
-                </view>
-              </view>
-            </view>
-          </scroll-view>
-        </view>
-      </view>
-
       <!-- 猫猫表情包：有内容（含本人待审）才显示；上传入口在添加照片页 -->
       <stickerBoard wx:if="{{!auditMode}}" catId="{{cat._id}}" isManager="{{is_sticker_manager || is_manager}}" />
 
@@ -359,22 +326,6 @@
 
 <mp-gallery show="{{showGallery}}" gallery-photos="{{galleryPhotos}}" img-compressed-urls="{{imgCompressedUrls}}" img-urls="{{imgUrls}}" current="{{currentImg}}" hide-on-click="{{true}}" cat="{{cat}}" bindchange="bindGalleryChange" bindlikecountchanged="likeCountChanged"></mp-gallery>
 
-<!-- 赠予徽章弹出框 -->
-<popup show="{{showGiveBadge}}" footer="{{true}}" bind:close="hideGiveBadge">
-  <popup-header slot="header" title="赠予徽章" close-position="none" />
-  <view class="user-badge-list">
-    <view class="user-badge-item badge-level-{{item.level}} {{item.count === 0? 'zero-count': ''}} {{activeUserBadge === index? 'active': ''}}" wx:for="{{userBadges}}" wx:key="name" bindtap="bindTapUserBadge" data-index="{{index}}">
-      <image class="user-badge-item-avatar" src="{{item.img}}" mode="aspectFill" />
-      <view class="user-badge-item-count">x{{item.count}}</view>
-      <view class="user-badge-item-name">[{{item.level}}]{{item.name}}</view>
-    </view>
-  </view>
-  <view slot="footer" class="form-actions">
-    <button class="form-button" bindtap="toGetBadge">获取徽章</button>
-    <button class="form-button primary {{activeUserBadge == -1 ? 'is-disabled' : ''}}" disabled="{{activeUserBadge == -1}}" bindtap="toGiveBadge">赠予</button>
-  </view>
-</popup>
-
 <!-- 医疗记录时间线弹出层 -->
 <popup show="{{showMedicalHistory}}" position="center" bind:close="hideMedicalHistory">
   <popup-header slot="header" title="{{cat.name}}的医疗记录" bind:close="hideMedicalHistory" />
@@ -402,7 +353,6 @@
   <view wx:else style="text-align:center;color:#999;padding:60rpx 0;">暂无医疗记录</view>
 </popup>
 
-<badgeModal zindex="2" show="{{modal.show}}" title="{{modal.title}}" name="{{modal.name}}" img="{{modal.img}}" desc="{{modal.desc}}" tip="{{modal.tip}}" level="{{modal.level}}" bind:close="hideBadgeModal"></badgeModal>
 
 <!-- 喵 ID 卡弹层（上游 poster 组件）：顶栏喵ID卡按钮触发，弹层内绘制单页卡片 -->
 <poster id="poster" cat="{{cat}}" coverImg="{{cat.avatar}}" zindex="{{1000000}}" />

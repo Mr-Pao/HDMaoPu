@@ -1,126 +1,74 @@
 <!--pages/manage/badgeDef/badgeDef.wxml-->
 <block wx:if="{{auth}}">
   <view class="badge-manage">
-    <view class="admin-segments">
-      <view class="admin-segment {{activeTab === 'cat' ? 'active' : ''}}" data-tab="cat" bindtap="switchTab">猫猫徽章</view>
-      <view class="admin-segment {{activeTab === 'user' ? 'active' : ''}}" data-tab="user" bindtap="switchTab">用户徽章</view>
-    </view>
-    <block wx:if="{{activeTab === 'cat'}}">
-      <view class="catalog-heading">
-        <view class="section-title">猫猫徽章<text class="catalog-count">{{badgeDefs.length}} 种</text></view>
-        <view class="new-achievement" wx:if="{{canEdit}}" bindtap="onEdit" hover-class="tile-pressed" aria-role="button" aria-label="添加猫猫徽章">
+    <view class="catalog-heading catalog-main-heading">
+      <view class="section-title">用户徽章<text class="catalog-count">{{v2Total}} 枚 · 普通 {{v2Normal}} / 隐藏 {{v2Special}}</text></view>
+      <view class="v2-head-actions">
+        <view class="new-achievement" bindtap="onAddUserBadge" hover-class="tile-pressed" aria-role="button" aria-label="添加用户徽章">
           <text class="iconfont icon-circle-plus"></text><text>添加徽章</text>
         </view>
-      </view>
-      <view class="code-entry" bindtap="onBadgeCode" hover-class="tile-pressed" aria-role="button" aria-label="徽章兑换码管理">
-        <text>兑换码管理</text><view class="entry-arrow"></view>
-      </view>
-      <view class="catalog-error" wx:if="{{catError}}" bindtap="loadBadgeDefs">{{catError}} · 点击重试</view>
-      <view class="catalog-empty" wx:if="{{catLoading && !badgeDefs.length}}">加载中…</view>
-      <view class="catalog-empty" wx:elif="{{!catLoading && !catError && !badgeDefs.length}}">暂无猫猫徽章</view>
-      <view class="catalog-section" wx:for="{{catGroups}}" wx:for-item="group" wx:key="level">
-        <view class="catalog-heading metric-heading">
-          <view class="section-subtitle">{{group.level}} 级<text class="catalog-count">{{group.items.length}} 种</text></view>
-        </view>
-        <view class="catalog-grid">
-          <view class="catalog-tile badge-tile" wx:for="{{group.items}}" wx:for-item="badge" wx:key="_id" bindtap="onEdit" data-id="{{badge._id}}" hover-class="tile-pressed" aria-role="button" aria-label="编辑{{badge.name}}徽章">
-            <image class="badge-preview" wx:if="{{badge.img}}" src="{{badge.img}}" mode="aspectFit" />
-            <view class="badge-preview image-placeholder" wx:else>待上传</view>
-            <view class="tile-name">{{badge.name}}</view>
-            <view class="tile-condition cat-description">{{badge.desc}}</view>
-            <view class="tile-holders">现存 {{badge.count}} 枚</view>
-          </view>
+        <view class="new-achievement" bindtap="onReloadV2" hover-class="tile-pressed" aria-role="button" aria-label="刷新用户徽章目录">
+          <text class="iconfont icon-refresh"></text><text>刷新</text>
         </view>
       </view>
-      <view class="catalog-section weight-setting" wx:if="{{weightRows.length}}">
-        <view class="catalog-heading catalog-main-heading"><view class="section-title">抽取概率</view></view>
-        <view class="quantity-row" wx:for="{{weightRows}}" wx:key="level">
-          <view class="quantity-label">{{item.level}} 级<text class="catalog-count" wx:if="{{!item.hasBadge}}">暂无徽章</text><text class="catalog-count" wx:elif="{{item.auto}}">自动补齐</text></view>
-          <view class="count-field {{item.hasBadge && !item.auto ? '' : 'locked'}}">
-            <input class="count-input" type="digit" value="{{item.value}}" data-level="{{item.level}}" bindinput="onWeightInput" disabled="{{savingWeights || !item.hasBadge || item.auto}}" aria-label="{{item.level}} 级抽取概率，百分比" />
-            <text class="count-unit">%</text>
-          </view>
-        </view>
-        <view class="progress-line weight-bar" aria-hidden="true">
-          <view class="progress-line-fill level-{{item.level}}" wx:for="{{weightRows}}" wx:key="level" style="width: {{item.width}}%"></view>
-        </view>
-        <view class="field-hint" wx:if="{{!weightError}}">{{weightHint}}</view>
-        <view class="form-error" wx:if="{{weightError}}">{{weightError}}</view>
-        <view class="setting-actions">
-          <button class="form-button primary compact with-icon setting-save {{savingWeights || !weightsDirty || weightError ? 'is-disabled' : ''}}" bindtap="saveWeights" loading="{{savingWeights}}" disabled="{{savingWeights || !weightsDirty || (weightError ? true : false)}}"><text class="iconfont icon-check"></text><text>保存</text></button>
-        </view>
-      </view>
-    </block>
-    <block wx:else>
-      <view class="catalog-heading catalog-main-heading">
-        <view class="section-title">用户徽章<text class="catalog-count">{{v2Total}} 枚 · 普通 {{v2Normal}} / 隐藏 {{v2Special}}</text></view>
-        <view class="v2-head-actions">
-          <view class="new-achievement" bindtap="onAddUserBadge" hover-class="tile-pressed" aria-role="button" aria-label="添加用户徽章">
-            <text class="iconfont icon-circle-plus"></text><text>添加徽章</text>
-          </view>
-          <view class="new-achievement" bindtap="onReloadV2" hover-class="tile-pressed" aria-role="button" aria-label="刷新用户徽章目录">
-            <text class="iconfont icon-refresh"></text><text>刷新</text>
-          </view>
-        </view>
-      </view>
-      <view class="v2-hint">点任意徽章可修改名称/等级/条件/阈值/图片，或下架；「添加徽章」新建一枚（按系列自动编号）。改动保存到数据库覆盖层，判定与展示即时生效；系列与指标为系统内置，新增指标需改代码。</view>
-      <view class="catalog-error" wx:if="{{v2Error}}" bindtap="onReloadV2">{{v2Error}} · 点击重试</view>
-      <view class="catalog-empty" wx:if="{{v2Loading && !v2Series.length}}">加载中…</view>
+    </view>
+    <view class="v2-hint">点任意徽章可修改名称/等级/条件/阈值/图片，或下架；「添加徽章」新建一枚（按系列自动编号）。改动保存到数据库覆盖层，判定与展示即时生效；系列与指标为系统内置，新增指标需改代码。</view>
+    <view class="catalog-error" wx:if="{{v2Error}}" bindtap="onReloadV2">{{v2Error}} · 点击重试</view>
+    <view class="catalog-empty" wx:if="{{v2Loading && !v2Series.length}}">加载中…</view>
 
-      <view class="catalog-section v2-admin" wx:if="{{superManager}}">
-        <view class="catalog-heading catalog-main-heading"><view class="section-title">超管工具<text class="catalog-count">仅 99 级超管可用</text></view></view>
+    <view class="catalog-section v2-admin" wx:if="{{superManager}}">
+      <view class="catalog-heading catalog-main-heading"><view class="section-title">超管工具<text class="catalog-count">仅 99 级超管可用</text></view></view>
+      <view class="v2-search">
+        <input class="v2-search-input" value="{{userKeyword}}" placeholder="输入昵称搜索用户" confirm-type="search" bindinput="onUserKeyword" bindconfirm="searchUsers" aria-label="搜索用户昵称" />
+        <button class="form-button primary compact v2-search-btn" bindtap="searchUsers" loading="{{searchingUsers}}" disabled="{{searchingUsers}}">搜索</button>
+      </view>
+      <view class="v2-user-list" wx:if="{{userResults.length}}">
+        <view class="v2-user {{targetUser.openid === item.openid ? 'active' : ''}}" wx:for="{{userResults}}" wx:key="openid" bindtap="selectTarget" data-index="{{index}}" hover-class="tile-pressed" aria-role="button" aria-label="选择用户{{item.nickName}}">
+          <image class="v2-user-avatar" src="{{item.avatarUrl || '/pages/public/images/info/default_avatar.png'}}" mode="aspectFill" />
+          <view class="v2-user-name">{{item.nickName}}</view>
+        </view>
+      </view>
+      <block wx:if="{{targetUser}}">
+        <view class="v2-target">
+          <image class="v2-user-avatar" src="{{targetUser.avatarUrl || '/pages/public/images/info/default_avatar.png'}}" mode="aspectFill" />
+          <view class="v2-target-info">
+            <view class="v2-target-name">{{targetUser.nickName}}</view>
+            <view class="v2-target-openid">{{targetUser.openid}}</view>
+          </view>
+        </view>
+        <view class="v2-sub-title">重算该用户全部成就（删除成就获得记录后按当前数据重判）</view>
+        <view class="v2-actions">
+          <button class="form-button compact" bindtap="rejudgeTarget" loading="{{acting}}" disabled="{{acting}}">重算成就</button>
+        </view>
+        <view class="v2-sub-title">授予官方认证（仍需满足其它条件才会点亮）</view>
+        <view class="v2-actions">
+          <button class="form-button compact" wx:for="{{certOptions}}" wx:key="type" data-type="{{item.type}}" bindtap="grantCert" disabled="{{acting}}">{{item.label}}</button>
+        </view>
+        <view class="v2-sub-title">直接发放指定徽章（不校验条件，已有则跳过）</view>
         <view class="v2-search">
-          <input class="v2-search-input" value="{{userKeyword}}" placeholder="输入昵称搜索用户" confirm-type="search" bindinput="onUserKeyword" bindconfirm="searchUsers" aria-label="搜索用户昵称" />
-          <button class="form-button primary compact v2-search-btn" bindtap="searchUsers" loading="{{searchingUsers}}" disabled="{{searchingUsers}}">搜索</button>
+          <picker class="v2-picker" mode="selector" range="{{badgeOptions}}" range-key="label" value="{{badgeIndex}}" bindchange="onBadgePick">
+            <view class="v2-picker-value {{badgeIndex >= 0 ? '' : 'placeholder'}}">{{badgeIndex >= 0 ? badgeOptions[badgeIndex].label : '选择一枚徽章'}}</view>
+          </picker>
+          <button class="form-button primary compact v2-search-btn" bindtap="grantBadge" disabled="{{acting || badgeIndex < 0}}">发放</button>
         </view>
-        <view class="v2-user-list" wx:if="{{userResults.length}}">
-          <view class="v2-user {{targetUser.openid === item.openid ? 'active' : ''}}" wx:for="{{userResults}}" wx:key="openid" bindtap="selectTarget" data-index="{{index}}" hover-class="tile-pressed" aria-role="button" aria-label="选择用户{{item.nickName}}">
-            <image class="v2-user-avatar" src="{{item.avatarUrl || '/pages/public/images/info/default_avatar.png'}}" mode="aspectFill" />
-            <view class="v2-user-name">{{item.nickName}}</view>
-          </view>
-        </view>
-        <block wx:if="{{targetUser}}">
-          <view class="v2-target">
-            <image class="v2-user-avatar" src="{{targetUser.avatarUrl || '/pages/public/images/info/default_avatar.png'}}" mode="aspectFill" />
-            <view class="v2-target-info">
-              <view class="v2-target-name">{{targetUser.nickName}}</view>
-              <view class="v2-target-openid">{{targetUser.openid}}</view>
-            </view>
-          </view>
-          <view class="v2-sub-title">重算该用户全部成就（删除拾光册记录后按当前数据重判）</view>
-          <view class="v2-actions">
-            <button class="form-button compact" bindtap="rejudgeTarget" loading="{{acting}}" disabled="{{acting}}">重算成就</button>
-          </view>
-          <view class="v2-sub-title">授予官方认证（仍需满足其它条件才会点亮）</view>
-          <view class="v2-actions">
-            <button class="form-button compact" wx:for="{{certOptions}}" wx:key="type" data-type="{{item.type}}" bindtap="grantCert" disabled="{{acting}}">{{item.label}}</button>
-          </view>
-          <view class="v2-sub-title">直接发放指定徽章（不校验条件，已有则跳过）</view>
-          <view class="v2-search">
-            <picker class="v2-picker" mode="selector" range="{{badgeOptions}}" range-key="label" value="{{badgeIndex}}" bindchange="onBadgePick">
-              <view class="v2-picker-value {{badgeIndex >= 0 ? '' : 'placeholder'}}">{{badgeIndex >= 0 ? badgeOptions[badgeIndex].label : '选择一枚徽章'}}</view>
-            </picker>
-            <button class="form-button primary compact v2-search-btn" bindtap="grantBadge" disabled="{{acting || badgeIndex < 0}}">发放</button>
-          </view>
-          <view class="v2-log" wx:if="{{actLog}}">{{actLog}}</view>
-        </block>
-      </view>
+        <view class="v2-log" wx:if="{{actLog}}">{{actLog}}</view>
+      </block>
+    </view>
 
-      <view class="catalog-section" wx:for="{{v2Series}}" wx:for-item="series" wx:key="name">
-        <view class="catalog-heading series-heading">
-          <view class="section-title">{{series.name}}<text class="catalog-count">{{series.count}} 枚{{series.hidden ? ' · 隐藏' : ''}}</text></view>
-        </view>
-        <view class="catalog-grid">
-          <view class="catalog-tile badge-tile" wx:for="{{series.items}}" wx:for-item="badge" wx:key="id" bindtap="onEditUserBadge" data-id="{{badge.id}}" hover-class="tile-pressed" aria-role="button" aria-label="编辑{{badge.name}}">
-            <image class="badge-preview" src="{{badge.image}}" mode="aspectFit" />
-            <view class="tile-name">{{badge.name}}</view>
-            <view class="tile-condition">{{badge.level || '隐藏成就'}}{{badge.custom ? ' · 新增' : (badge.overridden ? ' · 已修改' : '')}}</view>
-            <view class="tile-condition cat-description">{{badge.condition}}</view>
-            <view class="tile-holders">{{badge.holders}} 人获得</view>
-          </view>
+    <view class="catalog-section" wx:for="{{v2Series}}" wx:for-item="series" wx:key="name">
+      <view class="catalog-heading series-heading">
+        <view class="section-title">{{series.name}}<text class="catalog-count">{{series.count}} 枚{{series.hidden ? ' · 隐藏' : ''}}</text></view>
+      </view>
+      <view class="catalog-grid">
+        <view class="catalog-tile badge-tile" wx:for="{{series.items}}" wx:for-item="badge" wx:key="id" bindtap="onEditUserBadge" data-id="{{badge.id}}" hover-class="tile-pressed" aria-role="button" aria-label="编辑{{badge.name}}">
+          <image class="badge-preview" src="{{badge.image}}" mode="aspectFit" />
+          <view class="tile-name">{{badge.name}}</view>
+          <view class="tile-condition">{{badge.level || '隐藏成就'}}{{badge.custom ? ' · 新增' : (badge.overridden ? ' · 已修改' : '')}}</view>
+          <view class="tile-condition cat-description">{{badge.condition}}</view>
+          <view class="tile-holders">{{badge.holders}} 人获得</view>
         </view>
       </view>
-    </block>
+    </view>
   </view>
 </block>
 

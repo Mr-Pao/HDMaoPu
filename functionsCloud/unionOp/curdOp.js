@@ -119,7 +119,6 @@ async function attachRelationNames(db, relations) {
 const permissionNeed = {
     "add": {
         "achievement": 99,
-        "badge_def": 2,
         "cat": 2,
         "comment": 0,
         "feedback": 0,
@@ -128,7 +127,6 @@ const permissionNeed = {
         "newCatApply": 0,
         "photo": 0,
         "photo_rank": 3,
-        "badge_code": 99,
         "rating": 0,
         "reward": 3,
         "science": 3,
@@ -139,7 +137,6 @@ const permissionNeed = {
     },
     "update": {
         "achievement": 99,
-        "badge_def": 2,
         "cat": 2,
         "comment": 1,
         "feedback": 1,
@@ -148,7 +145,6 @@ const permissionNeed = {
         "newCatApply": 2,
         "photo": 1,
         "photo_rank": 1,
-        "badge_code": 3,
         "rating": 1,
         "reward": 1,
         "science": 1,
@@ -159,7 +155,6 @@ const permissionNeed = {
     },
     "remove": {
         "achievement": 99,
-        "badge_def": 2,
         "cat": 99,
         "comment": 1,
         "feedback": 1,
@@ -168,7 +163,6 @@ const permissionNeed = {
         "newCatApply": 2,
         "photo": 1,
         "photo_rank": 1,
-        "badge_code": 99,
         "rating": 99,
         "reward": 99,
         "science": 99,
@@ -179,7 +173,6 @@ const permissionNeed = {
     },
     "set": {
         "achievement": 99,
-        "badge_def": 2,
         "cat": 2,
         "comment": 1,
         "feedback": 1,
@@ -187,7 +180,6 @@ const permissionNeed = {
         "news": 1,
         "photo": 1,
         "photo_rank": 1,
-        "badge_code": 99,
         "rating": 99,
         "reward": 1,
         "science": 1,
@@ -197,7 +189,6 @@ const permissionNeed = {
     },
     "inc": {
         "achievement": 99,
-        "badge_def": 2,
         "cat": 0,
         "comment": 1,
         "feedback": 1,
@@ -205,7 +196,6 @@ const permissionNeed = {
         "news": 1,
         "photo": 0,
         "photo_rank": 1,
-        "badge_code": 99,
         "rating": 99,
         "reward": 1,
         "science": 1,
@@ -214,7 +204,6 @@ const permissionNeed = {
         "vaccine": 99,
     },
     "read": {
-        "badge_code": 3,
         "vaccine": 0,
     }
 }

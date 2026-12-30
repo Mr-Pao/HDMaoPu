@@ -1,6 +1,6 @@
 // 清理旧 V1「3D 徽章」成就体系遗留数据（一次性 + 管理后台可重复执行）
 //
-// 清理范围（V2 拾光册数据一律不动）：
+// 清理范围（V2 成就数据一律不动）：
 // - 集合 achievement_def / achievement_material：整集合清空（V1 徽章定义与材质库）
 // - 集合 achievement：删除 key 不以 badge_ 开头的旧 V1 获得记录（V2 记录 key = badge_XX_YY）
 // - 集合 setting：删除 achievement_display / achievement_serial / achievement_job 及 achievement_serial:* 编号文档

@@ -155,67 +155,6 @@ async function contentSafeCheck(content, nickname) {
   }
   return;
 }
-// 获取用户的徽章
-async function getBadge(options) {
-  const app = getApp();
-  const openid = await getCurrentUserOpenid();
-  return (await app.cloud.function.invoke('unionOp', {
-    ...options,
-    openid: openid,
-    unionAction: "getBadge",
-  })).result
-}
-// 获取徽章抽取概率（按实际存在的等级折算，公开只读）
-async function getBadgeProbs() {
-  const app = getApp();
-  return (await app.cloud.function.invoke('unionOp', {
-    unionAction: "getBadgeProbs",
-  })).result
-}
-// 保存各等级抽取概率（管理员）
-async function setBadgeWeights(weights) {
-  const app = getApp();
-  return (await app.cloud.function.invoke('unionOp', {
-    weights,
-    unionAction: "setBadgeWeights",
-  })).result
-}
-// 添加app实例获取
-async function giveBadge(options) {
-  const app = getApp();
-  const openid = await getCurrentUserOpenid();
-  return (await app.cloud.function.invoke('unionOp', {
-    ...options,
-    openid: openid,
-    unionAction: "giveBadge",
-  })).result
-}
-// 生成徽章二维码
-async function genBadgeCode(options) {
-  const app = getApp();
-  const openid = await getCurrentUserOpenid();
-  return (await app.cloud.function.invoke('unionOp', {
-    ...options,
-    openid: openid,
-    unionAction: "genBadgeCode",
-  })).result
-}
-// 加载徽章码
-async function loadBadgeCode(options) {
-  const app = getApp();
-  const openid = await getCurrentUserOpenid();
-  return (await app.cloud.function.invoke('unionOp', {
-    ...options,
-    openid: openid,
-    unionAction: "curdOp",
-    operation: "read",
-    collection: "badge_code",
-    where: options.where,
-    skip: options.skip,
-    limit: options.limit
-  })).result
-}
-
 // 添加app实例获取
 // 查询用户个人数据接口
 async function getUserStats(options) {
@@ -472,12 +411,6 @@ module.exports = {
   contentSafeCheck,
   updateCat,
   getDate,
-  getBadge,
-  getBadgeProbs,
-  setBadgeWeights,
-  giveBadge,
-  genBadgeCode,
-  loadBadgeCode,
   getUserStats,
   updateCatRating,
   getCatStats,

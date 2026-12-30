@@ -279,7 +279,7 @@ page {
 .setting-actions { display: flex; align-items: center; gap: var(--space-sm); margin-top: var(--space-md); }
 .setting-actions .setting-save { margin-left: auto; }
 
-/* 拾光册 V2 管理（只读目录 + 超管工具） */
+/* 成就 V2 管理（只读目录 + 超管工具） */
 .v2-hint {
   margin: 8rpx 0 24rpx;
   color: var(--color-gray-max);

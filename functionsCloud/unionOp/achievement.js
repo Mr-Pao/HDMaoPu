@@ -1,4 +1,4 @@
-// 用户成就（旧 V1 3D 徽章体系已冻结，只读）+ 新 V2「我的拾光册」68 枚成就入口
+// 用户成就（旧 V1 3D 徽章体系已冻结，只读）+ 新 V2「我的成就」68 枚成就入口
 //
 // V1（冻结，只读）：
 // - achievement_def：徽章定义；achievement：获得记录 { openid, key, create_date, serialNo, _openid }
@@ -6,7 +6,7 @@
 // - catalog / sync / view 仍可读：下发定义、已获记录、各统计项计数；**不再发放新徽章、不再弹旧解锁窗**
 //   （旧 award / takeUnnotified 已移除，发放入口只剩 V2）
 //
-// V2（当前生效）：见文件末尾「v2：68 枚我的拾光册成就」与 achievementV2.js / achievementDefs.js / achievementMetrics.js
+// V2（当前生效）：见文件末尾「v2：68 枚我的成就成就」与 achievementV2.js / achievementDefs.js / achievementMetrics.js
 // - 业务事件统一走 awardMetric(db, openid, legacyMetric) 桥接到 V2 的 awardMetrics（规格 §6 映射表）
 const rules = require('./achievementRules');
 const { METRICS, findAll, metricsMeta, windowStatus, createCounter, describeRule } = rules;
@@ -155,7 +155,7 @@ async function recordView(db, openid, user, args) {
   return { user, migrated: args.catIds !== undefined };
 }
 
-// ===== v2：68 枚「我的拾光册」成就体系 =====
+// ===== v2：68 枚「我的成就」成就体系 =====
 const achievementV2 = require('./achievementV2');
 const achievementDefs = require('./achievementDefs');
 const achievementMetrics = require('./achievementMetrics');
@@ -379,7 +379,7 @@ async function v2Unread(db, openid, user) {
   }
 }
 
-// 标记通知已读（拾光册展示后调用），viewed:false → true
+// 标记通知已读（成就展示后调用），viewed:false → true
 async function v2MarkRead(db, openid, user) {
   try {
     const res = await db.collection('achievement_notifications')
@@ -443,7 +443,7 @@ async function handler(ctx) {
     }
     if (op === 'sync') return await sync(db, openid, user);
 
-    // —— v2：68 枚「我的拾光册」成就（当前生效体系）——
+    // —— v2：68 枚「我的成就」成就（当前生效体系）——
     if (Object.prototype.hasOwnProperty.call(V2_OPS, op)) return await V2_OPS[op](db, openid, user, ctx.args);
 
     return { ok: false, error: '未知操作' };

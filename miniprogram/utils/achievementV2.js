@@ -1,4 +1,4 @@
-// 「我的拾光册」68 枚成就的前端访问层。
+// 「我的成就」68 枚成就的前端访问层。
 // 与旧 achievement 体系（achievement.js）并存，走 unionOp 的 achievement action 的 v2 分支：
 //   v2Catalog —— 下发目录（普通全量，特殊未解锁不下发真实信息）
 //   v2Sync    —— 兜底同步：补发 + 返回进度/已获得/待提示解锁
@@ -22,7 +22,7 @@ async function invoke(op, args = {}) {
     ...args,
   });
   const result = response?.result;
-  if (!result?.ok) throw new Error(result?.error || '拾光册读取失败');
+  if (!result?.ok) throw new Error(result?.error || '成就读取失败');
   return result;
 }
 
@@ -42,7 +42,7 @@ async function emitEvent(metric) {
     const res = await invoke('v2Event', { metric });
     return res?.awarded || [];
   } catch (e) {
-    console.warn('[拾光册] 事件判定失败', metric, e);
+    console.warn('[成就] 事件判定失败', metric, e);
     return [];
   }
 }
@@ -53,7 +53,7 @@ async function visit(catId) {
     const res = await invoke('v2Visit', catId ? { catId } : {});
     return res?.awarded || [];
   } catch (e) {
-    console.warn('[拾光册] 浏览判定失败', catId, e);
+    console.warn('[成就] 浏览判定失败', catId, e);
     return [];
   }
 }
@@ -68,12 +68,12 @@ async function getUnreadCount() {
   }
 }
 
-// 标记通知已读（拾光册展示后调用）
+// 标记通知已读（成就展示后调用）
 async function markRead() {
   try {
     await invoke('v2MarkRead');
   } catch (e) {
-    console.warn('[拾光册] 标记已读失败', e);
+    console.warn('[成就] 标记已读失败', e);
   }
 }
 

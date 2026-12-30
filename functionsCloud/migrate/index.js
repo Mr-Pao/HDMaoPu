@@ -19,7 +19,6 @@ const MAX_DOCS = 1000
 // 允许写入的集合。改动这里要同步 maintenance/migrate/schema.mjs。
 const COLLECTIONS = new Set([
   'achievement', 'achievement_def', 'achievement_material', 'adoption',
-  'badge', 'badge_code', 'badge_def', 'badge_rank',
   'cat', 'comment', 'feedback', 'inter', 'medical', 'news',
   'photo', 'photo_check_log', 'photo_rank',
   'rating', 'reward', 'science', 'setting', 'user', 'vaccine',
