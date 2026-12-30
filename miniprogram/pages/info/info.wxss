@@ -528,6 +528,23 @@ page {
   font-weight: 600;
   line-height: 1;
 }
+/* 年度吸猫报告：深色主按钮（主色填充 + 白字），与白底的「上报新猫」区分层级 */
+.quick-btn-dark {
+  background: var(--color-primary, #0C5F03);
+  box-shadow: 0 10rpx 24rpx -12rpx rgba(12, 95, 3, 0.55);
+  color: #ffffff;
+}
+.quick-btn-dark .quick-icon {
+  color: #ffffff;
+}
+.quick-btn-dark .quick-year {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+.quick-btn-dark .quick-icon-dot::after {
+  box-shadow: 0 0 0 4rpx var(--color-primary, #0C5F03);
+}
+
 .quick-btn-hover {
   opacity: 0.86;
 }
