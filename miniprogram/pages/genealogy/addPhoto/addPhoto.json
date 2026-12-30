@@ -1,7 +1,9 @@
 {
   "usingComponents": {
     "modifyUserInfo": "/components/modifyUserInfo/modifyUserInfo",
-    "profile-prompt": "/components/profilePrompt/profilePrompt"
+    "profile-prompt": "/components/profilePrompt/profilePrompt",
+    "medical-editor": "/components/medicalEditor/medicalEditor",
+    "relation-tab": "/components/relationTab/relationTab"
   },
-  "navigationBarTitleText": "添加照片"
+  "navigationBarTitleText": "添加内容"
 }

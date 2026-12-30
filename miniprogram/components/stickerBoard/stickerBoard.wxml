@@ -1,13 +1,11 @@
-<!-- 猫猫表情包（个性化：详情页模块，位置在猫际关系下） -->
+<!-- 猫猫表情包（个性化：详情页模块，位置在猫际关系上方） -->
 <!-- 骨架样式完全自包含（独立类名，值逐项对齐 detailCat 其他模块卡片），不依赖样式穿透 -->
+<!-- 没有内容时组件内部 visible=false 整块不渲染；上传入口在「添加照片」页 -->
 <view class="sticker-section" wx:if="{{visible}}">
   <view class="sticker-header">
     <view class="sticker-title">
       <view class="iconfont icon-photo-plus sticker-title-icon"></view>
       喵表情包<text wx:if="{{totalCount}}" class="sticker-count-tag">· {{totalCount}} 张</text>
-    </view>
-    <view class="sticker-upload {{uploading ? 'disabled' : ''}}" bindtap="chooseSticker" hover-class="tap">
-      上传
     </view>
   </view>
 
@@ -28,7 +26,7 @@
     </view>
   </block>
 
-  <!-- 已通过：宫格展示，默认最多 9 张 -->
+  <!-- 已通过：宫格展示，默认最多 3 张，展开才拉全量 -->
   <block wx:if="{{stickers.length}}">
     <view class="sticker-grid">
       <view class="sticker-item" wx:for="{{displayStickers}}" wx:key="_id"
@@ -42,10 +40,5 @@
       <text class="sticker-more-text">{{showAll ? '收起' : '展开全部 ' + totalCount + ' 张'}}</text>
     </view>
   </block>
-
-  <!-- 空态：仅管理员/可上传用户可见 -->
-  <view class="sticker-empty" wx:if="{{!stickers.length && !pending.length}}">
-    <view class="sticker-empty-text">还没有表情包，点右上角「上传」来添加~</view>
-  </view>
   </view>
 </view>

@@ -1,67 +1,126 @@
-<!-- 坐标格式化 WXS -->
-<wxs module="fmt">
-function fixed6(val) {
-  if (val === undefined || val === null) return '--';
-  return val.toFixed(6);
+<wxs module="isHEIC">
+module.exports.isHEIC = function (str) {
+  return str.indexOf(".HEIC") != -1
 }
-module.exports = {
-  fixed6: fixed6
-};
 </wxs>
-
 <view class="form-page">
-  <view class="form-section" wx:if="{{!canUpload}}">
+  <view class="form-section" wx:if="{{!canUpload && !isManager}}">
     <view class="form-state">暂时无法上传，请联系管理员 TAT...</view>
     <button class="form-button primary" bindtap="goBackIndex">返回首页</button>
   </view>
   <block wx:else>
     <view class="form-section" wx:if="{{!isAuth}}">
-      <profile-prompt context="为「{{cat.name}}」添加照片" bind:edit="getUInfo" />
+      <profile-prompt context="为「{{cat.name}}」添加内容" bind:edit="getUInfo" />
     </view>
     <block wx:else>
       <view class="form-section form-context">
         <image class="context-avatar" src="{{user.userInfo.avatarUrl || '/pages/public/images/system/user.png'}}" mode="aspectFill" />
         <view class="context-copy">
           <view>{{user.userInfo.nickName}}</view>
-          <view class="field-hint">正在为「{{cat.name}}」添加照片</view>
+          <view class="field-hint">正在为「{{cat.name}}」添加内容</view>
         </view>
         <button class="profile-edit-button" bindtap="getUInfo" aria-label="修改个人信息"><text class="iconfont icon-edit"></text></button>
       </view>
-      <view class="form-section" wx:if="{{!photos.length}}">
-        <view class="image-upload" bindtap="chooseImg" aria-role="button" aria-label="选择照片">
-          <text class="iconfont icon-photo-up upload-icon"></text>
-          <view class="upload-label">选择照片</view>
+
+      <!-- 上传类型切换：照片 / 表情包 / 医疗记录 / 猫际关系 -->
+      <view class="form-section upload-tabs" wx:if="{{tabs.length > 1}}">
+        <view class="upload-tab {{activeTab === item.key ? 'active' : ''}}" wx:for="{{tabs}}" wx:key="key"
+              bindtap="switchTab" data-key="{{item.key}}" hover-class="tap" aria-role="tab" aria-label="{{item.label}}">
+          <text class="iconfont {{item.icon}} upload-tab-icon"></text>
+          <text class="upload-tab-label">{{item.label}}</text>
         </view>
       </view>
-      <view class="form-section" hidden="{{!photos || photos.length < 2}}">
-        <view class="section-title">统一设置</view>
-        <view class="field-label">拍摄日期</view>
-        <picker mode="date" fields="day" bindchange="setAllDate" start="{{birth_date || '2008-01-01'}}" end="{{now_date}}"><view class="field-picker">{{set_all.shooting_date || '选择拍摄日期'}}<view class="picker-arrow"></view></view></picker>
-        <view class="field-label spaced-label">拍摄者（选填）</view>
-        <input class="field-input" type="text" placeholder="默认为上传者" bindinput="setAllPher" value="{{set_all.pher}}" />
-        <view class="field-hint">应用到所有照片</view>
-      </view>
-      <wxs module="isHEIC">
-        module.exports.isHEIC = function (str) {
-          return str.indexOf(".HEIC") != -1
-        }
-      </wxs>
-      <view class="form-section" wx:for="{{photos}}" wx:key="path">
-        <image class="image-preview photo-preview" src="{{item.file.path}}" mode="aspectFit" show-menu-by-longpress="1" />
-        <view class="field-hint" wx:if="{{isHEIC.isHEIC(item.file.path)}}">* 照片格式为.HEIC，可能会显示不出来</view>
-        <view class="field-label field-required">拍摄日期</view>
-        <picker mode="date" fields="day" bindchange="pickDate" start="{{birth_date || '2008-01-01'}}" end="{{now_date}}" data-index="{{index}}"><view class="field-picker">{{item.shooting_date || '选择拍摄日期'}}<view class="picker-arrow"></view></view></picker>
-        <view class="field-label spaced-label">拍摄者（选填）</view>
-        <input class="field-input" type="text" placeholder="默认为上传者" bindinput="inputPher" data-index="{{index}}" value="{{item.pher}}" />
-        <view class="form-actions photo-actions">
-          <button class="form-button" bindtap="removeOne" data-index="{{index}}" disabled="{{uploading}}">移除</button>
-          <button class="form-button primary" bindtap="uploadSingleClick" data-index="{{index}}" disabled="{{!item.shooting_date || !item.file.path || uploading}}">确定上传</button>
+
+      <!-- 照片 -->
+      <block wx:if="{{activeTab === 'photo'}}">
+        <view class="form-section" wx:if="{{!photos.length}}">
+          <view class="image-upload" bindtap="chooseImg" aria-role="button" aria-label="选择照片">
+            <text class="iconfont icon-photo-up upload-icon"></text>
+            <view class="upload-label">选择照片</view>
+          </view>
         </view>
-      </view>
-      <view class="save-bar" wx:if="{{photos.length}}">
-        <button class="form-button photo-add-button" bindtap="chooseImg" disabled="{{uploading}}" aria-label="添加照片"><text class="iconfont icon-photo-plus"></text></button>
-        <button class="form-button primary save-button" bindtap="uploadAllClick" disabled="{{uploading}}" loading="{{uploading}}">全部上传</button>
-      </view>
+        <view class="form-section" hidden="{{!photos || photos.length < 2}}">
+          <view class="section-title">统一设置</view>
+          <view class="field-label">拍摄日期</view>
+          <picker mode="date" fields="day" bindchange="setAllDate" start="{{birth_date || '2008-01-01'}}" end="{{now_date}}"><view class="field-picker">{{set_all.shooting_date || '选择拍摄日期'}}<view class="picker-arrow"></view></view></picker>
+          <view class="field-label spaced-label">拍摄者（选填）</view>
+          <input class="field-input" type="text" placeholder="默认为上传者" bindinput="setAllPher" value="{{set_all.pher}}" />
+          <view class="field-hint">应用到所有照片</view>
+        </view>
+        <view class="form-section" wx:for="{{photos}}" wx:key="path">
+          <image class="image-preview photo-preview" src="{{item.file.path}}" mode="aspectFit" show-menu-by-longpress="1" />
+          <view class="field-hint" wx:if="{{isHEIC.isHEIC(item.file.path)}}">* 照片格式为.HEIC，可能会显示不出来</view>
+          <view class="field-label field-required">拍摄日期</view>
+          <picker mode="date" fields="day" bindchange="pickDate" start="{{birth_date || '2008-01-01'}}" end="{{now_date}}" data-index="{{index}}"><view class="field-picker">{{item.shooting_date || '选择拍摄日期'}}<view class="picker-arrow"></view></view></picker>
+          <view class="field-label spaced-label">拍摄者（选填）</view>
+          <input class="field-input" type="text" placeholder="默认为上传者" bindinput="inputPher" data-index="{{index}}" value="{{item.pher}}" />
+          <view class="form-actions photo-actions">
+            <button class="form-button" bindtap="removeOne" data-index="{{index}}" disabled="{{uploading}}">移除</button>
+            <button class="form-button primary" bindtap="uploadSingleClick" data-index="{{index}}" disabled="{{!item.shooting_date || !item.file.path || uploading}}">确定上传</button>
+          </view>
+        </view>
+        <view class="save-bar" wx:if="{{photos.length}}">
+          <button class="form-button photo-add-button" bindtap="chooseImg" disabled="{{uploading}}" aria-label="添加照片"><text class="iconfont icon-photo-plus"></text></button>
+          <button class="form-button primary save-button" bindtap="uploadAllClick" disabled="{{uploading}}" loading="{{uploading}}">全部上传</button>
+        </view>
+      </block>
+
+      <!-- 表情包 -->
+      <block wx:if="{{activeTab === 'sticker'}}">
+        <view class="form-section">
+          <view class="section-title">喵表情包</view>
+          <view class="field-hint upload-intro">上传猫猫表情包，审核通过后展示在详情页。支持 jpg / png / webp 静态图，单张不超过 5MB，一次最多 9 张。</view>
+          <view class="image-upload upload-picker" wx:if="{{!stickerPhotos.length}}" bindtap="chooseStickers" aria-role="button" aria-label="选择表情包">
+            <text class="iconfont icon-photo-up upload-icon"></text>
+            <view class="upload-label">选择表情包</view>
+          </view>
+          <view class="image-grid sticker-picker-grid" wx:if="{{stickerPhotos.length}}">
+            <view class="image-cell" wx:for="{{stickerPhotos}}" wx:key="path">
+              <image class="image-thumb" src="{{item.path}}" mode="aspectFill" />
+              <view class="image-remove" data-index="{{index}}" catchtap="removeSticker" aria-role="button" aria-label="移除这张表情包"><text class="iconfont icon-close"></text></view>
+            </view>
+            <view class="image-upload image-upload-tile" wx:if="{{stickerPhotos.length < 9}}" bindtap="chooseStickers" aria-role="button" aria-label="继续添加表情包">
+              <text class="iconfont icon-photo-up upload-icon"></text>
+              <view class="upload-label">继续添加</view>
+            </view>
+          </view>
+          <view class="form-actions upload-actions" wx:if="{{stickerPhotos.length}}">
+            <button class="form-button primary" bindtap="uploadStickers" disabled="{{stickerUploading}}" loading="{{stickerUploading}}">上传表情包（{{stickerPhotos.length}}）</button>
+          </view>
+        </view>
+      </block>
+
+      <!-- 医疗记录 -->
+      <block wx:if="{{activeTab === 'medical'}}">
+        <view class="form-section">
+          <view class="section-title">医疗记录</view>
+          <view class="field-hint upload-intro">记录疫苗、绝育、就诊、驱虫、伤病等信息，保存后会显示在详情页的医疗记录时间线里。</view>
+          <view class="latest-medical" wx:if="{{latestMedical}}">
+            <text class="tag">{{latestMedical.typeName}}</text>
+            <text class="latest-medical-title">{{latestMedical.title}}</text>
+            <text class="latest-medical-date">{{latestMedical.record_date_formatted}}</text>
+          </view>
+          <view class="field-hint" wx:if="{{medicalCount}}">共 {{medicalCount}} 条记录，最近一条如上</view>
+          <view class="form-actions upload-actions">
+            <button class="form-button primary with-icon" bindtap="openMedicalEditor"><text class="iconfont icon-circle-plus"></text><text>添加医疗记录</text></button>
+          </view>
+        </view>
+        <medical-editor id="medicalEditor" cat-id="{{cat._id}}" bind:saved="onMedicalSaved" />
+      </block>
+
+      <!-- 猫际关系 -->
+      <block wx:if="{{activeTab === 'relation'}}">
+        <view class="form-section">
+          <view class="section-title">猫际关系</view>
+          <view class="field-hint upload-intro">添加或管理这只猫与其他猫的关系，保存后会显示在详情页的猫际关系里。</view>
+          <view class="form-actions upload-actions">
+            <button class="form-button primary with-icon" bindtap="openAddRelation"><text class="iconfont icon-circle-plus"></text><text>添加关系</text></button>
+          </view>
+        </view>
+        <view class="relation-wrap" wx:if="{{activeTab === 'relation'}}">
+          <relation-tab selected-cat="{{cat}}" id="relationTab"></relation-tab>
+        </view>
+      </block>
     </block>
   </block>
 </view>

@@ -51,7 +51,7 @@
   
   <view class="empty-tip" wx:elif="{{cat && cat._id}}">
     <view class="empty-icon">🐱</view>
-    <view>暂无关系记录，点击右下角添加</view>
+    <view>暂无关系记录</view>
   </view>
 </view>
 

@@ -172,20 +172,20 @@
         </view>
       </view>
 
-      <!-- 医疗记录（简便审核模式隐藏） -->
-      <view class="detail-section" wx:if="{{!auditMode && (medicalTimeline.length || is_manager)}}">
+      <!-- 医疗记录（简便审核模式隐藏；没有记录时整块隐藏，添加入口在添加照片页） -->
+      <view class="detail-section" wx:if="{{!auditMode && medicalTimeline.length}}">
         <view class="card-header">
           <view class="card-title">
             <view class="iconfont icon-report-medical"></view>
             医疗记录
           </view>
           <view class="medical-card-actions">
-            <view class="badge-all" bindtap="toMedicalDetail" wx:if="{{medicalTimeline.length}}">查看时间线</view>
+            <view class="badge-all" bindtap="toMedicalDetail">查看时间线</view>
             <view class="badge-all" bindtap="toMedicalManage" wx:if="{{is_manager}}">管理</view>
           </view>
         </view>
         <view class="content-card card medical-card">
-          <view class="item long" wx:if="{{medicalTimeline.length}}">
+          <view class="item long">
             <view class="medical-summary">
               <view class="medical-summary-meta">
                 <view class="iconfont icon-check medical-summary-check"></view>
@@ -193,9 +193,15 @@
                 <text class="medical-summary-title" wx:if="{{medicalTimeline[0].title && medicalTimeline[0].title !== medicalTimeline[0].typeName}}">{{medicalTimeline[0].title}}</text>
                 <text class="medical-summary-date">{{medicalTimeline[0].record_date_formatted}}</text>
               </view>
+              <!-- 最近一条的补充信息：地点 / 主导人 / 到期状态 / 照片数 -->
+              <view class="timeline-body medical-summary-body" wx:if="{{medicalTimeline[0].hospital || medicalTimeline[0].owner || medicalTimeline[0].status || medicalTimeline[0].photoCount}}">
+                <view class="timeline-info" wx:if="{{medicalTimeline[0].hospital}}"><view class="iconfont icon-map-pin"></view><text>{{medicalTimeline[0].hospital}}</text></view>
+                <view class="timeline-info" wx:if="{{medicalTimeline[0].owner}}"><view class="iconfont icon-user-check"></view><text>{{medicalTimeline[0].owner}}</text></view>
+                <view class="timeline-info {{medicalTimeline[0].status.expired ? 'expired' : ''}}" wx:if="{{medicalTimeline[0].status}}"><view class="iconfont icon-clock"></view><text>{{medicalTimeline[0].status.text}}</text></view>
+                <view class="timeline-info timeline-photos" wx:if="{{medicalTimeline[0].photoCount}}"><view class="iconfont icon-camera"></view><text>{{medicalTimeline[0].photoCount}}</text></view>
+              </view>
             </view>
           </view>
-          <view class="medical-empty" wx:else>暂无医疗记录</view>
         </view>
       </view>
 
@@ -232,11 +238,11 @@
         </view>
       </view>
 
-      <!-- 猫猫表情包（上游组件）：有内容或可上传时自行显示；简便审核模式隐藏 -->
+      <!-- 猫猫表情包：有内容（含本人待审）才显示；上传入口在添加照片页 -->
       <stickerBoard wx:if="{{!auditMode}}" catId="{{cat._id}}" isManager="{{is_sticker_manager || is_manager}}" />
 
-      <!-- 关系（简便审核模式隐藏） -->
-      <view class="detail-section" wx:if="{{!auditMode && (is_manager || (cat.relations && cat.relations.length))}}">
+      <!-- 猫际关系（简便审核模式隐藏；没有关系时整块隐藏，添加入口在添加照片页） -->
+      <view class="detail-section" wx:if="{{!auditMode && cat.relations && cat.relations.length}}">
         <view class="card-header">
           <view class="card-title">
             <view class="iconfont icon-relation"></view>
@@ -252,12 +258,6 @@
                   <image class="relation-cat-avatar" src='{{th.thumb(item.cat.avatar.photo_compressed || item.cat.avatar.photo_id, 200, thumbOn)}}' mode="aspectFill" lazy-load='true'></image>
                   <view class="relation-name">{{item.alias || item.type}}</view>
                   <view class="relation-cat-name">{{item.cat.name}}</view>
-                </view>
-              </view>
-              <view class="relation-block add" hover-class="tap" wx:if="{{is_manager}}" bindtap="toAddRelation">
-                <view class="cat-avatar">
-                  <image class="relation-cat-avatar" src="../../public/images/info/default_avatar.png" mode="aspectFill"></image>
-                  <view class="relation-cat-name">添加关系</view>
                 </view>
               </view>
             </view>
@@ -350,7 +350,7 @@
   <block wx:if="{{canUpload}}">
     <view class="island-sep"></view>
     <view class="island-seg primary" hover-class="island-seg-hover" hover-stay-time="80"
-          bindtap="bindAddPhoto" aria-role="button" aria-label="上传喵照">
+          bindtap="bindAddPhoto" aria-role="button" aria-label="上传照片与资料">
       <text class="iconfont icon-camera island-ico"></text>
       <text class="island-t">上传</text>
     </view>

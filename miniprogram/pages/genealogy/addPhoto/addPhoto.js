@@ -7,6 +7,7 @@ import {
 import {
   getPageUserInfo,
   checkCanUpload,
+  isManagerAsync,
 } from "../../../utils/user";
 import {
   requestNotice
@@ -15,8 +16,14 @@ import config from "../../../config";
 import api from "../../../utils/cloudApi";
 import { uploadFile } from "../../../utils/common"
 import { isDemoMode, getDemoCat } from "../../../utils/demo";
+import { formatMedicalRecord, sortMedicalRecords } from "../../../utils/medical";
 
 const app = getApp();
+
+// 表情包：先审后发，静态图、单张 5MB 以内、一次最多 9 张（与 stickerBoard 旧逻辑一致）
+const STICKER_MAX_SIZE = 5 * 1024 * 1024;
+const STICKER_MAX_COUNT = 9;
+const STATIC_EXTS = ['jpg', 'jpeg', 'png', 'webp'];
 
 // ── 上传失败得说清楚是哪一段 ──────────────────────────────
 // 这条链路分三段：向云函数要上传凭证 → 传到 COS → 写 photo 记录。
@@ -81,6 +88,16 @@ Page({
     photos: [],
     set_all: {},
     canUpload: false,
+    // 上传类型：照片 / 表情包（有上传权限）；医疗记录 / 猫际关系（管理员 level>=2）
+    isManager: false,
+    tabs: [],
+    activeTab: 'photo',
+    // 表情包待上传列表：{ path, size, ext }
+    stickerPhotos: [],
+    stickerUploading: false,
+    // 医疗记录摘要：已有条数 + 最近一条
+    medicalCount: 0,
+    latestMedical: null,
     text_cfg: config.text,
     showEdit: false,
     demoMode: false,
@@ -114,6 +131,22 @@ Page({
       });
     }
 
+    // 管理员（level>=2）才能添加医疗记录与猫际关系；判定失败按无权限处理
+    const isManager = demoMode ? false : await isManagerAsync(2).catch(() => false);
+    const tabs = [];
+    if (this.data.canUpload) {
+      tabs.push({ key: 'photo', label: '照片', icon: 'icon-photo' });
+      tabs.push({ key: 'sticker', label: '表情包', icon: 'icon-photo-plus' });
+    }
+    if (isManager) {
+      tabs.push({ key: 'medical', label: '医疗记录', icon: 'icon-report-medical' });
+      tabs.push({ key: 'relation', label: '猫际关系', icon: 'icon-relation' });
+    }
+    // 默认进第一项：没有上传权限但仍是管理员时，默认落到医疗记录
+    const activeTab = tabs.length ? tabs[0].key : 'photo';
+    this.setData({ isManager, tabs, activeTab });
+    if (activeTab === 'medical') this.loadMedicalSummary();
+
     const today = new Date();
     var now_date = today.getFullYear() + '-' +
       String(today.getMonth() + 1).padStart(2, '0') + '-' +
@@ -145,6 +178,8 @@ Page({
     } else {
       await getPageUserInfo(this);
     }
+    // 回到页面时（比如从医疗记录详情返回）刷新摘要
+    if (this.data.activeTab === 'medical') this.loadMedicalSummary();
   },
 
   onUnload: async function (options) {
@@ -175,6 +210,165 @@ Page({
       title: `来给${catName}添加照片 - ${config.text.app_name}`,
       query: cat._id ? `cat_id=${encodeURIComponent(cat._id)}` : '',
     };
+  },
+
+  switchTab(e) {
+    const key = e.currentTarget.dataset.key;
+    if (!key || key === this.data.activeTab) return;
+    this.setData({ activeTab: key });
+    // 医疗记录每次切进来都刷新摘要，管理员刚在别处改过也能看到最新状态
+    if (key === 'medical') this.loadMedicalSummary();
+  },
+
+  // ── 表情包：选图 → 本地预览 → 统一上传（先审后发） ──
+  fileSizeOf(path) {
+    return new Promise(resolve => {
+      wx.getFileSystemManager().getFileInfo({
+        filePath: path,
+        success: res => resolve(res.size || 0),
+        fail: () => resolve(0),
+      });
+    });
+  },
+
+  async chooseStickers() {
+    if (this.data.stickerUploading) return;
+    const remain = STICKER_MAX_COUNT - this.data.stickerPhotos.length;
+    if (remain <= 0) {
+      wx.showToast({ title: '一次最多上传 ' + STICKER_MAX_COUNT + ' 张', icon: 'none' });
+      return;
+    }
+    let res;
+    try {
+      res = await wx.chooseMedia({
+        count: remain,
+        mediaType: ['image'],
+        sizeType: ['compressed'],
+        sourceType: ['album', 'camera'],
+      });
+    } catch (e) {
+      return; // 用户取消选图
+    }
+    const added = [];
+    for (const file of (res && res.tempFiles) || []) {
+      const tempPath = file.tempFilePath;
+      if (!tempPath) continue;
+      // 显式带了非静态图后缀（gif/heic 等）直接跳过
+      const rawExt = (String(tempPath).split('.').pop() || '').toLowerCase();
+      if (/^[a-z0-9]{2,5}$/.test(rawExt) && STATIC_EXTS.indexOf(rawExt) === -1) {
+        wx.showToast({ title: '仅支持 jpg / png / webp 静态图', icon: 'none' });
+        continue;
+      }
+      let path = tempPath;
+      let size = file.size || 0;
+      if (size > STICKER_MAX_SIZE) {
+        try {
+          const compressed = await compressImage(path, 80);
+          if (compressed) {
+            path = compressed;
+            size = await this.fileSizeOf(path);
+          }
+        } catch (e) { /* 压缩失败按原图大小判断 */ }
+      }
+      if (size > STICKER_MAX_SIZE) {
+        wx.showToast({ title: '有图片超过 5MB，已跳过', icon: 'none' });
+        continue;
+      }
+      const m = /\.([A-Za-z0-9]{2,5})$/.exec(path);
+      const ext = m && STATIC_EXTS.indexOf(m[1].toLowerCase()) >= 0 ? m[1].toLowerCase() : 'jpg';
+      added.push({ path, size, ext });
+    }
+    if (added.length) {
+      this.setData({
+        stickerPhotos: this.data.stickerPhotos.concat(added).slice(0, STICKER_MAX_COUNT),
+      });
+    }
+  },
+
+  removeSticker(e) {
+    if (this.data.stickerUploading) return;
+    const index = Number(e.currentTarget.dataset.index);
+    const stickerPhotos = this.data.stickerPhotos.filter((_, i) => i !== index);
+    this.setData({ stickerPhotos });
+  },
+
+  async uploadStickers() {
+    if (this.data.stickerUploading) return;
+    const list = this.data.stickerPhotos.slice();
+    const catId = this.data.cat && this.data.cat._id;
+    if (!list.length || !catId) return;
+    this.setData({ stickerUploading: true });
+    wx.showLoading({ title: '上传中...', mask: true });
+    let ok = 0;
+    let firstError = '';
+    const failed = [];
+    for (const item of list) {
+      try {
+        if (this.data.demoMode) {
+          await new Promise(resolve => setTimeout(resolve, 300));
+          ok++;
+          continue;
+        }
+        const upRes = await uploadFile({
+          filePath: item.path,
+          cloudPath: '/sticker/' + catId + '/' + generateUUID() + '.' + item.ext,
+        });
+        if (!upRes || !upRes.fileUrl) throw new Error('上传失败，请重试');
+        const addRes = await api.curdOp({
+          operation: 'add',
+          collection: 'sticker',
+          data: { cat_id: catId, url: upRes.fileUrl, verified: false },
+        });
+        if (!addRes || addRes.ok === false || !addRes.insertedId) {
+          throw new Error((addRes && addRes.errMsg) || '保存失败');
+        }
+        ok++;
+      } catch (e) {
+        console.error('[addPhoto] 表情包上传失败:', e);
+        failed.push(item);
+        if (!firstError) firstError = (e && (e.errMsg || e.message)) || '';
+      }
+    }
+    wx.hideLoading();
+    this.setData({ stickerUploading: false, stickerPhotos: failed });
+    if (ok && !failed.length) {
+      wx.showToast({ title: '已提交，审核通过后展示', icon: 'none' });
+    } else if (ok) {
+      wx.showModal({
+        title: '部分上传失败',
+        content: '成功 ' + ok + ' 张，失败 ' + failed.length + ' 张，可再点一次重传。',
+        showCancel: false,
+      });
+    } else {
+      wx.showModal({ title: '上传失败', content: firstError || '请稍后重试', showCancel: false });
+    }
+  },
+
+  // ── 医疗记录：复用 medicalEditor 弹窗，保存后刷新摘要 ──
+  loadMedicalSummary() {
+    const catId = this.data.cat && this.data.cat._id;
+    if (!catId || this.data.demoMode) return;
+    api.medicalOp({ operation: 'list', cat_id: catId }).then(res => {
+      if (res && res.result && Array.isArray(res.data)) {
+        const list = sortMedicalRecords(res.data).map(formatMedicalRecord);
+        this.setData({ medicalCount: list.length, latestMedical: list[0] || null });
+      }
+    }).catch(e => console.warn('[addPhoto] 医疗记录摘要加载失败', e));
+  },
+
+  openMedicalEditor() {
+    const editor = this.selectComponent('#medicalEditor');
+    if (editor) editor.open();
+  },
+
+  onMedicalSaved() {
+    this.loadMedicalSummary();
+  },
+
+  // ── 猫际关系：复用 relationTab 组件（完整增删改），按钮触发它的新增流程 ──
+  openAddRelation() {
+    const tab = this.selectComponent('#relationTab');
+    if (tab) tab.addRelation();
   },
 
   async chooseImg(e) {

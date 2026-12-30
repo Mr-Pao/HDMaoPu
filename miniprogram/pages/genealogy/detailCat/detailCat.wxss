@@ -1080,6 +1080,9 @@ page {
   font-size: 22rpx;
   white-space: nowrap;
 }
+.medical-summary-body {
+  margin-top: 8rpx;
+}
 .medical-empty {
   padding: var(--space-sm) 0;
   text-align: center;

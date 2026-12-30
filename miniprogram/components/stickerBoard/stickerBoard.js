@@ -1,19 +1,13 @@
 import api from "../../utils/cloudApi";
-import { uploadFile, signCosUrl } from "../../utils/common";
-import { generateUUID } from "../../utils/utils";
-import { checkCanUpload } from "../../utils/user";
+import { signCosUrl } from "../../utils/common";
 
 const app = getApp();
 
-// 猫猫表情包（个性化功能，上游无）：详情页模块组件
+// 猫猫表情包（个性化功能）：详情页模块组件
 // - 存储：sticker 集合 + COS /sticker/{catId}/ 前缀（与猫照片、医疗照片隔离）
-// - 先审后发：上传后 verified=false 仅本人与管理员可见；审核页 pages/manage/stickerManage
-// - 不走 timeTrigger 照片管线（新集合天然不被扫到），因此无水印
-const STICKER_MAX_SIZE = 5 * 1024 * 1024; // 上传大小上限 5MB（微信选图压缩 + 超限二次压缩）
-// 首屏只加载 3 张已通过的（逐张签名是主要开销，全量拉会拖慢详情页），展开才拉全量。
-// wxml 里展开按钮的判断也用了这个数（硬编码 3，改这里时同步改 wxml）
+// - 先审后发：上传入口在「添加照片」页，审核页 pages/manage/stickerManage
+// - 没有内容时整块不显示（visible=false），详情页不留空卡片
 const STICKER_PREVIEW = 3;
-const ALLOWED_EXTS = ['jpg', 'jpeg', 'png', 'webp']; // 第一版只收静态图，GIF 存相册兼容性差
 
 Component({
   properties: {
@@ -28,22 +22,20 @@ Component({
   },
 
   data: {
-    visible: false, // 整卡是否显示：有内容 或 管理员/可上传用户（空卡片不展示给无关用户）
+    visible: false, // 整卡是否显示：有已通过内容，或管理员/上传者有待审内容
     stickers: [], // 已通过的表情包（签名后 url）
     displayStickers: [], // 实际渲染的列表（JS 里算好；WXML 不能调 .slice()）
     totalCount: 0, // 已通过总数（count 查得，首屏只加载前 3 张也能显示真实数量）
     allLoaded: false, // 首屏 3 张已是全量时，无需展开按钮
     pending: [], // 待审的表情包（仅管理员与上传者本人可见）
     showAll: false, // 超过 9 张时先折叠，点「查看全部」展开
-    canUpload: false,
-    uploading: false,
   },
 
   lifetimes: {
     attached() {
       // 唯一首次初始化入口；catId 后续变化由 observer 触发
       this._attached = true;
-      this.init();
+      this.loadStickers();
     },
     detached() {
       // 组件卸载：作废在途请求（序号自增），回包不再 setData
@@ -54,41 +46,20 @@ Component({
 
   observers: {
     catId(v) {
-      // attached 前的属性初始化也会触发 observer；首次初始化统一交给 attached，避免重复 init
-      if (v && this._attached) this.init();
+      // attached 前的属性初始化也会触发 observer；首次初始化统一交给 attached，避免重复加载
+      if (v && this._attached) this.loadStickers();
     }
   },
 
   methods: {
-    async init() {
-      const catId = this.properties.catId;
-      if (!catId) return;
-
-      // 请求序号：attached + observer 或 catId 连续变化时只认最后一轮，旧回包丢弃
-      const seq = this._seq = (this._seq || 0) + 1;
-
-      // 上传权限与「上传喵照」同一开关（pageSettings 控制），不开新权限位
-      let canUpload = false;
-      try {
-        canUpload = !!(await checkCanUpload());
-      } catch (e) {
-        console.warn('[stickerBoard] 检查上传权限失败:', e.message);
-      }
-      // 等待权限期间 catId 已变 / 组件已卸载：放弃本轮
-      if (seq !== this._seq || !this._attached) return;
-      this.setData({ canUpload });
-      await this.loadStickers(seq);
-    },
-
     async loadStickers(seq) {
       const catId = this.properties.catId;
       if (!catId) return;
-      // 独立调用（上传/删除后刷新）时领一个新序号，并发中的旧请求自动作废
+      // 独立调用（如展开后刷新）时领一个新序号，并发中的旧请求自动作废
       if (seq === undefined) seq = this._seq = (this._seq || 0) + 1;
       try {
         const db = app.cloud.db.collection('sticker');
         const isManager = this.properties.isManager;
-        const canUpload = this.data.canUpload;
 
         // 自己的 openid，用于「待审仅本人与管理员可见」
         let myOpenid = '';
@@ -115,11 +86,11 @@ Component({
           item.isMine = !isManager && myOpenid && item._openid === myOpenid;
           pending.push(item);
         }
-        // 签名期间可能已有更新的一轮（如上传后刷新 / catId 变化）：过期回包丢弃
+        // 签名期间可能已有更新的一轮（如 catId 变化）：过期回包丢弃
         if (seq !== this._seq || !this._attached) return;
 
-        // 空态只给管理员/可上传用户看（普通用户不显示空卡片）
-        const visible = isManager || canUpload || approved.length > 0 || pending.length > 0;
+        // 没有任何可展示的内容（已通过或待审）就整块隐藏，不给普通用户/管理员留空卡片
+        const visible = approved.length > 0 || pending.length > 0;
         const total = (totalRes && totalRes.result) || approved.length;
         this.setData({
           visible,
@@ -135,19 +106,8 @@ Component({
         console.error('[stickerBoard] 加载表情包失败:', e);
         // 过期/已卸载的回包不再回写
         if (seq !== this._seq || !this._attached) return;
-        // 首次部署集合尚未创建（或查询失败）时，仍给管理员/可上传用户显示空卡片，
-        // 保证有「上传」入口，首次上传写入时由支付宝云自动创建 sticker 集合
-        if (this.properties.isManager || this.data.canUpload) {
-          this.setData({
-            visible: true,
-            stickers: [],
-            displayStickers: [],
-            totalCount: 0,
-            pending: [],
-            allLoaded: true,
-            showAll: false,
-          });
-        }
+        // 读取失败时也不显示空卡片；下次进入页面重新加载
+        this.setData({ visible: false });
       }
     },
 
@@ -180,80 +140,6 @@ Component({
         this.setData({ stickers: approved, displayStickers: approved, showAll: true });
       } catch (e) {
         console.error('[stickerBoard] 展开全部失败:', e);
-      }
-    },
-
-    // ── 上传：选图（微信压缩）→ 超限二次压缩 → COS 直传 /sticker/{catId}/ → 入库待审 ──
-    async chooseSticker() {
-      if (this.data.uploading) return;
-      const catId = this.properties.catId;
-      if (!catId) return;
-      try {
-        const res = await wx.chooseMedia({
-          count: 1,
-          mediaType: ['image'],
-          sizeType: ['compressed'], // 微信选图阶段先压一遍
-          sourceType: ['album', 'camera'],
-        });
-        const file = res.tempFiles && res.tempFiles[0];
-        if (!file) return;
-        let filePath = file.tempFilePath;
-        const ext = (filePath.split('.').pop() || '').toLowerCase();
-
-        if (ALLOWED_EXTS.indexOf(ext) === -1) {
-          wx.showToast({ title: '第一版仅支持静态图（jpg/png/webp）', icon: 'none' });
-          return;
-        }
-
-        // 超限再压一道；仍超限则拒绝
-        if (file.size > STICKER_MAX_SIZE) {
-          try {
-            const c = await wx.compressImage({ src: filePath, quality: 80 });
-            filePath = c.tempFilePath;
-          } catch (e) { }
-          const reSize = await new Promise((resolve) => {
-            wx.getFileSystemManager().getFileInfo({
-              filePath,
-              success: res => resolve(res.size),
-              fail: () => resolve(0),
-            });
-          });
-          if (reSize > STICKER_MAX_SIZE) {
-            wx.showToast({ title: '图片过大，请换一张', icon: 'none' });
-            return;
-          }
-        }
-
-        this.setData({ uploading: true });
-        wx.showLoading({ title: '上传中...', mask: true });
-        const upRes = await uploadFile({
-          filePath,
-          cloudPath: '/sticker/' + catId + '/' + generateUUID() + '.' + ext,
-        });
-        // curdOp 可能返回 {ok:false, errMsg}（权限拒绝等）而不抛异常，必须显式校验
-        const addRes = await api.curdOp({
-          operation: 'add',
-          collection: 'sticker',
-          data: {
-            cat_id: catId,
-            url: upRes.fileUrl,
-            verified: false,
-          }
-        });
-        if (!addRes || addRes.ok === false || !addRes.insertedId) {
-          console.error('[stickerBoard] 入库失败:', addRes);
-          throw new Error(addRes && addRes.errMsg ? addRes.errMsg : '保存失败');
-        }
-        wx.hideLoading();
-        this.setData({ uploading: false });
-        wx.showToast({ title: '已提交，审核通过后展示', icon: 'none' });
-        await this.loadStickers();
-      } catch (e) {
-        wx.hideLoading();
-        this.setData({ uploading: false });
-        if (e && e.errMsg && e.errMsg.indexOf('cancel') !== -1) return; // 用户取消选图
-        console.error('[stickerBoard] 上传失败:', e);
-        wx.showToast({ title: '上传失败，请重试', icon: 'none' });
       }
     },
 

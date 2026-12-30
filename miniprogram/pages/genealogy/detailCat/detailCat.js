@@ -930,14 +930,6 @@ Page({
     });
   },
 
-  toAddRelation() {
-    var cat_id = this.data.cat._id;
-    const url = `/pages/manage/catManage/catManage?cat_id=${cat_id}&activeTab=relation`;
-    wx.navigateTo({
-      url: url,
-    });
-  },
-
   async loadUser() {
     var user = await getUser({
       nocache: true,

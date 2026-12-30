@@ -52,26 +52,6 @@
   margin-left: 8rpx;
 }
 
-/* 上传：下划线文字链接（对齐 detailCat 的 .badge-all） */
-.sticker-upload {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 22rpx;
-  font-weight: 500;
-  line-height: 1.4;
-  padding: 8rpx 0 4rpx;
-  text-align: center;
-  color: var(--color-primary-text, #0C5F03);
-  border-bottom: 2rpx solid currentColor;
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.sticker-upload.disabled {
-  opacity: 0.5;
-}
-
 /* 待审提示条 */
 .sticker-pending-tip {
   margin-top: var(--space-sm, 16rpx);
@@ -137,15 +117,4 @@
 .sticker-more-text {
   border-bottom: 2rpx solid currentColor;
   padding-bottom: 2rpx;
-}
-
-/* 空态 */
-.sticker-empty {
-  padding: 0;
-  text-align: center;
-}
-
-.sticker-empty-text {
-  font-size: 24rpx;
-  color: var(--color-gray-max, #888888);
 }
