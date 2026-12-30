@@ -304,7 +304,7 @@
   <popup style="--popup-background: var(--color-surface);" show="{{showEventsPopup}}" bind:close="closeEventsPopup" position="center">
     <popup-header slot="header" title="本月事件记录" bind:close="closeEventsPopup" />
      <view class="details-content">
-        <view wx:for="{{stats.events}}" wx:key="index" class="event-item">
+        <view wx:for="{{stats.events}}" wx:key="key" class="event-item">
           <view class="tag event-type {{item.className}}">{{item.type}}</view>
           <view class="event-cat-name">{{item.name}}</view>
           <view class="event-date">{{item.date}}</view>

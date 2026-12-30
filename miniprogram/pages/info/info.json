@@ -1,8 +1,6 @@
 {
   "usingComponents": {
-    "achievement-unlock": "/components/achievementUnlock/achievementUnlock",
-    "popup": "/components/popup/popup",
-    "popup-header": "/components/popupHeader/popupHeader"
+    "achievement-unlock": "/components/achievementUnlock/achievementUnlock"
   },
   "navigationStyle": "custom",
   "navigationBarTitleText": "关于",

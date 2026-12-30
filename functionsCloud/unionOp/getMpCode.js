@@ -9,13 +9,15 @@ module.exports = async (ctx) => {
   if (!openid) {
     return { ok: false, errMsg: 'not logged in' }
   }
-  if (ctx.args._id) {
-    try {
-      const { result: cat } = await ctx.cloud.db.collection('cat').findOne({ _id: ctx.args._id })
-      if (cat && cat.mpcode) return cat.mpcode
-    } catch (e) {
-      // 查询失败就当没有码，继续走生成
-    }
+  if (!ctx.args._id) {
+    return { ok: false, errMsg: 'missing cat id' }
+  }
+  try {
+    const { result: cat } = await ctx.cloud.db.collection('cat').findOne({ _id: ctx.args._id })
+    if (!cat) return { ok: false, errMsg: 'cat not found' }
+    if (cat.mpcode) return cat.mpcode
+  } catch (e) {
+    // 查询异常（DB 抖动）不阻塞出码，继续走生成
   }
 
   const axios = require('axios');

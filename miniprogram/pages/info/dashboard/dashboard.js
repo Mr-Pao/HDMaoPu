@@ -35,6 +35,8 @@ function processEvents(stats) {
     };
     stats.events.forEach(event => {
       event.className = eventTypeMap[event.type] || '';
+      // 同一只猫可能出现在多个事件里，用「类型+猫 id」组合出稳定的列表 key
+      event.key = event.type + '|' + event.id;
     });
   }
   return stats;

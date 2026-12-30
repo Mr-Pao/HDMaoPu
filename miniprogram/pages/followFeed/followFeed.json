@@ -4,8 +4,7 @@
     "heart": "/packages/heart-button/heart",
     "achievement-unlock": "/components/achievementUnlock/achievementUnlock",
     "comment-paper": "/components/commentPaper/commentPaper",
-    "popup-header": "/components/popupHeader/popupHeader",
-    "cat-chip": "/components/catChip/catChip"
+    "popup-header": "/components/popupHeader/popupHeader"
   },
   "navigationStyle": "custom",
   "navigationBarTitleText": "喵友圈"
