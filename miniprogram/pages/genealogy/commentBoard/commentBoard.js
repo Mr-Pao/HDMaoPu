@@ -130,7 +130,14 @@ Page({
   },
 
   onShareTimeline: function () {
-    return this.onShareAppMessage();
+    const cat = this.data.cat || {};
+    return {
+      title: `${cat.name || '猫猫'}的便利贴墙 - ${config.text.app_name}`,
+      query: cat._id ? `cat_id=${encodeURIComponent(cat._id)}` : '',
+      ...(cat.avatar && (cat.avatar.photo_compressed || cat.avatar.photo_id)
+        ? { imageUrl: cat.avatar.photo_compressed || cat.avatar.photo_id }
+        : {}),
+    };
   },
 
   bindCommentScroll(e) {

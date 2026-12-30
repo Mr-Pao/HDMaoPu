@@ -1,5 +1,6 @@
 // pages/info/agreement/agreement.js
 import { text } from "./text";
+import config from "../../../config";
 
 Page({
 
@@ -63,6 +64,13 @@ Page({
    * 用户点击右上角分享
    */
   onShareAppMessage() {
+    return {
+      title: '用户协议 - ' + config.text.app_name,
+      path: '/pages/info/agreement/agreement',
+    };
+  },
 
+  onShareTimeline() {
+    return { title: '用户协议 - ' + config.text.app_name };
   }
 })

@@ -123,8 +123,11 @@ Page({
     return {
       title: share_text,
       path: "/pages/genealogy/genealogy",
-      imageUrl: "",
     };
+  },
+
+  onShareTimeline: function () {
+    return { title: share_text };
   },
   
   async clearCache() {

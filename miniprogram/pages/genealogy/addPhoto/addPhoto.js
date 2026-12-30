@@ -168,6 +168,15 @@ Page({
     return shareTo(share_text, path);
   },
 
+  onShareTimeline: function () {
+    const cat = this.data.cat || {};
+    const catName = cat.name || '猫咪';
+    return {
+      title: `来给${catName}添加照片 - ${config.text.app_name}`,
+      query: cat._id ? `cat_id=${encodeURIComponent(cat._id)}` : '',
+    };
+  },
+
   async chooseImg(e) {
     if (this.data.uploading) {
       wx.showToast({

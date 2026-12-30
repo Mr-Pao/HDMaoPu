@@ -100,6 +100,19 @@ Page({
       imageUrl: '/pages/public/images/info/teyao_share.jpg'
     };
   },
+
+  onShareTimeline() {
+    if (!this.data.isManager) {
+      return { title: share_text };
+    }
+    var expire_date = new Date();
+    expire_date.setHours(expire_date.getHours() + 6);
+    return {
+      title: text_cfg.inviteUser.share_title,
+      query: `inviteRole=1&expire=${encodeURIComponent(expire_date)}`,
+      imageUrl: '/pages/public/images/info/teyao_share.jpg',
+    };
+  },
   
 
   async doInviteRole(options) {

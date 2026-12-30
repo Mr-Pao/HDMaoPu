@@ -1,11 +1,8 @@
-// 喵ID 卡：生成正反两面，弹层里预览、换照片、保存、分享。
+// 喵ID 卡：单页卡片（照片 + 名字卡），弹层里生成、换照片、保存、分享。
 // 用法：给 cat 和 coverImg，然后调 startDrawing()。绘制在 card.js，毛色在 coat.js
 import config from "../../config";
-import { getCatCommentCount } from "../../utils/comment";
 import { downloadFile, signCosUrl } from "../../utils/common";
 import { generateMpCode } from "../../utils/mpcode";
-import { getPhotoPopWeight } from "../../utils/page";
-import { convertRatingList } from "../../utils/rating";
 import { getUserInfo } from "../../utils/user";
 import { drawCard, WIDTH, HEIGHT } from "./card";
 import palette from "./palette";
@@ -13,8 +10,6 @@ import palette from "./palette";
 const EXPORT_SCALE = 2;
 // 「换照片」在这么多张里轮换
 const PHOTO_POOL = 30;
-// cat.adopt 的取值，见 config.cat_status_adopt
-const ADOPTED = 1;
 
 const joinText = value => (Array.isArray(value) ? value.join('，') : value || '').trim();
 
@@ -29,8 +24,6 @@ Component({
   data: {
     show: false,
     front: '',
-    back: '',
-    flipped: false,
     changing: false,
     canChange: false,
   },
@@ -55,7 +48,7 @@ Component({
       this._photos = coverImg ? [coverImg] : [];
       this._index = 0;
       this._loadingPhotos = picked && coverImg ? null : this.loadPhotos(cat._id, task);
-      this.setData({ show: true, front: '', back: '', flipped: false, changing: false, canChange: false });
+      this.setData({ show: true, front: '', changing: false, canChange: false });
       try {
         // 没有封面的猫，等照片列表回来用第一张
         if (!coverImg) await this._loadingPhotos;
@@ -70,10 +63,7 @@ Component({
         this._info = info;
         this._codeUrl = codeUrl;
         const front = await this.renderFront();
-        if (task !== this._task) return;
-        this.setData({ front });
-        const back = await this.render('back', info);
-        if (task === this._task) this.setData({ back });
+        if (task === this._task) this.setData({ front });
       } catch (err) {
         console.error('[喵ID]', err);
         if (task !== this._task) return;
@@ -83,7 +73,6 @@ Component({
     },
 
     // 小程序码拿不到不阻塞出图：返回空串，卡片改用无码占位
-    // （本地 getMpCode 受微信侧「个人主体未认证」等限制可能失败）
     async mpCodeOf(cat) {
       try {
         const url = await generateMpCode(cat, true);
@@ -115,19 +104,12 @@ Component({
     },
 
     async buildInfo(cat) {
-      const [notes, fans, weight] = await Promise.all([
-        cat.comment_count !== undefined ? cat.comment_count : getCatCommentCount(cat._id).catch(() => 0),
-        cat.follow_count !== undefined ? cat.follow_count : this.countFans(cat._id),
-        getPhotoPopWeight(),
-      ]);
       const rawNo = cat._no || '';
       const no = /^c[0-9]+$/.test(rawNo) ? rawNo.slice(1).padStart(3, '0') : rawNo;
       const traits = joinText(cat.characteristics);
       const habit = joinText(cat.habit);
-      const photos = cat.photo_count_total || 0;
-      const { genealogy, detail_cat } = config.text;
+      const { genealogy } = config.text;
       const adopt = config.cat_status_adopt[cat.adopt];
-      const rating = cat.rating && cat.rating.count && cat.rating.dimAvg ? cat.rating : null;
       return {
         seed: cat._id,
         no,
@@ -136,34 +118,12 @@ Component({
         gender: cat.gender,
         sterilized: !!cat.sterilized,
         star: !!cat.to_star,
-        // 正面只标值得让人看到的状态；「未领养」「待绝育」是默认情况，不写，详情页里有
+        // 只标值得让人看到的状态；「未领养」「待绝育」是默认情况，不写，详情页里有
         tag: cat.to_star ? genealogy.to_star_tip : (adopt === config.cat_status_adopt_target ? adopt : ''),
-        // 背面接在花色、地点后面
-        states: [cat.sterilized && detail_cat.sterilized_true, !cat.to_star && cat.adopt === ADOPTED && adopt].filter(Boolean),
         facts: [cat.colour, cat.area].filter(Boolean).join('　'),
         trait: (habit || traits).split(/[，。、；！\s]+/).filter(Boolean).slice(0, 2).join('，'),
-        intro: [traits, habit].filter(Boolean).map(t => t.replace(/\s*\n+\s*/g, '，').replace(/\s+/g, ' ').replace(/[，。！；\s]+$/, '') + '。').join(''),
-        // 本地 rating：dimAvg 是各维度平均分，scores 是「综合分=N 的票数」不能当维度分用
-        rating: rating && {
-          avg: rating.avgScoreDisp || Number(rating.avgScore || 0).toFixed(1),
-          list: convertRatingList(rating.dimAvg).sort((a, b) => (a.key < b.key ? -1 : 1)),
-        },
-        photos,
-        notes,
-        fans,
-        heat: (cat.popularity || 0) + photos * weight,
         appName: config.text.app_name,
       };
-    },
-
-    async countFans(cat_id) {
-      try {
-        const { result } = await getApp().cloud.db.collection('user').count({ followCats: cat_id });
-        return result || 0;
-      } catch (err) {
-        console.warn('[喵ID] 粉丝数加载失败', err);
-        return 0;
-      }
     },
 
     // 封面图只带地址，署名要回照片表查；优先照片上填的署名，其次上传者的昵称，都没有算匿名。查询失败返回空，不署名
@@ -199,7 +159,7 @@ Component({
         this.photographerOf(photo),
       ]);
       const credit = photographer && config.text.genealogy.photo_by_tip + photographer;
-      return this.render('front', { ...this._info, credit }, { photo: photoFile, code: codeFile });
+      return this.render({ ...this._info, credit }, { photo: photoFile, code: codeFile });
     },
 
     // 压缩图只有 500 像素，铺满卡片会糊，先用原图；原图拿不到再退回压缩图
@@ -227,8 +187,8 @@ Component({
       return this._files[url];
     },
 
-    // 正反两面共用一张画布，排队画
-    render(side, info, files = {}) {
+    // 出图共用一张画布，排队画
+    render(info, files = {}) {
       const run = this._queue.then(async () => {
         const canvas = await this.getCanvas();
         const images = {};
@@ -236,7 +196,7 @@ Component({
           if (!files[key]) return;
           images[key] = await this.loadImage(canvas, files[key]);
         }));
-        drawCard(canvas, side, info, images);
+        drawCard(canvas, info, images);
         const { tempFilePath } = await new Promise((resolve, reject) => {
           wx.canvasToTempFilePath({
             canvas,
@@ -283,10 +243,6 @@ Component({
       });
     },
 
-    flip() {
-      if (this.data.back) this.setData({ flipped: !this.data.flipped });
-    },
-
     async changePhoto() {
       if (this.data.changing || !this.data.front || !this.data.canChange) return;
       const task = this._task;
@@ -305,17 +261,10 @@ Component({
       }
     },
 
-    // 保存、分享都针对当前朝上的那一面
-    currentFile() {
-      if (this.data.changing) return '';
-      return this.data.flipped ? this.data.back : this.data.front;
-    },
-
     save() {
-      const filePath = this.currentFile();
-      if (!filePath) return;
+      if (this.data.changing || !this.data.front) return;
       wx.saveImageToPhotosAlbum({
-        filePath,
+        filePath: this.data.front,
         success: () => wx.showToast({ title: '已保存到相册', icon: 'success' }),
         fail: err => {
           if (/auth/.test(err.errMsg || '')) {
@@ -334,10 +283,9 @@ Component({
     },
 
     share() {
-      const path = this.currentFile();
-      if (!path) return;
+      if (this.data.changing || !this.data.front) return;
       wx.showShareImageMenu({
-        path,
+        path: this.data.front,
         fail: err => {
           if (!/cancel/.test(err.errMsg || '')) wx.showToast({ title: '分享失败，可以先保存图片', icon: 'none' });
         },

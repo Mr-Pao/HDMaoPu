@@ -1,8 +1,7 @@
-// 喵ID 卡的排版和绘制：600×900 的设计坐标，正面是照片和后脑勺，背面是脸、简介和评分。
+// 喵ID 卡的排版和绘制：600×900 的设计坐标，照片 + 后脑勺 + 名字卡，单页卡片。
 // 纯绘制，不取数据、不下载；图片由 poster.js 加载好传进来。
 import color from "./palette";
-import { coatOf } from "./coats";
-import { eyeColor, paintCoat } from "./coat";
+import { paintCoat } from "./coat";
 
 const WIDTH = 600;
 const HEIGHT = 900;
@@ -12,9 +11,6 @@ const MONO = 'Menlo, monospace';
 // canvas 用不了图标字体，这里是 Tabler 同名图标的路径（24×24），只含 M / L / C
 const ICONS = {
   'photo': 'M15 8L15.01 8M3 6C3 4.34 4.34 3 6 3L18 3C19.66 3 21 4.34 21 6L21 18C21 19.66 19.66 21 18 21L6 21C4.34 21 3 19.66 3 18L3 6M3 16L8 11C8.93 10.11 10.07 10.11 11 11L16 16M14 14L15 13C15.93 12.11 17.07 12.11 18 13L21 16',
-  'note': 'M13 20L20 13M13 20L13 14C13 13.45 13.45 13 14 13L20 13L20 6C20 4.9 19.1 4 18 4L6 4C4.9 4 4 4.9 4 6L4 18C4 19.1 4.9 20 6 20L13 20',
-  'flame': 'M12 10.94C14.33 7.63 12.17 3.12 11 2C11 5.39 8.77 7.3 7.33 8.71C5.9 10.11 5 12 5 14.29C5 18 8.13 21 12 21C15.87 21 19 18 19 14.29C19 12.58 17.77 9.89 16.67 8.71C14.58 12.06 13.41 12.06 12 10.94',
-  'user-heart': 'M8 7C8 9.21 9.79 11 12 11C14.21 11 16 9.21 16 7C16 4.79 14.21 3 12 3C9.79 3 8 4.79 8 7M6 21L6 19C6 16.79 7.79 15 10 15L10.5 15M18 22L21.35 18.72C21.77 18.31 22 17.76 22 17.18C22 16.6 21.77 16.05 21.35 15.65C20.49 14.8 19.1 14.79 18.23 15.64L18 15.86L17.78 15.64C16.91 14.79 15.52 14.79 14.65 15.63C14.24 16.04 14 16.59 14 17.17C14 17.75 14.23 18.3 14.64 18.7L18 22',
   'gender-male': 'M5 14C5 16.76 7.24 19 10 19C12.76 19 15 16.76 15 14C15 11.24 12.76 9 10 9C7.24 9 5 11.24 5 14M19 5L13.6 10.4M19 5L14 5M19 5L19 10',
   'gender-female': 'M7 9C7 11.76 9.24 14 12 14C14.76 14 17 11.76 17 9C17 6.24 14.76 4 12 4C9.24 4 7 6.24 7 9M12 14L12 21M9 18L15 18',
 };
@@ -260,150 +256,8 @@ function drawFront(g, scale, info, look, photo, code) {
   text(g, info.appName, 500, cardY + 162, 15, { weight: 500, color: look.sub, align: 'center' });
 }
 
-function drawFace(g, info, coat, y, whole) {
-  for (const s of [-1, 1]) {
-    // 粉色内耳
-    const p = [[300 + s * 212, y - 78], [300 + s * 132, y - 20], [300 + s * 202, y - 2]];
-    const mid = [(p[0][0] + p[2][0]) / 2, (p[0][1] + p[2][1]) / 2];
-    g.fillStyle = '#f4a7a0';
-    g.beginPath();
-    g.moveTo(...mid);
-    g.arcTo(...p[0], ...p[1], 13);
-    g.arcTo(...p[1], ...p[2], 9);
-    g.arcTo(...p[2], ...mid, 9);
-    g.closePath();
-    g.fill();
-
-    // 眼睛：外圈、虹膜、瞳孔、高光（两只眼高光同侧，像同一个光源）
-    const x = 300 + s * 104;
-    const ey = y + 82;
-    [[49, 41, s * -0.22, '#221a18'], [41, 33, s * -0.22, eyeColor(info, info.seed)], [20, 29, 0, '#17110f']].forEach(([rx, ry, turn, fill]) => {
-      g.fillStyle = fill;
-      g.beginPath();
-      g.ellipse(x, ey, rx, ry, turn, 0, Math.PI * 2);
-      g.fill();
-    });
-    g.fillStyle = '#fff';
-    g.beginPath();
-    g.arc(x + 6, ey - 13, 7.5, 0, Math.PI * 2);
-    g.fill();
-  }
-  if (!whole) return;
-  g.fillStyle = '#d98a86';
-  g.beginPath();
-  g.moveTo(278, y + 146);
-  g.quadraticCurveTo(300, y + 138, 322, y + 146);
-  g.quadraticCurveTo(318, y + 162, 300, y + 170);
-  g.quadraticCurveTo(282, y + 162, 278, y + 146);
-  g.fill();
-  g.strokeStyle = coat.dark ? '#d9cfc4' : '#221a18';
-  g.lineWidth = 5;
-  g.lineCap = 'round';
-  g.beginPath();
-  g.moveTo(300, y + 172);
-  g.quadraticCurveTo(298, y + 200, 264, y + 196);
-  g.moveTo(300, y + 172);
-  g.quadraticCurveTo(302, y + 200, 336, y + 196);
-  g.stroke();
-}
-
-function drawRadar(g, rating, accent, cardY) {
-  const cx = 300;
-  const cy = cardY + 306;
-  const radius = 102;
-  const point = (i, v) => {
-    const t = -Math.PI / 2 + i * Math.PI * 0.4;
-    return [cx + Math.cos(t) * radius * v, cy + Math.sin(t) * radius * v];
-  };
-  const polygon = values => {
-    g.beginPath();
-    values.forEach((v, i) => (i ? g.lineTo(...point(i, v)) : g.moveTo(...point(i, v))));
-    g.closePath();
-  };
-  g.fillStyle = color.radarBg;
-  polygon([1, 1, 1, 1, 1]);
-  g.fill();
-  g.strokeStyle = color.radarLine;
-  g.lineWidth = 1.2;
-  [0.4, 0.6, 0.8].forEach(v => {
-    polygon([v, v, v, v, v]);
-    g.stroke();
-  });
-  g.save();
-  g.fillStyle = accent;
-  g.globalAlpha = 0.88;
-  polygon(rating.list.map(item => item.score / 5));
-  g.fill();
-  g.restore();
-  text(g, rating.avg, cx, cy + 12, 34, { weight: 600, color: '#fff', align: 'center' });
-
-  rating.list.forEach((item, i) => {
-    const [x, y] = point(i, 1.2);
-    const label = item.name + ' ';
-    const score = item.score.toFixed(1);
-    setFont(g, 19);
-    const labelW = g.measureText(label).width;
-    setFont(g, 19, 600);
-    const total = labelW + g.measureText(score).width;
-    const start = i === 0 ? x - total / 2 : (i < 3 ? x - 8 : x + 8 - total);
-    const baseline = y + [-4, 6, 20, 20, 6][i];
-    text(g, label, start, baseline, 19, { color: color.sub });
-    text(g, score, start + labelW, baseline, 19, { weight: 600, color: color.text });
-  });
-}
-
-function drawBack(g, scale, info, look) {
-  const coat = coatOf(info.colour);
-  const rating = info.star ? null : info.rating;
-  const headY = rating ? 186 : 232;
-  const cardY = rating ? 350 : 590;
-  const darkAt = paintCoat(g, info, info.seed, headY, [32, cardY - headY, 568, 868 - headY], true);
-  g.save();
-  outsideHead(g, headY, info, true);
-  g.clip();
-  g.fillStyle = coat.bg;
-  g.fillRect(0, 0, WIDTH, HEIGHT);
-  g.restore();
-  drawFace(g, info, coat, headY, !rating);
-
-  infoCard(g, scale, cardY, 868 - cardY, look, info.no, darkAt);
-  const nameW = nameText(g, info.name, 60, cardY + 66, 42, 30, 250, look.text);
-  const iconW = genderIcon(g, info, look, 60 + nameW + 12, cardY + 36, 30);
-  const factsX = 60 + nameW + (iconW ? iconW + 26 : 18);
-  // 名字长时地方不够：先缩小字号，再去掉地点（正面有），让状态写得全
-  let facts = [info.facts, ...info.states].join('　');
-  let factsSize = 19;
-  const overflow = () => {
-    setFont(g, factsSize, 500);
-    return g.measureText(facts).width > 540 - factsX;
-  };
-  while (factsSize > 16 && overflow()) factsSize--;
-  if (overflow()) facts = [info.colour, ...info.states].filter(Boolean).join('　');
-  clippedText(g, facts, factsX, cardY + 64, factsSize, 540 - factsX, { weight: 500, color: look.sub });
-  if (rating) {
-    paragraph(g, info.intro, 60, cardY + 108, 20, 480, 32, 2, look.text);
-    drawRadar(g, rating, color.accent, cardY);
-  } else {
-    paragraph(g, info.intro, 60, cardY + 112, 22, 480, 36, 3, look.text);
-  }
-
-  // 照片、便利贴、粉丝、热度，图标和猫详情页一致，四项均分整行
-  const baseline = rating ? cardY + 487 : 839;
-  const stats = [['photo', info.photos], ['note', info.notes], ['user-heart', info.fans], ['flame', info.heat]]
-    .map(([name, value]) => [name, Number(value || 0).toLocaleString('en-US')]);
-  setFont(g, 24, 600);
-  const widths = stats.map(([, value]) => 32 + g.measureText(value).width);
-  const gap = (480 - widths.reduce((a, b) => a + b, 0)) / 3;
-  let x = 60;
-  stats.forEach(([name, value], i) => {
-    icon(g, name, x, baseline - 20, 24, color.accent);
-    text(g, value, x + 32, baseline, 24, { weight: 600, color: look.text });
-    x += widths[i] + gap;
-  });
-}
-
-// 在已设好像素尺寸的 canvas 上画一面。info 见 poster.js 的 buildInfo；背面用不到 photo、code
-function drawCard(canvas, side, info, images = {}) {
+// 在已设好像素尺寸的 canvas 上画整张卡。info 见 poster.js 的 buildInfo；images 为 { photo, code }
+function drawCard(canvas, info, images = {}) {
   const g = canvas.getContext('2d');
   const scale = canvas.width / WIDTH;
   const look = info.star
@@ -420,8 +274,7 @@ function drawCard(canvas, side, info, images = {}) {
   g.save();
   roundRect(g, 0, 0, WIDTH, HEIGHT, [28, 28, 28, 28]);
   g.clip();
-  if (side === 'front') drawFront(g, scale, info, look, images.photo, images.code);
-  else drawBack(g, scale, info, look);
+  drawFront(g, scale, info, look, images.photo, images.code);
   g.restore();
 }
 

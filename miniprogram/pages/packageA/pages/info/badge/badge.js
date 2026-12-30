@@ -16,6 +16,7 @@ import {
 } from "../../../../../utils/page";
 
 import api from "../../../../../utils/cloudApi";
+import config from "../../../../../config";
 const app = getApp();
 Page({
 
@@ -408,7 +409,14 @@ Page({
   /**
    * 用户点击右上角分享
    */
-  onShareAppMessage: function () { },
+  onShareAppMessage: function () {
+    return {
+      title: '小猫徽章 - ' + config.text.app_name,
+      path: '/pages/packageA/pages/info/badge/badge',
+    };
+  },
 
-  onShareTimeline: function () { },
+  onShareTimeline: function () {
+    return { title: '小猫徽章 - ' + config.text.app_name };
+  },
 })

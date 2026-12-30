@@ -44,5 +44,9 @@ Page({
     return {
       title: share_text
     }
+  },
+
+  onShareTimeline: function () {
+    return { title: share_text };
   }
 })

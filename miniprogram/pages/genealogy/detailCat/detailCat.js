@@ -366,12 +366,24 @@ Page({
   onShareAppMessage: function () {
     const pagesStack = getCurrentPages();
     const path = getCurrentPath(pagesStack);
-    const share_text = `${this.data.cat.name} - ${config.text.app_name}`;
-    console.log("[onShareAppMessage] -", shareTo(share_text, path))
-    return shareTo(share_text, path);
+    const cat = this.data.cat || {};
+    const share_text = `${cat.name || '猫猫'} - ${config.text.app_name}`;
+    return shareTo(share_text, path, this.shareCover());
   },
   onShareTimeline: function () {
-    return this.onShareAppMessage();
+    const cat = this.data.cat || {};
+    const cover = this.shareCover();
+    const share = {
+      title: `${cat.name || '猫猫'} - ${config.text.app_name}`,
+      query: cat._id ? `cat_id=${encodeURIComponent(cat._id)}` : '',
+    };
+    if (cover) share.imageUrl = cover;
+    return share;
+  },
+  shareCover() {
+    const cat = this.data.cat || {};
+    const avatar = cat.avatar || {};
+    return avatar.photo_compressed || avatar.photo_id || '';
   },
 
   swiperLast(e) {
@@ -880,7 +892,7 @@ Page({
     }
   },
 
-  // 喵 ID 卡：打开 poster 组件（正反两面、换照片、保存与分享）
+  // 喵 ID 卡：打开 poster 组件（单页卡片、换照片、保存与分享）
   bingMpTap() {
     const poster = this.selectComponent("#poster");
     if (poster) poster.startDrawing();

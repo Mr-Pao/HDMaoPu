@@ -10,6 +10,7 @@ import {
 import api from "../../../utils/cloudApi";
 import { signCosUrl } from "../../../utils/common";
 import { getCatBrief, catIdsOf } from "../../../utils/cat";
+import config from "../../../config";
 
 const app = getApp();
 Page({
@@ -58,30 +59,29 @@ Page({
   onShareAppMessage: function () {
     const pagesStack = getCurrentPages();
     const path = getCurrentPath(pagesStack);
-    const share_text = `${this.data.news.title}`;
-    console.log("[onShareAppMessage] -", shareTo(share_text, path))
-    return shareTo(share_text, path);
+    return shareTo(this.shareTitle(), path, this.shareCover());
   },
 
   /**
    * 用户点击右上角分享到朋友圈（新增）
    */
   onShareTimeline: function () {
-    const share_text = `${this.data.news.title}`;
-    let imageUrl = '';
-    if (this.data.cover_path) {
-      imageUrl = this.data.cover_path;
-    } else if (this.data.photos_path && this.data.photos_path.length > 0) {
-      imageUrl = this.data.photos_path[0];
-    }
-    // 如果连内容图片都没有，则默认获取当前的app_logo.png
-    if (!imageUrl) {
-      imageUrl = '/pages/public/images/app_logo.png'; 
-    }
-    return {
-      title: share_text,
-      imageUrl: imageUrl
+    const share = {
+      title: this.shareTitle(),
+      query: this.data.news_id ? `news_id=${encodeURIComponent(this.data.news_id)}` : '',
+      imageUrl: this.shareCover(),
     };
+    return share;
+  },
+
+  shareTitle() {
+    const news = this.data.news;
+    return (news && news.title) || config.text.app_name;
+  },
+
+  // 分享封面：封面图优先，其次首张内容图，都没有用包内 logo
+  shareCover() {
+    return this.data.cover_path || (this.data.photos_path && this.data.photos_path[0]) || '/pages/public/images/app_logo.png';
   },
 
   // 下拉刷新：重新拉公告内容，结束后收起刷新动画（之前没有处理函数，动画会一直转）

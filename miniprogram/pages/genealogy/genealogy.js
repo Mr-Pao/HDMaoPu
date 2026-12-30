@@ -3,7 +3,6 @@ import {
   regReplace,
   getDeltaHours,
   sleep,
-  getCurrentPath,
   formatShortDate
 } from "../../utils/utils";
 import {
@@ -575,13 +574,9 @@ Page({
   },
 
   onShareAppMessage: function () {
-    const pagesStack = getCurrentPages();
-    const path = getCurrentPath(pagesStack);
-    const fcampus = this.getFCampusStr();
-    const query = `${path}fcampus=${fcampus}`;
     return {
       title: share_text,
-      path: query
+      path: `/pages/genealogy/genealogy?fcampus=${this.getFCampusStr()}`,
     };
   },
 
@@ -596,7 +591,7 @@ Page({
   },
 
   onShareTimeline: function () {
-    return { title: share_text };
+    return { title: share_text, query: `fcampus=${this.getFCampusStr()}` };
   },
 
   checkNeedLoad() {

@@ -27,6 +27,7 @@ import {
   getMajorCampus,
   getRelationIds,
 } from "../../utils/recommend";
+import config from "../../config";
 
 const app = getApp();
 
@@ -427,7 +428,14 @@ Page({
    * 用户点击右上角分享
    */
   onShareAppMessage() {
+    return {
+      title: config.text.app_name + ' · 喵友圈',
+      path: '/pages/followFeed/followFeed',
+    };
+  },
 
+  onShareTimeline() {
+    return { title: config.text.app_name + ' · 喵友圈' };
   },
 
   async loadUser() {

@@ -45,8 +45,18 @@ Page({
   onShareAppMessage: function () {
     const pagesStack = getCurrentPages();
     const path = getCurrentPath(pagesStack);
-    const share_text = `来给${this.data.cat.name}反馈信息 - ${text_cfg.app_name}`;
+    const catName = (this.data.cat && this.data.cat.name) || '猫咪';
+    const share_text = `来给${catName}反馈信息 - ${text_cfg.app_name}`;
     return shareTo(share_text, path);
+  },
+
+  onShareTimeline: function () {
+    const cat = this.data.cat || {};
+    const catName = cat.name || '猫咪';
+    return {
+      title: `来给${catName}反馈信息 - ${text_cfg.app_name}`,
+      query: cat._id ? `cat_id=${encodeURIComponent(cat._id)}` : '',
+    };
   },
 
   getUInfo: function () {

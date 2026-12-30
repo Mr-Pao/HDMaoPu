@@ -401,6 +401,6 @@
 
 <badgeModal zindex="2" show="{{modal.show}}" title="{{modal.title}}" name="{{modal.name}}" img="{{modal.img}}" desc="{{modal.desc}}" tip="{{modal.tip}}" level="{{modal.level}}" bind:close="hideBadgeModal"></badgeModal>
 
-<!-- 喵 ID 卡弹层（上游 poster 组件）：顶栏喵ID卡按钮触发，弹层内绘制正反两面 -->
+<!-- 喵 ID 卡弹层（上游 poster 组件）：顶栏喵ID卡按钮触发，弹层内绘制单页卡片 -->
 <poster id="poster" cat="{{cat}}" coverImg="{{cat.avatar}}" zindex="{{1000000}}" />
 <achievement-unlock id="achievement-unlock" />

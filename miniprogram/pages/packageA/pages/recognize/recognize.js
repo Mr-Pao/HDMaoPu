@@ -759,7 +759,10 @@ Page({
     };
   },
   onShareTimeline: function () {
-    return this.onShareAppMessage();
+    return {
+      title: share_text,
+      imageUrl: '/pages/packageA/pages/images/recognize/share_cover.jpg'
+    };
   },
 
   adLoad() {

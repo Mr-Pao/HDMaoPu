@@ -247,4 +247,8 @@ Page({
   onShareAppMessage() {
     return { title: '火眼金睛｜换个角度，还认得它吗？', path: '/pages/game/eagleEye/eagleEye' };
   },
+
+  onShareTimeline() {
+    return { title: '火眼金睛｜换个角度，还认得它吗？' };
+  },
 });

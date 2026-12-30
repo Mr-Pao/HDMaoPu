@@ -4,14 +4,15 @@
 <popup show="{{show}}" max-height="92vh" footer="{{true}}" zindex="{{zindex}}" bind:close="close">
   <popup-header slot="header" title="喵ID" bind:close="close" />
   <view class="stage">
-    <view class="card {{flipped ? 'flipped' : ''}} {{changing ? 'changing' : ''}}" bindtap="flip" aria-role="button" aria-label="{{flipped ? '喵ID背面，点按看正面' : '喵ID正面，点按看背面'}}">
-      <image wx:if="{{front}}" class="face" src="{{front}}" mode="aspectFit" />
-      <image wx:if="{{back}}" class="face face-back" src="{{back}}" mode="aspectFit" />
-      <view wx:if="{{!front}}" class="placeholder"><text class="iconfont icon-paw-print" /></view>
+    <view class="card {{changing ? 'changing' : ''}}">
+      <image wx:if="{{front && !changing}}" class="face" src="{{front}}" mode="aspectFit" />
+      <view wx:else class="placeholder" aria-role="progressbar" aria-label="{{changing ? '正在换照片' : '正在生成喵ID'}}">
+        <view class="spinner" />
+        <text class="placeholder-text">{{changing ? '正在换照片…' : '正在生成喵ID…'}}</text>
+      </view>
     </view>
-    <view class="form-inline">
-      <button wx:if="{{canChange}}" class="form-button compact with-icon" disabled="{{!front || flipped || changing}}" bindtap="changePhoto"><text class="iconfont icon-photo" />换照片</button>
-      <button class="form-button compact with-icon" disabled="{{!back}}" bindtap="flip"><text class="iconfont icon-refresh" />{{flipped ? '看正面' : '看背面'}}</button>
+    <view wx:if="{{canChange}}" class="form-inline">
+      <button class="form-button compact with-icon" disabled="{{!front || changing}}" bindtap="changePhoto"><text class="iconfont icon-photo" />换照片</button>
     </view>
   </view>
   <view slot="footer" class="form-actions">

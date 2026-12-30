@@ -149,6 +149,10 @@ Page({
     }
   },
 
+  onShareTimeline: function () {
+    return { title: share_text };
+  },
+
   copyWechat: function () {
     wx.setClipboardData({
       data: "Pao_Leo",

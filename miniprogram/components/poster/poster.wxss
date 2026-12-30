@@ -17,21 +17,11 @@
   padding-top: var(--space-sm);
 }
 
-/* 卡片 2:3，跟着屏幕高度走，小屏上也能和两排按钮一起放下 */
+/* 卡片 2:3，跟着屏幕高度走，小屏上也能和按钮一起放下 */
 .card {
   position: relative;
   width: min(600rpx, 36vh);
   height: min(900rpx, 54vh);
-  transform-style: preserve-3d;
-  transition: transform var(--duration-sheet) var(--ease-out), opacity var(--duration-fast) var(--ease-out);
-}
-
-.card.flipped {
-  transform: rotateY(180deg);
-}
-
-.card.changing {
-  opacity: 0.5;
 }
 
 .face,
@@ -42,31 +32,48 @@
   height: 100%;
   border-radius: 4.6%/3.1%;
   box-shadow: var(--shadow-card-strong);
-  backface-visibility: hidden;
-}
-
-.face-back {
-  transform: rotateY(180deg);
 }
 
 .placeholder {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: var(--space-md);
   background: var(--color-gray-normal);
   color: var(--color-primary-text);
 }
 
-.placeholder .iconfont {
-  font-size: 96rpx;
-  animation: card-waiting 1.2s var(--ease-in-out) infinite alternate;
+/* 生成 / 换照片时转圈，配合文案提示当前进度 */
+.spinner {
+  width: 84rpx;
+  height: 84rpx;
+  border: 8rpx solid rgba(12, 95, 3, 0.16);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  box-sizing: border-box;
+  animation: card-spin 0.9s linear infinite;
 }
 
-@keyframes card-waiting {
-  to { opacity: 0.4; }
+.card.changing .placeholder {
+  background: var(--color-surface);
+}
+
+.card.changing .spinner {
+  width: 64rpx;
+  height: 64rpx;
+  border-width: 6rpx;
+}
+
+.placeholder-text {
+  font-size: var(--font-size-body);
+  letter-spacing: 1rpx;
+}
+
+@keyframes card-spin {
+  to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card { transition: none; }
-  .placeholder .iconfont { animation: none; }
+  .spinner { animation-duration: 2.4s; }
 }

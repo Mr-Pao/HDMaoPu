@@ -45,22 +45,25 @@ function shuffle(a) {
   return a;
 }
 
-// 获取分享连接，从首页跳转过去
-function shareTo(title, path) {
-  return {
+// 获取分享连接：直接指向被分享的页面，分享卡片点开直达，不再绕首页跳转
+// （朋友圈单页模式下只能打开被分享页，绕首页会跳转失败）
+function shareTo(title, path, imageUrl) {
+  const share = {
     title: title,
-    path: '/pages/genealogy/genealogy?toPath=' + encodeURIComponent(path)
-  }
+    path: String(path || '').replace(/[?&]+$/, '')
+  };
+  if (imageUrl) share.imageUrl = imageUrl;
+  return share;
 }
 
-// 获取当前页面的path，包括参数
+// 获取当前页面的path，包括参数（值做 URL 编码，避免中文/特殊字符把参数截断）
 function getCurrentPath(pagesStack) {
   const currentPage = pagesStack[pagesStack.length - 1];
   const route = currentPage.route;
-  const options = currentPage.options;
+  const options = currentPage.options || {};
   var path = '/' + route + '?'
   for (const key in options) {
-    path += key + '=' + options[key] + '&';
+    path += key + '=' + encodeURIComponent(options[key]) + '&';
   }
   return path;
 }

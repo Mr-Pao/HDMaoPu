@@ -12,6 +12,7 @@ import {
   getCatItemMulti,
   getAvatar
 } from "../../../../../../utils/cat";
+import config from "../../../../../../config";
 const app = getApp();
 Page({
 
@@ -120,6 +121,13 @@ Page({
    * 用户点击右上角分享
    */
   onShareAppMessage() {
+    return {
+      title: '我的徽章记录 - ' + config.text.app_name,
+      path: '/pages/packageA/pages/info/badge/badgeHistory/badgeHistory',
+    };
+  },
 
+  onShareTimeline() {
+    return { title: '我的徽章记录 - ' + config.text.app_name };
   }
 })

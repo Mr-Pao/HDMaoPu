@@ -1,5 +1,6 @@
 import { convertRatingList, genDefaultRating } from "../../../../utils/rating";
 import api from "../../../../utils/cloudApi";
+import config from "../../../../config";
 
 const app = getApp();
 Page({
@@ -47,7 +48,19 @@ Page({
    * 用户点击右上角分享
    */
   onShareAppMessage() {
+    const cat_id = this.data.cat_id || '';
+    return {
+      title: `来给猫猫打个分 - ${config.text.app_name}`,
+      path: `/pages/genealogy/detailCat/ratingDetail/ratingDetail${cat_id ? '?cat_id=' + encodeURIComponent(cat_id) : ''}`,
+    };
+  },
 
+  onShareTimeline() {
+    const cat_id = this.data.cat_id || '';
+    return {
+      title: `来给猫猫打个分 - ${config.text.app_name}`,
+      query: cat_id ? `cat_id=${encodeURIComponent(cat_id)}` : '',
+    };
   },
 
   // 重新加载自己的评分

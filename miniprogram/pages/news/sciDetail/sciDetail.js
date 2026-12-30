@@ -27,6 +27,10 @@ Page({
     }
   },
 
+  onShareTimeline: function () {
+    return { title: share_text };
+  },
+
   // 拉全部问答，按固定分类顺序分组；后台新增的分类排到最后，不丢数据
   async getSci() {
     try {

@@ -156,10 +156,11 @@ Page({
   onShareAppMessage: function () {
     return {
       title: share_text,
+      path: '/pages/leaderboard/leaderboard',
     };
   },
   onShareTimeline: function () {
-    return this.onShareAppMessage();
+    return { title: share_text };
   },
   //获取图片尺寸数据
   loadPic: function (e) {

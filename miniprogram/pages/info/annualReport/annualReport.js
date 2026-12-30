@@ -419,4 +419,8 @@ Page({
       path: "/pages/info/annualReport/annualReport",
     };
   },
+
+  onShareTimeline() {
+    return { title: `我的 ${this.data.year} 年度吸猫报告` };
+  },
 });

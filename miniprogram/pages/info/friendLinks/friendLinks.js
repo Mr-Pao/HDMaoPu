@@ -213,4 +213,8 @@ Page({
       path: "/pages/info/friendLinks/friendLinks",
     };
   },
+
+  onShareTimeline() {
+    return { title: text_cfg.app_name + " · 友邻校园" };
+  },
 });

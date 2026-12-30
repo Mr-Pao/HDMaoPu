@@ -290,4 +290,8 @@ Page({
       path: '/pages/info/myAchievement/myAchievement',
     };
   },
+
+  onShareTimeline() {
+    return { title: '快来看看我的拾光册~' };
+  },
 });
