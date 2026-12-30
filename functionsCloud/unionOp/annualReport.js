@@ -9,6 +9,7 @@
 //   - viewedCats 只处理前 500 个 id（按 100 一批 $in 查 cat），超出的不计入 catsViewed / colours
 //   - 任一类子查询失败只记日志并按空结果继续，不让整页失败
 const { dateValue } = require('./dateQuery.js')
+const { loadDefs } = require('./achievementDefs.js')
 
 const TZ_OFFSET_MS = 8 * 60 * 60 * 1000
 const QUERY_LIMIT = 1000
@@ -221,7 +222,7 @@ module.exports = async (ctx) => {
       colourCounts[name] = (colourCounts[name] || 0) + 1
     }
 
-    // 9. 徽章：当年解锁的成就按时间升序取前 6 个，名称查 achievement_def
+    // 9. 徽章：当年解锁的成就按时间升序取前 6 个，名称/图片查 V2 徽章定义（基线 + 数据库覆盖层）
     const sortedAch = achRows
       .map(row => {
         const t = toTime(row && row.create_date)
@@ -229,23 +230,24 @@ module.exports = async (ctx) => {
       })
       .sort((a, b) => a.t - b.t)
     const badgeKeys = [...new Set(sortedAch.map(item => item.row && item.row.key).filter(k => typeof k === 'string' && k))]
-    let badgeNames = new Map()
+    let badgeMeta = new Map()
     if (badgeKeys.length) {
       try {
-        const { result } = await db.collection('achievement_def').find(
-          { key: { $in: badgeKeys } }, { limit: QUERY_LIMIT })
-        badgeNames = new Map((Array.isArray(result) ? result : [])
-          .filter(def => def && def.key)
-          .map(def => [def.key, def.name || '']))
+        const loaded = await loadDefs(db)
+        badgeMeta = new Map((loaded.DEFS || [])
+          .filter(def => def && def.id)
+          .map(def => [def.id, { name: def.name || '', image: def.image || '' }]))
       } catch (e) {
-        console.error('[annualReport] achievement_def query failed:', e && e.message)
+        console.error('[annualReport] achievement defs load failed:', e && e.message)
       }
     }
     const badges = sortedAch.slice(0, MAX_BADGES).map(({ row }) => {
       const key = row && row.key ? String(row.key) : ''
+      const meta = badgeMeta.get(key) || {}
       return {
         key,
-        name: badgeNames.get(key) || key,
+        name: meta.name || key,
+        image: meta.image || '',
         date: beijingDay(row && row.create_date),
       }
     })

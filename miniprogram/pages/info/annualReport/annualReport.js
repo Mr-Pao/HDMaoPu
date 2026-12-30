@@ -153,6 +153,7 @@ function buildBadges(raw) {
         id: `${index}-${key}`,
         name,
         initial: firstChar(name),
+        image: (item && item.image) || "",
         dateLabel: badgeDateLabel(item && item.date),
       };
     })

@@ -117,7 +117,7 @@ const {
 // v1.67 新增 v2AdminCatalog：管理后台「用户徽章」只读目录（管理员 >=2 可读，含隐藏章真实信息与每枚持有人数）
 // v1.68 用户徽章支持后台编辑/新增/下架：新增 v2SaveDef / v2DeleteDef（定义存 achievement_def_v2 覆盖层，判定即时生效）；
 //       v2AdminCatalog 附带指标元信息；新增 v2PurgeV1（超管清理旧 V1 数据）
-const FUNCTION_VERSION = 'v1.68'
+const FUNCTION_VERSION = 'v1.69'
 
 const actionMap = {
     curdOp: curdOpHandler,

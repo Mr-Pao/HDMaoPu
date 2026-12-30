@@ -49,12 +49,13 @@ Component({
         const list = (res && res.success && res.data) || [];
 
         const myOpenid = user?.openid || '';
+        // 榜单行的 openid 是短哈希，认不出自己；服务端用 isMe 标出当前用户所在行
         await Promise.all(list.map(async item => {
-          item.avatarUrl = item.openid === myOpenid
+          item.avatarUrl = item.isMe
             ? user?.userInfo?.avatarUrl || defaultAvatarUrl
             : (await signCosUrl(item.avatarUrl)) || defaultAvatarUrl;
         }));
-        const mine = list.find(x => x.openid === myOpenid);
+        const mine = list.find(x => x.isMe);
         const myCount = mine ? mine.count : unlockedCount;
 
         this.setData({
