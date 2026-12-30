@@ -296,8 +296,9 @@ Page({
     c.avatar = avatar;
     let chars = c.characteristics;
     if (Array.isArray(chars)) chars = chars.join('，');
-    c.characteristics_string = chars ? (chars + '\n') : '';
-    if (c.habit) c.characteristics_string += c.habit;
+    // 旧 habit（"活泼、好动"这类）不再拼进识别特征：编辑表单只编辑 characteristics，
+    // 隐藏拼接会让用户看到改不了的第二行
+    c.characteristics_string = chars || '';
     c.colour_icon = colourIconOf(c.colour);
     c.haunts_text = hauntsTextOf(c.haunts);
     if (c.rating) {
@@ -480,14 +481,7 @@ Page({
     }
     cat.nickname = formatNickname(cat.nickname);
     if (!cat.characteristics) cat.characteristics = '';
-    if (cat.characteristics.length) {
-      cat.characteristics_string = cat.characteristics + '\n';
-    } else {
-      cat.characteristics_string = '';
-    }
-    if (cat.habit) {
-      cat.characteristics_string += cat.habit;
-    }
+    cat.characteristics_string = cat.characteristics || '';
     cat.colour_icon = colourIconOf(cat.colour);
     cat.haunts_text = hauntsTextOf(cat.haunts);
     
