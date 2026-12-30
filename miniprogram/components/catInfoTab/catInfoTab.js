@@ -1,5 +1,5 @@
-// 猫咪信息编辑（管理端「猫猫管理 → 信息」）：界面与「添加新猫」addCat 页保持一致
-// —— 01 居民照片 → 02 基本信息 → 03 状态与性格 → 04 照顾与健康，配色/交互同 addCat。
+// 猫咪信息编辑（管理端「猫猫管理 → 信息」）
+// —— 01 基本信息（含状态与去向）→ 02 特征与性格 → 03 其他操作 → 04 照片（小图）。
 import { text as text_cfg, cat_status_adopt } from "../../config";
 import { fillUserInfo, isManagerAsync } from "../../utils/user";
 import { loadFilter } from "../../utils/page";
@@ -7,7 +7,6 @@ import { getCatItemMulti } from "../../utils/cat";
 import { signCosUrl } from "../../utils/common";
 import api from "../../utils/cloudApi";
 import { COLOUR_OPTIONS } from "../../utils/colourOptions";
-import { CAT_PERSONALITY, CAT_FEATURES, PERSONALITY_UNSURE, toTagItems } from "../../utils/catTags";
 import { randomCatName } from "../../utils/catName";
 
 const app = getApp();
@@ -24,11 +23,6 @@ function matchColourVal(colour) {
   if (COLOUR_OPTIONS.some(o => o.val === raw)) return raw;
   const alias = COLOUR_ALIAS[raw];
   return alias && COLOUR_OPTIONS.some(o => o.val === alias) ? alias : "";
-}
-
-function buildTagItems(pool, selected) {
-  const on = Array.isArray(selected) ? selected : [];
-  return toTagItems(pool).map(t => ({ name: t.name, on: on.includes(t.name) }));
 }
 
 Component({
@@ -95,8 +89,6 @@ Component({
     colourOptions: COLOUR_OPTIONS,
     colourVal: '',
     colourUnknown: '',
-    personalityTags: toTagItems(CAT_PERSONALITY),
-    featureTags: toTagItems(CAT_FEATURES),
     location: '',
     nameDupMsg: '',
     nameRolling: false,
@@ -181,8 +173,6 @@ Component({
         colourVal: '',
         colourUnknown: '',
         genderIndex: 0,
-        personalityTags: toTagItems(CAT_PERSONALITY),
-        featureTags: toTagItems(CAT_FEATURES),
         location: '',
         nameDupMsg: '',
         nameRolling: false,
@@ -313,8 +303,6 @@ Component({
         cat: cat,
         picker_selected: picker_selected,
         genderIndex: Math.max(0, GENDER_LIST.indexOf(cat.gender || '未知')),
-        personalityTags: buildTagItems(CAT_PERSONALITY, cat.personality),
-        featureTags: buildTagItems(CAT_FEATURES, cat.features),
         location: cat.haunts[0] || '',
         colourVal: matchColourVal(cat.colour),
         colourUnknown: (cat.colour && !matchColourVal(cat.colour)) ? String(cat.colour) : '',
@@ -479,7 +467,7 @@ Component({
       });
     },
 
-    // 花色图标网格（与 addCat 同一套选项）；点「不确定」存空串
+    // 花色选项（文字胶囊，不显示图片）；点「不确定」存空串
     pickColour(e) {
       const val = e.currentTarget.dataset.val;
       const next = val === undefined ? '' : val;
@@ -527,39 +515,6 @@ Component({
 
     toggleToStar() {
       this.setData({ 'cat.to_star': !this.data.cat.to_star });
-    },
-
-    // ── 性格与特征标签（与 addCat 同一套词池与互斥规则） ──
-    togglePersonality(e) {
-      const idx = Number(e.currentTarget.dataset.index);
-      const tags = (this.data.personalityTags || []).map(t => ({ ...t }));
-      const target = tags[idx];
-      if (!target) return;
-      const turnOn = !target.on;
-      if (target.name === PERSONALITY_UNSURE) {
-        tags.forEach(t => { t.on = t.name === PERSONALITY_UNSURE ? turnOn : false; });
-      } else {
-        target.on = turnOn;
-        if (turnOn) {
-          const unsure = tags.find(t => t.name === PERSONALITY_UNSURE);
-          if (unsure) unsure.on = false;
-        }
-      }
-      this.setData({
-        personalityTags: tags,
-        'cat.personality': tags.filter(t => t.on).map(t => t.name)
-      });
-    },
-
-    toggleFeature(e) {
-      const idx = Number(e.currentTarget.dataset.index);
-      const tags = (this.data.featureTags || []).map(t => ({ ...t }));
-      if (!tags[idx]) return;
-      tags[idx].on = !tags[idx].on;
-      this.setData({
-        featureTags: tags,
-        'cat.features': tags.filter(t => t.on).map(t => t.name)
-      });
     },
 
     // ── 名字查重（编辑时与原名相同不算重名） ──
@@ -730,8 +685,6 @@ Component({
         // 列表式字段以界面态为准
         const loc = String(this.data.location || '').trim();
         editableCat.haunts = loc ? [loc] : [];
-        editableCat.personality = (this.data.personalityTags || []).filter(t => t.on).map(t => t.name);
-        editableCat.features = (this.data.featureTags || []).filter(t => t.on).map(t => t.name);
         editableCat.birthday = editableCat.birthday || '';
         editableCat.gender = editableCat.gender || '未知';
         var res = await api.updateCat({
@@ -775,6 +728,32 @@ Component({
         wx.hideLoading();
       }
     },
+    // 小图网格：点图片弹出操作菜单
+    onPhotoTap(e) {
+      const index = Number(e.currentTarget.dataset.index);
+      const photo = (this.data.photo || [])[index];
+      if (!photo) return;
+      wx.showActionSheet({
+        itemList: ['查看大图', photo.best ? '取消精选' : '设为精选', '转移给别的猫', '删除'],
+        success: (res) => {
+          if (res.tapIndex === 0) this.previewPhoto(index);
+          else if (res.tapIndex === 1) this.reverseBest({ currentTarget: { dataset: { photo, index } } });
+          else if (res.tapIndex === 2) this.transferPhoto({ currentTarget: { dataset: { photo } } });
+          else if (res.tapIndex === 3) this.deletePhoto({ currentTarget: { dataset: { photo } } });
+        }
+      });
+    },
+
+    previewPhoto(index) {
+      const list = this.data.photo || [];
+      const photo = list[index];
+      if (!photo) return;
+      const urls = list.map(p => p.photo_compressed || p.photo_id).filter(Boolean);
+      const current = photo.photo_compressed || photo.photo_id;
+      if (!current) return;
+      wx.previewImage({ current, urls });
+    },
+
     async deletePhoto(e) {
       const photo = e.currentTarget.dataset.photo;
       await this.doDelectPhoto(photo);

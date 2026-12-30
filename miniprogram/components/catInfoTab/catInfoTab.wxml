@@ -1,89 +1,29 @@
-<!-- 猫咪信息编辑（管理端「猫猫管理 → 信息」）：分区、编号与控件样式与「添加新猫」addCat 页一致 -->
+<!-- 猫咪信息编辑（管理端「猫猫管理 → 信息」）：01 基本信息（含状态与去向）→ 02 特征与性格 → 03 其他操作 → 04 照片（小图） -->
 <view class="cat-info-section" wx:if="{{selectedCat || isNewMode || isNewCat}}">
   <!-- 编辑模式指示 -->
   <view class="edit-mode-indicator" wx:if="{{isNewCat || isNewMode}}">
     <text>添加新猫</text>
   </view>
 
-  <!-- 01 居民照片：已有照片的管理（删 / 转移 / 精选）；新猫建档后再传 -->
+  <!-- 01 基本信息（含状态与去向） -->
   <view class="form-section">
     <view class="photo-head">
       <text class="photo-index">01</text>
-      <text class="photo-title">居民照片</text>
-      <text class="head-note">{{cat._id ? (photo.length ? '共 ' + photo.length + ' 张' : '暂无照片') : '建档后上传'}}</text>
-    </view>
-    <block wx:if="{{cat._id}}">
-      <view class="filter-control" wx:if="{{photo.length}}">
-        <view class="status-row">
-          <switch checked="{{only_best_photo}}" bindchange="switchOnlyBest" color="var(--color-green)" />
-          <text class="status-title">只显示精选照片</text>
-        </view>
-      </view>
-      <view class="photo-grid" wx:if="{{photo.length}}">
-        <view class="photo-card" wx:for="{{photo}}" wx:key="_id">
-          <view class="photo-container">
-            <image mode="aspectFill" src="{{item.photo_compressed || item.photo_id}}" class="photo-image" lazy-load="true"></image>
-            <view class="best-badge" wx:if="{{item.best}}">精选</view>
-          </view>
-
-          <view class="photo-info">
-            <view class="photo-number">{{index + 1}}</view>
-            <view class="photo-meta">
-              <view class="meta-item">
-                <text class="meta-label">上传者</text>
-                <text class="meta-value">{{item.userInfo.nickName || '匿名'}}</text>
-              </view>
-              <view class="meta-item">
-                <text class="meta-label">摄影师</text>
-                <text class="meta-value">{{item.photographer || item.userInfo.nickName}}</text>
-              </view>
-              <view class="meta-item">
-                <text class="meta-label">拍摄日期</text>
-                <text class="meta-value">{{item.shooting_date || '暂无'}}</text>
-              </view>
-            </view>
-
-            <view class="card-actions photo-actions">
-              <button class="form-button compact with-icon danger" bindtap="deletePhoto" data-photo="{{item}}"><text class="iconfont icon-clean"></text><text>删除</text></button>
-              <button class="form-button compact with-icon" bindtap="transferPhoto" data-photo="{{item}}"><text class="iconfont icon-switch-horizontal"></text><text>转移</text></button>
-              <button class="form-button compact with-icon review-option {{item.best ? 'marked' : ''}}" bindtap="reverseBest" data-photo="{{item}}" data-index="{{index}}" aria-label="{{item.best ? '取消精选' : '设为精选'}}"><text class="iconfont icon-star"></text><text>精选</text></button>
-            </view>
-          </view>
-        </view>
-      </view>
-
-      <view class="load-more-container" wx:if="{{bottomShow && photo.length}}">
-        <image wx:if="{{loadingPhotos}}" class="loading-animation" src="/pages/public/images/system/loading.gif"></image>
-        <view wx:if="{{!loadingPhotos}}" class="bottom-hint">{{bottomText}}</view>
-      </view>
-    </block>
-    <view class="field-hint" wx:else>新猫建档后，可以在它的详情页「记录」里添加照片。</view>
-  </view>
-
-  <!-- 02 基本信息 -->
-  <view class="form-section">
-    <view class="photo-head">
-      <text class="photo-index">02</text>
       <text class="photo-title">基本信息</text>
       <text class="head-note">* 为必填</text>
     </view>
 
     <view class="field-label field-required">花色</view>
-    <view class="colour-grid">
+    <view class="colour-tags">
       <view
         wx:for="{{colourOptions}}"
         wx:key="val"
-        class="colour-cell {{colourVal === item.val ? 'is-on' : ''}}"
+        class="chip {{colourVal === item.val ? 'active' : ''}}"
         data-val="{{item.val}}"
         bindtap="pickColour"
-        hover-class="colour-cell-hover"
-        hover-stay-time="50"
         aria-role="button"
         aria-label="{{item.name}}"
-      >
-        <image wx:if="{{item.icon}}" class="colour-icon" src="{{item.icon}}" mode="aspectFit" />
-        <view class="colour-name">{{item.name}}</view>
-      </view>
+      >{{item.name}}</view>
     </view>
     <view class="field-hint" wx:if="{{colourUnknown}}">原花色为「{{colourUnknown}}」，不在新选项里；点选上面任一花色并保存即可更新。</view>
 
@@ -130,17 +70,8 @@
       </picker>
       <view class="field-clear" wx:if="{{cat.birthday}}" bindtap="clearBirthday" aria-role="button" aria-label="清空生日">清除</view>
     </view>
-  </view>
 
-  <!-- 03 状态与性格 -->
-  <view class="form-section">
-    <view class="photo-head">
-      <text class="photo-index">03</text>
-      <text class="photo-title">状态与性格</text>
-      <text class="head-note">选填</text>
-    </view>
-
-    <view class="field-label">状态</view>
+    <view class="field-label spaced-label">状态</view>
     <view class="tag-group">
       <view class="tag-cell {{cat.sterilized ? 'is-on' : ''}}" aria-role="text" aria-label="已绝育">已绝育</view>
       <view class="tag-cell {{cat.adopt === 2 ? 'is-on' : ''}}" data-index="2" bindtap="pickAdopt" hover-class="tag-cell-hover" hover-stay-time="50" aria-role="button" aria-label="寻找领养中">寻找领养中</view>
@@ -153,60 +84,75 @@
       <view class="tag-cell {{cat.missing ? 'is-on' : ''}}" bindtap="toggleMissing" hover-class="tag-cell-hover" hover-stay-time="50" aria-role="button" aria-label="已失踪">已失踪</view>
       <view class="tag-cell {{cat.to_star ? 'is-on' : ''}}" bindtap="toggleToStar" hover-class="tag-cell-hover" hover-stay-time="50" aria-role="button" aria-label="返回喵星">返回喵星</view>
     </view>
-
-    <view class="behaviour-title">性格表现<text class="behaviour-sub">（可多选）</text></view>
-    <view class="behaviour-tags">
-      <view
-        wx:for="{{personalityTags}}"
-        wx:key="name"
-        class="chip {{item.on ? 'active' : ''}}"
-        data-index="{{index}}"
-        bindtap="togglePersonality"
-        aria-role="button"
-        aria-label="{{item.name}}"
-      >{{item.name}}</view>
-    </view>
-
-    <view class="behaviour-title">明显特征<text class="behaviour-sub">（可多选）</text></view>
-    <view class="behaviour-tags">
-      <view
-        wx:for="{{featureTags}}"
-        wx:key="name"
-        class="chip {{item.on ? 'active' : ''}}"
-        data-index="{{index}}"
-        bindtap="toggleFeature"
-        aria-role="button"
-        aria-label="{{item.name}}"
-      >{{item.name}}</view>
-    </view>
-
-    <view class="field-label spaced-label">特征补充</view>
-    <textarea class="description-input" maxlength="300" placeholder="毛色分布、体型、花纹等，标签里没提到的细节" value="{{cat.characteristics}}" bindinput="inputText" data-key="characteristics" />
   </view>
 
-  <!-- 04 照顾与健康 -->
+  <!-- 02 特征与性格：特征是识别特征（旧「性格及特点」的 characteristics），性格是性格特点（旧「撸猫指南」的 tutorial） -->
   <view class="form-section">
     <view class="photo-head">
-      <text class="photo-index">04</text>
-      <text class="photo-title">照顾与健康</text>
+      <text class="photo-index">02</text>
+      <text class="photo-title">特征与性格</text>
       <text class="head-note">选填</text>
     </view>
 
-    <view class="field-label">撸猫指南</view>
-    <textarea class="description-input" maxlength="300" placeholder="喜欢被摸哪里、给不给抱、用什么能把它引过来…" value="{{cat.tutorial}}" bindinput="inputText" data-key="tutorial" />
-    <view class="field-hint">医疗记录请到「医疗」页签维护，猫际关系请到「关系」页签维护。</view>
+    <view class="field-label">识别特征</view>
+    <textarea class="description-input" maxlength="300" placeholder="毛色分布、体型、花纹等能用来认出它的细节" value="{{cat.characteristics}}" bindinput="inputText" data-key="characteristics"></textarea>
+
+    <view class="field-label spaced-label">性格特点</view>
+    <textarea class="description-input" maxlength="300" placeholder="亲人还是怕人、喜欢被摸哪里、怎么和它相处…" value="{{cat.tutorial}}" bindinput="inputText" data-key="tutorial"></textarea>
   </view>
 
-  <!-- 其他操作 -->
+  <!-- 03 其他操作 -->
   <view class="form-section">
     <view class="photo-head">
+      <text class="photo-index">03</text>
       <text class="photo-title">其他操作</text>
       <text class="head-note" wx:if="{{!isNewMode && cat._id}}">人气值 {{cat.popularity || 0}}</text>
     </view>
     <view class="form-actions" wx:if="{{cat._id}}">
       <button class="form-button danger cat-danger-button" bindtap="deleteCat">删除猫猫（不可恢复，需要99管理员）</button>
     </view>
-    <view class="field-hint">改完信息后点右下角 ✓ 保存</view>
+    <view class="field-hint">医疗记录请到「医疗」页签维护，猫际关系请到「关系」页签维护；改完信息后点右下角 ✓ 保存</view>
+  </view>
+
+  <!-- 04 照片：小图网格，点击图片弹出操作（查看大图 / 精选 / 转移 / 删除） -->
+  <view class="form-section">
+    <view class="photo-head">
+      <text class="photo-index">04</text>
+      <text class="photo-title">照片</text>
+      <text class="head-note">{{cat._id ? (photo.length ? '共 ' + photo.length + ' 张' : '暂无照片') : '建档后上传'}}</text>
+    </view>
+    <block wx:if="{{cat._id}}">
+      <view class="filter-control" wx:if="{{photo.length}}">
+        <view class="status-row">
+          <switch checked="{{only_best_photo}}" bindchange="switchOnlyBest" color="var(--color-green)" />
+          <text class="status-title">只显示精选照片</text>
+        </view>
+      </view>
+      <view class="photo-thumb-grid" wx:if="{{photo.length}}">
+        <view
+          class="photo-thumb"
+          wx:for="{{photo}}"
+          wx:key="_id"
+          data-index="{{index}}"
+          bindtap="onPhotoTap"
+          hover-class="photo-thumb-hover"
+          hover-stay-time="60"
+          aria-role="button"
+          aria-label="第 {{index + 1}} 张照片"
+        >
+          <image mode="aspectFill" src="{{item.photo_compressed || item.photo_id}}" class="photo-thumb-img" lazy-load="true"></image>
+          <view class="best-badge" wx:if="{{item.best}}">精选</view>
+        </view>
+      </view>
+      <view class="field-hint" wx:if="{{photo.length}}">点图片可查看大图、设为精选、转移到别的猫或删除</view>
+      <view class="field-hint" wx:if="{{!photo.length && bottomShow}}">还没有照片，可以在猫咪详情页「记录」里添加。</view>
+
+      <view class="load-more-container" wx:if="{{bottomShow && photo.length}}">
+        <image wx:if="{{loadingPhotos}}" class="loading-animation" src="/pages/public/images/system/loading.gif"></image>
+        <view wx:if="{{!loadingPhotos}}" class="bottom-hint">{{bottomText}}</view>
+      </view>
+    </block>
+    <view class="field-hint" wx:else>新猫建档后，可以在它的详情页「记录」里添加照片。</view>
   </view>
 </view>
 
