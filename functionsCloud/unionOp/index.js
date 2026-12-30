@@ -114,7 +114,9 @@ const {
 // v1.72 普通用户可提交医疗记录与猫际关系（先审后发）：medicalOp add 放开登录用户、新增 pendingList/pendingCount/approve/reject；
 //       catRelationOp 新增 submit/myApplies/pendingList/pendingCount/review（新集合 relation_apply）；
 //       getURL 的 /medical/ 下调为登录即可上传（level 0 配额）；全站「徽章」文案统一改称「成就」
-const FUNCTION_VERSION = 'v1.72'
+// v1.73 管理端「修改猫咪信息」与「添加新猫」对齐：updateCat 放开 personality / features / haunts
+//       （同一份白名单清洗），前端编辑表单改为与 addCat 一致的编号分区布局
+const FUNCTION_VERSION = 'v1.73'
 
 const actionMap = {
     curdOp: curdOpHandler,

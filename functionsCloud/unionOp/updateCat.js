@@ -3,6 +3,8 @@ const { toPyInitials } = require('./_pinyin.js')
 const isManagerHandler = require('./isManager.js')
 // 猫名查重：与用户申请（curdOp）、审批建档（newCatOp）共用一套判定
 const { checkCatName, normName } = require('./_catName.js')
+// 性格/特征标签清洗：与提交端（curdOp）、建档端（newCatOp）同一份白名单
+const { cleanPersonality, cleanFeatures } = require('./_applyClean.js')
 
 module.exports = async (ctx) => {
 
@@ -41,6 +43,17 @@ module.exports = async (ctx) => {
         msg: 'name字段不能仅包含空格字符（包括全角空格和半角空格）',
         result: false
       };
+    }
+  }
+
+  // 性格 / 特征 / 活动地点：管理端表单与「添加新猫」是同一套字段，写入前用同一份规则清洗
+  if (cat && typeof cat === 'object') {
+    if (cat.personality !== undefined) cat.personality = cleanPersonality(cat.personality);
+    if (cat.features !== undefined) cat.features = cleanFeatures(cat.features);
+    if (cat.haunts !== undefined) {
+      cat.haunts = Array.isArray(cat.haunts)
+        ? cat.haunts.filter(v => typeof v === 'string' && v.trim()).slice(0, 3).map(v => v.trim().slice(0, 40))
+        : [];
     }
   }
 
@@ -198,6 +211,7 @@ module.exports = async (ctx) => {
     // 再由上面更新分支按状态变化赋值（见 "正常更新操作" 处）。
     const copyKeys = ['area', 'campus', 'characteristics',
       'colour', 'father', 'gender', 'mother', 'name', 'nickname', 'adopt',
+      'personality', 'features', 'haunts',
       'missing', 'birthday', 'habit', 'tutorial', 'relation', 'to_star',
       // 地理位置字段
       'mapMarker',

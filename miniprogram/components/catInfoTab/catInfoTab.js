@@ -1,12 +1,35 @@
+// 猫咪信息编辑（管理端「猫猫管理 → 信息」）：界面与「添加新猫」addCat 页保持一致
+// —— 01 居民照片 → 02 基本信息 → 03 状态与性格 → 04 照顾与健康，配色/交互同 addCat。
 import { text as text_cfg, cat_status_adopt } from "../../config";
 import { fillUserInfo, isManagerAsync } from "../../utils/user";
 import { loadFilter } from "../../utils/page";
 import { getCatItemMulti } from "../../utils/cat";
 import { signCosUrl } from "../../utils/common";
 import api from "../../utils/cloudApi";
+import { COLOUR_OPTIONS } from "../../utils/colourOptions";
+import { CAT_PERSONALITY, CAT_FEATURES, PERSONALITY_UNSURE, toTagItems } from "../../utils/catTags";
+import { randomCatName } from "../../utils/catName";
+
 const app = getApp();
 
 const photoStep = 5; // 每次加载的图片数量
+const GENDER_LIST = ["未知", "公", "母"];
+
+// 老数据里的花色写法 → 新版选项 val（如「白色」→「白」）；匹配不上的保留原值不动
+const COLOUR_ALIAS = { 白色: "白", 黑色: "黑", 橘色: "橘", 黄色: "橘" };
+
+function matchColourVal(colour) {
+  const raw = typeof colour === "string" ? colour : "";
+  if (!raw) return "";
+  if (COLOUR_OPTIONS.some(o => o.val === raw)) return raw;
+  const alias = COLOUR_ALIAS[raw];
+  return alias && COLOUR_OPTIONS.some(o => o.val === alias) ? alias : "";
+}
+
+function buildTagItems(pool, selected) {
+  const on = Array.isArray(selected) ? selected : [];
+  return toTagItems(pool).map(t => ({ name: t.name, on: on.includes(t.name) }));
+}
 
 Component({
   /**
@@ -54,7 +77,7 @@ Component({
     tipText: '正在鉴权...',
     tipBtn: false,
     pickers: {
-      gender: ['公', '母', '未知'],
+      gender: GENDER_LIST,
       missing: ['否', '是'],
       to_star: ['否', '是'],
       adopt: []
@@ -65,6 +88,19 @@ Component({
       to_star: [false, true]
     },
     picker_selected: {},
+    // 与 addCat 对齐的编辑态数据
+    genderList: GENDER_LIST,
+    genderIndex: 0,
+    campusAreaUseMulti: false,
+    colourOptions: COLOUR_OPTIONS,
+    colourVal: '',
+    colourUnknown: '',
+    personalityTags: toTagItems(CAT_PERSONALITY),
+    featureTags: toTagItems(CAT_FEATURES),
+    location: '',
+    nameDupMsg: '',
+    nameRolling: false,
+
     bottomShow: false,
     loadingPhotos: false,
     text_cfg: text_cfg,
@@ -96,14 +132,7 @@ Component({
         await this.loadCat();
       } else if (this.properties.isNewCat) {
         // 如果是新建猫咪模式，初始化数据，避免出现空值
-        const { defaultCatState, defaultPickerSelected } = this._initNewCatState();
-        this.setData({
-          cat: defaultCatState,
-          picker_selected: defaultPickerSelected, // 设置默认选中索引
-          isNewMode: true
-        });
-        // 触发模式变化事件
-        this.triggerEvent('modeChange', { isNewCat: true });
+        this.createNewCat();
       }
     }
   },
@@ -117,24 +146,48 @@ Component({
       this.triggerEvent('back');
     },
 
-    // 初始化新猫状态
+    // 初始化新猫状态（字段与 addCat 对齐）
     _initNewCatState() {
       const defaultPickerSelected = {
-        gender: 2, // '未知'
+        gender: 0, // '未知'
         missing: 0, // '否' (false)
         to_star: 0, // '否' (false)
         adopt: 0 // 第一个状态 (index 0)
       };
       const defaultCatState = {
-        nickname: [],
-        characteristics: [],
-        popularity: 0,
-        gender: this.data.pickers.gender[defaultPickerSelected.gender], // '未知'
-        missing: this.data.pickerValueMaps.missing[defaultPickerSelected.missing], // false
-        to_star: this.data.pickerValueMaps.to_star[defaultPickerSelected.to_star], // false
-        adopt: defaultPickerSelected.adopt // 0
+        name: '',
+        nickname: '',
+        campus: '',
+        area: '',
+        birthday: '',
+        colour: '',
+        gender: '未知',
+        characteristics: '',
+        tutorial: '',
+        personality: [],
+        features: [],
+        haunts: [],
+        missing: false,
+        to_star: false,
+        adopt: 0,
+        popularity: 0
       };
       return { defaultCatState, defaultPickerSelected };
+    },
+
+    // 新猫模式的界面状态（标签、花色、性别、地点全部重置）
+    _resetUiState() {
+      this.setData({
+        colourVal: '',
+        colourUnknown: '',
+        genderIndex: 0,
+        personalityTags: toTagItems(CAT_PERSONALITY),
+        featureTags: toTagItems(CAT_FEATURES),
+        location: '',
+        nameDupMsg: '',
+        nameRolling: false,
+        picker_selected: { gender: 0, missing: 0, to_star: 0, adopt: 0 }
+      });
     },
 
     // 加载外部传入的猫咪数据
@@ -161,13 +214,16 @@ Component({
         this.jsData = { cat_id: undefined, phers: {} };
       }
 
-      const { defaultCatState, defaultPickerSelected } = this._initNewCatState();
+      const { defaultCatState } = this._initNewCatState();
+      this.jsData.cat_id = undefined;
+      this.jsData.origName = '';
       this.setData({
         cat: defaultCatState,
-        picker_selected: defaultPickerSelected, // 设置默认选中索引
-        isNewMode: true
+        photo: [],
+        isNewMode: true,
+        'pickers.campus_index': [0, 0]
       });
-      this.jsData.cat_id = undefined;
+      this._resetUiState();
       // 触发模式变化事件
       this.triggerEvent('modeChange', { isNewCat: true });
     },
@@ -189,18 +245,36 @@ Component({
       if (this.jsData.cat_id === undefined) {
         this.setData({
           cat: {
-            nickname: [],
-            characteristics: [],
-            popularity: 0,
+            name: '',
+            nickname: '',
+            campus: '',
+            area: '',
+            birthday: '',
+            colour: '',
+            gender: '未知',
+            characteristics: '',
+            tutorial: '',
+            personality: [],
+            features: [],
+            haunts: [],
+            adopt: 0,
+            missing: false,
+            to_star: false,
+            popularity: 0
           }
         });
-        //说明是新猫
         return false;
       }
 
       var cat = (await getCatItemMulti([this.jsData.cat_id], { nocache: true }))[0];
       console.log("[loadCat] -", cat);
       cat.mphoto = String(new Date(cat.mphoto));
+      // 数组字段兜底：老数据可能缺省成 undefined
+      cat.personality = Array.isArray(cat.personality) ? cat.personality : [];
+      cat.features = Array.isArray(cat.features) ? cat.features : [];
+      cat.haunts = Array.isArray(cat.haunts) ? cat.haunts : [];
+      if (cat.adopt === undefined) cat.adopt = 0;
+
       // 处理一下picker
       var picker_selected = {};
       const pickers = this.data.pickers;
@@ -234,10 +308,32 @@ Component({
           picker_selected[key] = idx !== -1 ? idx : 0;
         }
       }
-      await this.setData({
+
+      const patch = {
         cat: cat,
         picker_selected: picker_selected,
-      });
+        genderIndex: Math.max(0, GENDER_LIST.indexOf(cat.gender || '未知')),
+        personalityTags: buildTagItems(CAT_PERSONALITY, cat.personality),
+        featureTags: buildTagItems(CAT_FEATURES, cat.features),
+        location: cat.haunts[0] || '',
+        colourVal: matchColourVal(cat.colour),
+        colourUnknown: (cat.colour && !matchColourVal(cat.colour)) ? String(cat.colour) : '',
+        nameDupMsg: '',
+        isNewMode: false
+      };
+      // 校区/区域 picker 回显到当前猫的值
+      const ca = this.data.pickers.campus_area;
+      if (ca && ca[0] && cat.campus) {
+        const ci = ca[0].indexOf(cat.campus);
+        if (ci >= 0) {
+          const areas = (this.data.pickers.area_category && this.data.pickers.area_category[cat.campus]) || [];
+          const ai = cat.area ? areas.indexOf(cat.area) : 0;
+          patch['pickers.campus_area[1]'] = areas;
+          patch['pickers.campus_index'] = [ci, ai >= 0 ? ai : 0];
+        }
+      }
+      this.jsData.origName = cat.name || '';
+      await this.setData(patch);
 
       await this.reloadPhotos();
     },
@@ -317,7 +413,7 @@ Component({
         return false;
       }
       var cat = this.data.cat;
-      var photo = this.data.photo;
+      var photo = this.data.photo || [];
       // 给这个参数是防止异步
       if (!this.checkNeedLoad(cat)) {
         return false;
@@ -368,56 +464,169 @@ Component({
       }
     },
 
+    // ── 基本信息 ──
     // 输入了东西
     inputText(e) {
       const key = e.currentTarget.dataset.key;
       const value = e.detail.value;
+      if (key === 'name') {
+        this.setData({ 'cat.name': value });
+        this.checkNameLater(value);
+        return;
+      }
       this.setData({
         ['cat.' + key]: value
       });
     },
-    // 选择了东西
-    pickerChange(e) {
-      const key = e.currentTarget.dataset.key;
-      const index = parseInt(e.detail.value);
-      // 根据映射表或直接使用选项值
-      let value;
-      if (this.data.pickerValueMaps && this.data.pickerValueMaps[key]) {
-        // 使用映射表中的实际值
-        value = this.data.pickerValueMaps[key][index];
-        console.log(`使用映射值 ${key}[${index}] = ${value}`);
-      } else if (key === 'adopt') {
-        // 特殊处理adopt选项：使用索引作为值
-        value = index;
-        console.log(`设置adopt索引值: ${index}`);
+
+    // 花色图标网格（与 addCat 同一套选项）；点「不确定」存空串
+    pickColour(e) {
+      const val = e.currentTarget.dataset.val;
+      const next = val === undefined ? '' : val;
+      if (next === this.data.colourVal) return;
+      this.setData({
+        colourVal: next,
+        colourUnknown: '',
+        'cat.colour': next
+      });
+    },
+
+    pickGender(e) {
+      const index = Number(e.detail.value) || 0;
+      this.setData({
+        genderIndex: index,
+        'cat.gender': GENDER_LIST[index] || '未知',
+        'picker_selected.gender': index
+      });
+    },
+
+    pickBirthday(e) {
+      this.setData({ 'cat.birthday': e.detail.value || '' });
+    },
+
+    clearBirthday() {
+      this.setData({ 'cat.birthday': '' });
+    },
+
+    // 常在哪儿出没：与 addCat 一致单行输入，保存时写回 haunts 数组
+    inputLocation(e) {
+      this.setData({ location: e.detail.value });
+    },
+
+    // ── 状态 ──
+    // 领养状态标签（寻找领养中 / 已领养）：下标即 cat.adopt 的值，再点一次取消回「未领养」
+    pickAdopt(e) {
+      const idx = Number(e.currentTarget.dataset.index);
+      const next = Number(this.data.cat.adopt) === idx ? 0 : idx;
+      this.setData({ 'cat.adopt': next, 'picker_selected.adopt': next });
+    },
+
+    toggleMissing() {
+      this.setData({ 'cat.missing': !this.data.cat.missing });
+    },
+
+    toggleToStar() {
+      this.setData({ 'cat.to_star': !this.data.cat.to_star });
+    },
+
+    // ── 性格与特征标签（与 addCat 同一套词池与互斥规则） ──
+    togglePersonality(e) {
+      const idx = Number(e.currentTarget.dataset.index);
+      const tags = (this.data.personalityTags || []).map(t => ({ ...t }));
+      const target = tags[idx];
+      if (!target) return;
+      const turnOn = !target.on;
+      if (target.name === PERSONALITY_UNSURE) {
+        tags.forEach(t => { t.on = t.name === PERSONALITY_UNSURE ? turnOn : false; });
       } else {
-        // 没有映射表，直接使用选项值
-        value = this.data.pickers[key][index];
-        if (typeof value === "object" && value.desc !== undefined) {
-          // 说明是一种映射关系，只保存下标
-          value = parseInt(index);
+        target.on = turnOn;
+        if (turnOn) {
+          const unsure = tags.find(t => t.name === PERSONALITY_UNSURE);
+          if (unsure) unsure.on = false;
         }
       }
-
-      // 设置数据并记录选择的索引
       this.setData({
-        ['cat.' + key]: value,
-        ['picker_selected.' + key]: index
+        personalityTags: tags,
+        'cat.personality': tags.filter(t => t.on).map(t => t.name)
       });
-
-      console.log(`选择了 ${key} = ${value}，索引 = ${index}`);
-      return value;
     },
 
-    // 选择了出生日期
-    pickerDateChange(e) {
-      const key = e.currentTarget.dataset.key;
-      const value = e.detail.value;
+    toggleFeature(e) {
+      const idx = Number(e.currentTarget.dataset.index);
+      const tags = (this.data.featureTags || []).map(t => ({ ...t }));
+      if (!tags[idx]) return;
+      tags[idx].on = !tags[idx].on;
       this.setData({
-        ['cat.' + key]: value
+        featureTags: tags,
+        'cat.features': tags.filter(t => t.on).map(t => t.name)
       });
-      return value;
     },
+
+    // ── 名字查重（编辑时与原名相同不算重名） ──
+    checkNameLater(name) {
+      if (this._nameTimer) clearTimeout(this._nameTimer);
+      const key = String(name || '').trim();
+      if (!key || key === (this.jsData && this.jsData.origName)) {
+        this.setData({ nameDupMsg: '' });
+        return;
+      }
+      this._nameTimer = setTimeout(() => { this.checkNameNow(key); }, 400);
+    },
+
+    async checkNameNow(name) {
+      const key = String(name || '').trim();
+      if (!key || key === (this.jsData && this.jsData.origName)) {
+        this.setData({ nameDupMsg: '' });
+        return '';
+      }
+      this._nameChecking = key;
+      try {
+        const res = await api.checkCatName(key);
+        if (this._nameChecking !== key) return '';
+        const msg = (res && res.ok && res.dup && res.msg) || '';
+        this.setData({ nameDupMsg: msg });
+        return msg;
+      } catch (err) {
+        if (this._nameChecking === key) this.setData({ nameDupMsg: '' });
+        return '';
+      }
+    },
+
+    // 骰子摇名（与 addCat 同一套词库与避重逻辑）
+    async rollName() {
+      if (this._rolling) return;
+      this._rolling = true;
+      this.setData({ nameRolling: true });
+      try {
+        const colour = this.data.colourVal || this.data.cat.colour || '';
+        this._rolledNames = this._rolledNames || [];
+        const tried = this._rolledNames.concat(this.data.cat.name || '');
+        for (let i = 0; i < 5; i++) {
+          const candidate = randomCatName({ colour, exclude: tried });
+          if (!candidate) break;
+          tried.push(candidate);
+          let dup = false;
+          try {
+            const res = await api.checkCatName(candidate);
+            dup = !!(res && res.ok && res.dup);
+          } catch (err) {
+            dup = false;
+          }
+          if (dup) continue;
+          if (this._nameTimer) clearTimeout(this._nameTimer);
+          this._nameChecking = candidate;
+          this._rolledNames.push(candidate);
+          if (this._rolledNames.length > 40) this._rolledNames = this._rolledNames.slice(-40);
+          this.setData({ 'cat.name': candidate, nameDupMsg: '' });
+          return;
+        }
+        wx.showToast({ title: '没摇到不重名的，再来一次', icon: 'none' });
+      } finally {
+        this._rolling = false;
+        if (this.data.nameRolling) this.setData({ nameRolling: false });
+      }
+    },
+
     pickerAreaColumnChange(e) {
       var pickers = this.data.pickers;
 
@@ -426,40 +635,59 @@ Component({
 
       if (column == 0) {  // 修改了校区列内容，区域列变为对应校区的区域
         var now_campus = pickers.campus_area[0][index];
-        pickers.campus_area[1] = pickers.area_category[now_campus];
+        const areas = pickers.area_category[now_campus] || [];
         this.setData({
-          "pickers.campus_area": pickers.campus_area,
+          "pickers.campus_area[1]": areas,
           "pickers.campus_index": [index, 0]
         });
       }
     },
+
     bindAreaChange(e) {    // 这个和columnChange的区别是要确认才触发
       var pickers = this.data.pickers;
       const indices = e.detail.value;
+      const campus = pickers.campus_area[0][indices[0]] || "";
+      const areas = pickers.campus_area[1] || [];
+      const area = areas[indices[1]] || "";
       this.setData({
-        'cat.campus': pickers.campus_area[0][indices[0]],
-        'cat.area': pickers.campus_area[1][indices[1]]
+        'cat.campus': campus,
+        'cat.area': area
       });
     },
+
+    // 未配置区域列时只选校区（与 addCat 一致）
+    bindCampusChange(e) {
+      const index = Number(e.detail.value) || 0;
+      const campus = (this.data.pickers.campus_area[0] || [])[index] || "";
+      this.setData({
+        'cat.campus': campus,
+        'cat.area': '',
+        'pickers.campus_index': [index, 0]
+      });
+    },
+
     async loadPickers() {
       var filterRes = await loadFilter();
       console.log(filterRes);
       // 把area按campus分类
       var area_category = {};
-      for (const campus of filterRes.campuses) {
+      for (const campus of (filterRes.campuses || [])) {
         area_category[campus] = [];
       }
-      for (const area of filterRes.area) {
+      for (const area of (filterRes.area || [])) {
+        if (!area_category[area.campus]) area_category[area.campus] = [];
         area_category[area.campus].push(area.name);
       }
-      var first_campus = filterRes.campuses[0];
+      var first_campus = (filterRes.campuses || [])[0];
       this.setData({
         "pickers.area_category": area_category, // wxml实际上不用到这个值，但是更改area picker时的逻辑需要这些数据
-        "pickers.campus_area": [filterRes.campuses, area_category[first_campus]],
+        "pickers.campus_area": [filterRes.campuses || [], area_category[first_campus] || []],
         "pickers.campus_index": [0, 0],
-        "pickers.colour": filterRes.colour,
+        "pickers.colour": filterRes.colour || [],
+        campusAreaUseMulti: (filterRes.area || []).length > 0
       });
     },
+
     // 提交表单
     async saveCat() {
       if (!this.jsData) {
@@ -467,20 +695,29 @@ Component({
       }
       // 提交锁：防止连点重复提交
       if (this.saving) return false;
-      // 原upload方法的内容
+      var cat = this.data.cat || {};
       // 检查必要字段
-      if (!this.data.cat.name) {
+      if (!cat.name || !String(cat.name).trim()) {
         wx.showToast({
           title: '缺少名字',
           icon: 'error'
         });
         return false;
       }
-      if (!this.data.cat.campus || !this.data.cat.area) {
+      if (!cat.campus) {
         wx.showToast({
-          title: '缺少校区及区域',
+          title: '缺少校区',
           icon: 'error'
         });
+        return false;
+      }
+      // 名字再确认一次（防抖可能还没触发）
+      if (this._nameTimer) clearTimeout(this._nameTimer);
+      wx.showLoading({ title: '检查名字...', mask: true });
+      const dupMsg = await this.checkNameNow(cat.name);
+      wx.hideLoading();
+      if (dupMsg) {
+        wx.showModal({ title: '重名了', content: dupMsg, showCancel: false });
         return false;
       }
 
@@ -489,7 +726,14 @@ Component({
         title: '更新中...',
       });
       try {
-        const { sterilized: _sterilized, sterilized_time: _sterilizedTime, ...editableCat } = this.data.cat;
+        const { sterilized: _sterilized, sterilized_time: _sterilizedTime, ...editableCat } = cat;
+        // 列表式字段以界面态为准
+        const loc = String(this.data.location || '').trim();
+        editableCat.haunts = loc ? [loc] : [];
+        editableCat.personality = (this.data.personalityTags || []).filter(t => t.on).map(t => t.name);
+        editableCat.features = (this.data.featureTags || []).filter(t => t.on).map(t => t.name);
+        editableCat.birthday = editableCat.birthday || '';
+        editableCat.gender = editableCat.gender || '未知';
         var res = await api.updateCat({
           cat: editableCat,
           cat_id: this.jsData.cat_id
@@ -502,6 +746,7 @@ Component({
         if (res.insertedId) {
           this.jsData.cat_id = res.insertedId;
         }
+        this.jsData.origName = String(cat.name || '').trim();
         wx.showToast({
           title: '操作成功',
         });
