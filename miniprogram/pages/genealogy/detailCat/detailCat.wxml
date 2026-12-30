@@ -96,7 +96,7 @@
           </view>
           <view class="badge-btn">
             <button class="badge-all action-btn" wx:if="{{canFeedback}}" open-type="contact" session-from="cat_id={{cat._id}}">{{text_cfg.detail_cat.button_feedback}}</button>
-            <button class="badge-all action-btn" open-type="share">分享猫猫</button>
+            <button class="badge-all action-btn" open-type="share">分享给好友</button>
           </view>
         </view>
         <view class="content-card card profile-card">
