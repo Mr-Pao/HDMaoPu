@@ -463,6 +463,12 @@ page {
 }
 
 /* 档案区：子分区标题 + 两列 profile-grid + 整行档案块 */
+/* 基本信息与特征性格之间的分隔线（分区标题已去掉） */
+.profile-divider {
+  height: 1rpx;
+  margin: 8rpx 0 6rpx;
+  background: var(--color-gray-light);
+}
 .profile-subhead {
   display: flex;
   align-items: center;

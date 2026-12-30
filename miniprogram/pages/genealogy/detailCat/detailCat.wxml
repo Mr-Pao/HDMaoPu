@@ -101,9 +101,6 @@
         </view>
         <view class="content-card card profile-card">
           <!-- 基本信息：与「添加新猫 / 修改猫咪信息」表单同一套字段（状态与去向在标题下方 hero-tags） -->
-          <view class="profile-subhead">
-            <text class="profile-subhead-title">基本信息</text>
-          </view>
           <view class="profile-grid">
             <view class="profile-row">
               <text class="profile-label">花色</text>
@@ -131,10 +128,8 @@
             </view>
           </view>
 
+          <view class="profile-divider"></view>
           <!-- 特征与性格：识别特征 = features 标签 + characteristics；性格特点 = personality 标签 + tutorial -->
-          <view class="profile-subhead profile-subhead-gap">
-            <text class="profile-subhead-title">特征与性格</text>
-          </view>
           <view class="profile-row profile-row-block">
             <text class="profile-label">识别特征</text>
             <view class="profile-value">
