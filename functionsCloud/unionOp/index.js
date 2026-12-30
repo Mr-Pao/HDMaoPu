@@ -116,7 +116,8 @@ const {
 //       getURL 的 /medical/ 下调为登录即可上传（level 0 配额）；全站「徽章」文案统一改称「成就」
 // v1.73 管理端「修改猫咪信息」与「添加新猫」对齐：updateCat 放开 personality / features / haunts
 //       （同一份白名单清洗），前端编辑表单改为与 addCat 一致的编号分区布局
-const FUNCTION_VERSION = 'v1.73'
+// v1.74 managePhoto setPher 支持同时修改摄影师与拍摄日期（shooting_date）
+const FUNCTION_VERSION = 'v1.74'
 
 const actionMap = {
     curdOp: curdOpHandler,

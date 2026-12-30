@@ -230,12 +230,28 @@ module.exports = async (ctx) => {
   } else if (opType == 'setPher') {
     const real = await loadPhoto(photo)
     if (!real) return 'photo not found'
-    const photographer = ctx.args.photographer;
-    if (real.photographer == photographer) {
+    // 修改照片信息：摄影师（photographer）与拍摄日期（shooting_date）可单独或同时改
+    const hasPher = ctx.args.photographer !== undefined && ctx.args.photographer !== null;
+    const hasDate = ctx.args.shooting_date !== undefined && ctx.args.shooting_date !== null;
+    const photographer = hasPher
+      ? String(ctx.args.photographer || '').trim().slice(0, 20)
+      : (real.photographer || '');
+    let shootingDate = real.shooting_date || '';
+    if (hasDate) {
+      const sd = String(ctx.args.shooting_date || '').trim();
+      if (sd && !/^\d{4}-\d{2}-\d{2}$/.test(sd)) return 'invalid shooting_date';
+      shootingDate = sd;
+    }
+    const pherChanged = hasPher && photographer !== (real.photographer || '');
+    const dateChanged = hasDate && shootingDate !== (real.shooting_date || '');
+    if (!pherChanged && !dateChanged) {
       return "same";
     }
-    if (real.photo_compressed && real.photo_id != 'deleted') {
-      // 如果原图没有删掉，那么就删除压缩图
+    const photoUpdate = {};
+    if (pherChanged) photoUpdate.photographer = photographer;
+    if (dateChanged) photoUpdate.shooting_date = shootingDate;
+    if (pherChanged && real.photo_compressed && real.photo_id != 'deleted') {
+      // 换摄影师后原压缩图作废（压缩图可能带摄影师水印），清空等待重新生成
       var photoIDs = [real.photo_compressed];
       if (real.photo_compressed_id) {
         photoIDs.push(real.photo_compressed_id);
@@ -247,16 +263,13 @@ module.exports = async (ctx) => {
           photoUrls: photoIDs
         }));
       }
+      photoUpdate.photo_compressed = '';
+      photoUpdate.photo_compressed_id = '';
     }
-    // 把压缩图的链接去掉
     await ctx.cloud.db.collection('photo').updateOne({
       _id: real._id
     }, {
-      $set: {
-        photographer: photographer,
-        photo_compressed: '',
-        photo_compressed_id: ''
-      }
+      $set: photoUpdate
     });
   } else if (opType == 'transfer') {
     // 转移照片到另一只猫

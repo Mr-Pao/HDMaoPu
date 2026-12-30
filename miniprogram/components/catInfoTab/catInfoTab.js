@@ -7,6 +7,7 @@ import { getCatItemMulti } from "../../utils/cat";
 import { signCosUrl } from "../../utils/common";
 import api from "../../utils/cloudApi";
 import { COLOUR_OPTIONS } from "../../utils/colourOptions";
+import { CAT_PERSONALITY, CAT_FEATURES, PERSONALITY_UNSURE, toTagItems } from "../../utils/catTags";
 import { randomCatName } from "../../utils/catName";
 
 const app = getApp();
@@ -23,6 +24,11 @@ function matchColourVal(colour) {
   if (COLOUR_OPTIONS.some(o => o.val === raw)) return raw;
   const alias = COLOUR_ALIAS[raw];
   return alias && COLOUR_OPTIONS.some(o => o.val === alias) ? alias : "";
+}
+
+function buildTagItems(pool, selected) {
+  const on = Array.isArray(selected) ? selected : [];
+  return toTagItems(pool).map(t => ({ name: t.name, on: on.includes(t.name) }));
 }
 
 Component({
@@ -89,9 +95,18 @@ Component({
     colourOptions: COLOUR_OPTIONS,
     colourVal: '',
     colourUnknown: '',
+    personalityTags: toTagItems(CAT_PERSONALITY),
+    featureTags: toTagItems(CAT_FEATURES),
     location: '',
     nameDupMsg: '',
     nameRolling: false,
+
+    // 修改照片信息弹窗
+    photoInfoShow: false,
+    photoInfoIndex: -1,
+    photoInfoPhotographer: '',
+    photoInfoDate: '',
+    photoInfoSaving: false,
 
     bottomShow: false,
     loadingPhotos: false,
@@ -173,6 +188,8 @@ Component({
         colourVal: '',
         colourUnknown: '',
         genderIndex: 0,
+        personalityTags: toTagItems(CAT_PERSONALITY),
+        featureTags: toTagItems(CAT_FEATURES),
         location: '',
         nameDupMsg: '',
         nameRolling: false,
@@ -303,6 +320,8 @@ Component({
         cat: cat,
         picker_selected: picker_selected,
         genderIndex: Math.max(0, GENDER_LIST.indexOf(cat.gender || '未知')),
+        personalityTags: buildTagItems(CAT_PERSONALITY, cat.personality),
+        featureTags: buildTagItems(CAT_FEATURES, cat.features),
         location: cat.haunts[0] || '',
         colourVal: matchColourVal(cat.colour),
         colourUnknown: (cat.colour && !matchColourVal(cat.colour)) ? String(cat.colour) : '',
@@ -517,6 +536,39 @@ Component({
       this.setData({ 'cat.to_star': !this.data.cat.to_star });
     },
 
+    // ── 特征 / 性格标签（与 addCat 同一套词池与互斥规则） ──
+    toggleFeature(e) {
+      const idx = Number(e.currentTarget.dataset.index);
+      const tags = (this.data.featureTags || []).map(t => ({ ...t }));
+      if (!tags[idx]) return;
+      tags[idx].on = !tags[idx].on;
+      this.setData({
+        featureTags: tags,
+        'cat.features': tags.filter(t => t.on).map(t => t.name)
+      });
+    },
+
+    togglePersonality(e) {
+      const idx = Number(e.currentTarget.dataset.index);
+      const tags = (this.data.personalityTags || []).map(t => ({ ...t }));
+      const target = tags[idx];
+      if (!target) return;
+      const turnOn = !target.on;
+      if (target.name === PERSONALITY_UNSURE) {
+        tags.forEach(t => { t.on = t.name === PERSONALITY_UNSURE ? turnOn : false; });
+      } else {
+        target.on = turnOn;
+        if (turnOn) {
+          const unsure = tags.find(t => t.name === PERSONALITY_UNSURE);
+          if (unsure) unsure.on = false;
+        }
+      }
+      this.setData({
+        personalityTags: tags,
+        'cat.personality': tags.filter(t => t.on).map(t => t.name)
+      });
+    },
+
     // ── 名字查重（编辑时与原名相同不算重名） ──
     checkNameLater(name) {
       if (this._nameTimer) clearTimeout(this._nameTimer);
@@ -685,6 +737,8 @@ Component({
         // 列表式字段以界面态为准
         const loc = String(this.data.location || '').trim();
         editableCat.haunts = loc ? [loc] : [];
+        editableCat.personality = (this.data.personalityTags || []).filter(t => t.on).map(t => t.name);
+        editableCat.features = (this.data.featureTags || []).filter(t => t.on).map(t => t.name);
         editableCat.birthday = editableCat.birthday || '';
         editableCat.gender = editableCat.gender || '未知';
         var res = await api.updateCat({
@@ -734,14 +788,90 @@ Component({
       const photo = (this.data.photo || [])[index];
       if (!photo) return;
       wx.showActionSheet({
-        itemList: ['查看大图', photo.best ? '取消精选' : '设为精选', '转移给别的猫', '删除'],
+        itemList: ['查看大图', photo.best ? '取消精选' : '设为精选', '修改信息', '转移给别的猫', '删除'],
         success: (res) => {
           if (res.tapIndex === 0) this.previewPhoto(index);
           else if (res.tapIndex === 1) this.reverseBest({ currentTarget: { dataset: { photo, index } } });
-          else if (res.tapIndex === 2) this.transferPhoto({ currentTarget: { dataset: { photo } } });
-          else if (res.tapIndex === 3) this.deletePhoto({ currentTarget: { dataset: { photo } } });
+          else if (res.tapIndex === 2) this.openPhotoInfo(index);
+          else if (res.tapIndex === 3) this.transferPhoto({ currentTarget: { dataset: { photo } } });
+          else if (res.tapIndex === 4) this.deletePhoto({ currentTarget: { dataset: { photo } } });
         }
       });
+    },
+
+    // 修改照片信息：摄影师 + 拍摄日期
+    openPhotoInfo(index) {
+      const photo = (this.data.photo || [])[index];
+      if (!photo) return;
+      this.setData({
+        photoInfoShow: true,
+        photoInfoIndex: index,
+        photoInfoPhotographer: photo.photographer || '',
+        photoInfoDate: photo.shooting_date || '',
+        photoInfoSaving: false
+      });
+    },
+
+    closePhotoInfo() {
+      if (this.data.photoInfoSaving) return;
+      this.setData({ photoInfoShow: false, photoInfoIndex: -1 });
+    },
+
+    noop() {},
+
+    inputPhotoPher(e) {
+      this.setData({ photoInfoPhotographer: e.detail.value });
+    },
+
+    pickPhotoDate(e) {
+      this.setData({ photoInfoDate: e.detail.value || '' });
+    },
+
+    async savePhotoInfo() {
+      if (this.data.photoInfoSaving) return;
+      const index = this.data.photoInfoIndex;
+      const photo = (this.data.photo || [])[index];
+      if (!photo) {
+        this.closePhotoInfo();
+        return;
+      }
+      const photographer = String(this.data.photoInfoPhotographer || '').trim();
+      const shooting_date = this.data.photoInfoDate || '';
+      if (photographer === String(photo.photographer || '').trim() && shooting_date === String(photo.shooting_date || '')) {
+        wx.showToast({ title: '没有改动', icon: 'none' });
+        return;
+      }
+      this.setData({ photoInfoSaving: true });
+      try {
+        const res = await api.managePhoto({ type: 'setPher', photo, photographer, shooting_date });
+        if (res === 'same') {
+          this.setData({ photoInfoSaving: false });
+          wx.showToast({ title: '没有改动', icon: 'none' });
+          return;
+        }
+        if (!res || res.result === false || typeof res === 'string') {
+          wx.showToast({ title: typeof res === 'string' ? res : '保存失败', icon: 'none' });
+          this.setData({ photoInfoSaving: false });
+          return;
+        }
+        const patch = {
+          photoInfoSaving: false,
+          photoInfoShow: false,
+          photoInfoIndex: -1,
+          ['photo[' + index + '].photographer']: photographer,
+          ['photo[' + index + '].shooting_date']: shooting_date
+        };
+        // 换摄影师后服务端会清掉压缩图，本地同步清空（缩略图回退到原图）
+        if (photographer !== String(photo.photographer || '').trim()) {
+          patch['photo[' + index + '].photo_compressed'] = '';
+        }
+        this.setData(patch);
+        wx.showToast({ title: '保存成功', icon: 'success' });
+      } catch (err) {
+        console.error('保存照片信息失败:', err);
+        this.setData({ photoInfoSaving: false });
+        wx.showToast({ title: '保存失败，请重试', icon: 'none' });
+      }
     },
 
     previewPhoto(index) {

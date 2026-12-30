@@ -15,60 +15,6 @@
   padding: var(--space-lg);
 }
 
-/* 选项卡 */
-.tabs {
-  position: fixed;
-  bottom: calc(20rpx + env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  background-color: var(--color-surface);
-  border-radius: 999rpx;
-  overflow: hidden;
-  box-shadow: 0 4rpx 20rpx rgba(0, 0, 0, 0.15);
-  z-index: 100;
-  width: 600rpx;
-}
-
-.tab {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 15rpx 0;
-  position: relative;
-  transition: all 0.3s ease;
-  overflow: hidden;
-  z-index: 1;
-}
-
-.tab .iconfont {
-  font-size: 40rpx;
-  color: var(--color-gray-max);
-  margin-bottom: 5rpx;
-  transition: all 0.3s ease;
-}
-
-.tab .tab-text {
-  font-size: 24rpx;
-  color: var(--color-gray-max);
-  transition: all 0.3s ease;
-}
-
-.tab.active .iconfont,
-.tab.active .tab-text {
-  color: var(--color-primary-text);
-  font-weight: bold;
-  transform: translateY(-2rpx);
-}
-
-/* 添加点击反馈效果 */
-.tab:active {
-  opacity: 0.8;
-  transform: scale(0.98);
-}
-
 /* 选中的猫咪 */
 .selected-cat {
   display: flex;
@@ -111,16 +57,52 @@
 .content {
   width: 100%;
   box-sizing: border-box;
-  margin-bottom: calc(
-    120rpx + env(safe-area-inset-bottom)
-  ); /* 为底部选项卡留出空间 */
+  padding-bottom: calc(160rpx + env(safe-area-inset-bottom));
+}
+
+/* 信息页内嵌的猫际关系 / 医疗记录分区 */
+.manage-block {
+  margin-top: var(--space-lg);
+}
+.block-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+  padding: 0 30rpx;
+  margin-bottom: var(--space-md);
+  box-sizing: border-box;
+}
+.block-index {
+  color: var(--color-primary);
+  font-size: 28rpx;
+  font-weight: 800;
+  letter-spacing: 1rpx;
+}
+.block-title {
+  color: var(--color-black-light);
+  font-size: 32rpx;
+  font-weight: 700;
+}
+.block-add {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background: rgba(12, 95, 3, 0.08);
+  color: var(--color-primary-text);
+  font-size: 24rpx;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.block-add-hover {
+  opacity: 0.7;
 }
 
 /* 浮动操作按钮区域 */
 .floating-actions {
   position: fixed;
   right: 30rpx;
-  bottom: calc(180rpx + env(safe-area-inset-bottom));
+  bottom: calc(40rpx + env(safe-area-inset-bottom));
   z-index: 90;
   display: flex;
   flex-direction: column;

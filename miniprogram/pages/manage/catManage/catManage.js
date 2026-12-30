@@ -9,7 +9,6 @@ Page({
    */
   data: {
     auth: false,
-    activeTab: 'relation', // 默认激活关系选项卡
     selectedCat: null, // 当前选中的猫咪
     showSearchResults: false, // 是否显示搜索结果
     searchKeyword: '', // 搜索关键词
@@ -36,11 +35,6 @@ Page({
       if (options.cat_id) {
         this.getCatById(options.cat_id);
       }
-
-      // 切换到对应选项卡
-      if (options.activeTab) {
-        this.setData({ activeTab: options.activeTab });
-      }
     }
   },
 
@@ -48,62 +42,9 @@ Page({
    * 触底加载
    */
   async onReachBottom() {
-    if (!this.data.auth || this.data.activeTab !== 'info') return;
+    if (!this.data.auth) return;
     const infoTab = this.selectComponent('#catInfoTab');
     if (infoTab) await infoTab.loadMorePhotos();
-  },
-
-  /**
-   * 切换选项卡
-   */
-  switchTab(e) {
-    const tab = e.currentTarget.dataset.tab;
-    this.setData({
-      activeTab: tab,
-      catInfoTab: this.selectComponent('#catInfoTab')
-    });
-
-    if (tab === 'info' && this.data.selectedCat) {
-      // setData 完成后组件即已就绪，用 nextTick 代替固定 300ms 等待
-      wx.nextTick(() => {
-        const catInfoTab = this.selectComponent('#catInfoTab');
-        if (catInfoTab) {
-          console.log('刷新猫咪信息组件');
-          catInfoTab.loadCatData(this.data.selectedCat);
-        }
-      });
-    }
-
-    // 如果切换到信息但没有选中猫，引导用户创建新猫
-    if (tab === 'info' && !this.data.selectedCat && !this.data.hasShownInfoModal) {
-      const infoTab = this.selectComponent('#catInfoTab');
-      if (infoTab) {
-        wx.showModal({
-          title: '提示',
-          content: '是否要添加新猫？',
-          confirmText: '添加新猫',
-          cancelText: '取消',
-          success: (res) => {
-            if (res.confirm) {
-              infoTab.createNewCat();
-              // 更新新建模式状态
-              this.setData({
-                isNewMode: true
-              });
-            }
-            // 无论用户是否确认，都标记为已显示过弹窗
-            this.setData({
-              hasShownInfoModal: true
-            });
-          }
-        });
-      } else {
-        // 没有找到组件实例也标记为已显示过弹窗，避免重复弹出
-        this.setData({
-          hasShownInfoModal: true
-        });
-      }
-    }
   },
 
   /**
@@ -215,7 +156,7 @@ Page({
       // 确保catInfoTab加载最新的猫咪信息（渲染完成后再取组件，不靠固定延时）
       wx.nextTick(() => {
         const catInfoTab = this.selectComponent('#catInfoTab');
-        if (catInfoTab && this.data.activeTab === 'info') {
+        if (catInfoTab) {
           console.log('调用catInfoTab.loadCat，catId:', catId);
           try {
             // 先初始化必要属性
@@ -248,22 +189,18 @@ Page({
     });
   },
 
-  // 添加记录
-  handleAddRecord() {
-    if (!this.data.selectedCat) {
-      return;
-    }
+  // 添加关系
+  handleAddRelation() {
+    if (!this.data.selectedCat) return;
+    const relationTab = this.selectComponent('#relationTab');
+    if (relationTab) relationTab.addRelation();
+  },
 
-    // 关系选项卡直接添加关系
-    if (this.data.activeTab === 'relation') {
-      const relationTab = this.selectComponent('#relationTab');
-      if (relationTab) {
-        relationTab.addRelation();
-      }
-    } else if (this.data.activeTab === 'medical') {
-      const medicalRecords = this.selectComponent('#medicalRecords');
-      if (medicalRecords) medicalRecords.addRecord();
-    }
+  // 添加医疗记录
+  handleAddMedical() {
+    if (!this.data.selectedCat) return;
+    const medicalRecords = this.selectComponent('#medicalRecords');
+    if (medicalRecords) medicalRecords.addRecord();
   },
 
   // 新建猫咪
@@ -279,11 +216,7 @@ Page({
         catInfoTab: infoTab
       });
     } else {
-      console.log('未找到catInfoTab组件，请确保在信息选项卡已激活');
-    }
-    // 如果当前不在信息选项卡，则切换到信息选项卡
-    if (this.data.activeTab !== 'info') {
-      this.setData({ activeTab: 'info' });
+      console.log('未找到catInfoTab组件');
     }
   },
 
@@ -333,17 +266,12 @@ Page({
     });
   },
 
-  // 按钮
+  // 浮动按钮：已选猫或新建中 → 保存；否则 → 新建猫
   handleActionButtonClick() {
-    const { activeTab } = this.data;
-    if (activeTab === 'relation' || activeTab === 'medical') {
-      this.handleAddRecord();
-    } else if (activeTab === 'info') {
-      if (this.data.selectedCat || this.data.isNewMode) {
-        this.handleSaveCat();
-      } else {
-        this.handleCreateNewCat();
-      }
+    if (this.data.selectedCat || this.data.isNewMode) {
+      this.handleSaveCat();
+    } else {
+      this.handleCreateNewCat();
     }
   },
 
