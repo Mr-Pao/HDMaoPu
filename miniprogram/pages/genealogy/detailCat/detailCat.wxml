@@ -112,10 +112,6 @@
                 <text class="{{cat.colour ? '' : 'is-empty'}}">{{cat.colour || '-'}}</text>
               </view>
             </view>
-            <view class="profile-row">
-              <text class="profile-label">性别</text>
-              <text class="profile-value {{cat.gender ? '' : 'is-empty'}}">{{cat.gender || '未知'}}</text>
-            </view>
             <view class="profile-row" wx:if="{{cat.birthday}}">
               <text class="profile-label">{{text_cfg.detail_cat.label_birthday}}</text>
               <text class="profile-value">{{cat.birthday}}</text>
@@ -123,10 +119,6 @@
             <view class="profile-row" wx:if="{{cat.nickname}}">
               <text class="profile-label">{{text_cfg.detail_cat.label_nickname}}</text>
               <text class="profile-value">{{cat.nickname}}</text>
-            </view>
-            <view class="profile-row" wx:if="{{cat.campus}}">
-              <text class="profile-label">校区</text>
-              <text class="profile-value">{{cat.campus}}{{cat.area ? ' · ' + cat.area : ''}}</text>
             </view>
             <view class="profile-row" wx:if="{{cat.haunts_text}}">
               <text class="profile-label">出没地点</text>
