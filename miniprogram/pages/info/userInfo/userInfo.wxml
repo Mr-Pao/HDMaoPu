@@ -93,7 +93,25 @@
 </popup>
 
 <popup id="achievement-detail-popup" style="--popup-background: var(--color-surface);" show="{{showAchvDetail}}" position="center" bind:close="closeAchvDetail">
-  <achievementDetail id="achievement-detail" wx:if="{{selectedAchievement}}" achievement="{{selectedAchievement}}" bind:close="closeAchvDetail" />
+  <view slot="header">
+    <popup-header title="成就详情" close-position="left" bind:close="closeAchvDetail" />
+  </view>
+  <view class="achv-detail" wx:if="{{selectedAchievement}}">
+    <view class="achv-detail-art">
+      <image class="achv-detail-img" src="{{selectedAchievement.frontImage}}" mode="aspectFit" />
+    </view>
+    <view class="achv-detail-name">{{selectedAchievement.name}}</view>
+    <view class="achv-detail-tags" wx:if="{{selectedAchievement.series || selectedAchievement.level}}">
+      <text class="achv-detail-tag" wx:if="{{selectedAchievement.series}}">{{selectedAchievement.series}}</text>
+      <text class="achv-detail-tag level" wx:if="{{selectedAchievement.level}}">{{selectedAchievement.level}}</text>
+    </view>
+    <view class="achv-detail-block" wx:if="{{selectedAchievement.desc}}">
+      <view class="achv-detail-block-title">获得条件</view>
+      <view class="achv-detail-block-body">{{selectedAchievement.desc}}</view>
+    </view>
+    <view class="achv-detail-intro" wx:if="{{selectedAchievement.intro}}">{{selectedAchievement.intro}}</view>
+    <view class="achv-detail-date" wx:if="{{selectedAchievement.unlock_time_text}}">已点亮 · {{selectedAchievement.unlock_time_text}}</view>
+  </view>
 </popup>
 
 <achievement-unlock id="achievement-unlock" />

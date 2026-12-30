@@ -11,12 +11,43 @@ import config from "../../config";
 import { showTab, tabBarOnScroll, getNavBottom } from "../../utils/page";
 import { signCosUrl } from "../../utils/common";
 import { getUserShowcase } from "../../utils/achievement";
+import { getCatalog as getV2Catalog } from "../../utils/achievementV2";
 
 const app = getApp();
 
 const share_text = config.text.app_name + ' - ' + config.text.genealogy.share_tip;
 
 // Keep a clear space for each badge; random offsets only vary its presentation.
+// 榜单行只带 openid 短哈希（隐私），展示位直接下发 V2 徽章 key；用公共目录渲染图片与名称。
+// 对方是隐藏章且当前查看者尚未解锁时，目录不下发真实名称，用神秘占位图。
+function buildShowcaseFromKeys(keys, catalog) {
+  const defs = (catalog && catalog.defs) || [];
+  const defMap = new Map(defs.map(def => [def.id, def]));
+  let assetPrefix = '';
+  for (const def of defs) {
+    if (typeof def?.image === 'string' && def.image) {
+      const index = def.image.lastIndexOf('/');
+      if (index >= 0) { assetPrefix = def.image.slice(0, index + 1); break; }
+    }
+  }
+  return (keys || []).map(key => {
+    const def = defMap.get(key);
+    if (def && def.name) {
+      return { key, name: def.name, frontImage: def.image || '', unlock_time: null, unlocked: true };
+    }
+    const placeholder = key.startsWith('badge_14_')
+      ? 'achievement_placeholder_secret.png'
+      : (key.startsWith('badge_15_') ? 'achievement_placeholder_star.png' : '');
+    return {
+      key,
+      name: '隐藏成就',
+      frontImage: placeholder && assetPrefix ? assetPrefix + placeholder : '',
+      unlock_time: null,
+      unlocked: true,
+    };
+  });
+}
+
 function arrangeShowcase(badges) {
   const layouts = {
     1: [[50, 47, 340]],
@@ -84,7 +115,7 @@ Page({
     showTab(this);
   },
   async openAchievementShowcase(e) {
-    const { openid, name } = e.detail;
+    const { openid, name, keys } = e.detail;
     const requestId = (this._achievementShowcaseRequestId || 0) + 1;
     this._achievementShowcaseRequestId = requestId;
     this.setData({
@@ -95,7 +126,13 @@ Page({
       achievementShowcase: [],
     });
     try {
-      const showcase = await getUserShowcase(openid);
+      let showcase;
+      if (Array.isArray(keys) && keys.length) {
+        const catalog = await getV2Catalog();
+        showcase = buildShowcaseFromKeys(keys, catalog);
+      } else {
+        showcase = await getUserShowcase(openid);
+      }
       if (this._achievementShowcaseRequestId !== requestId) return;
       this.setData({ achievementShowcase: arrangeShowcase(showcase), achievementShowcaseLoading: false });
     } catch (error) {

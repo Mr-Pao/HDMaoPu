@@ -336,3 +336,95 @@ page {
 .menu-item:active { background: var(--color-gray-light); }
 .right-arrow .iconfont { margin: 0; font-size: 28rpx; color: var(--color-gray-max); }
 
+/* 成就详情弹窗（拾光册 V2） */
+.achv-detail {
+  padding: var(--space-sm) 0 var(--space-sm);
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.achv-detail-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 260rpx;
+  height: 260rpx;
+  margin: 0 auto;
+}
+
+.achv-detail-img {
+  width: 100%;
+  height: 100%;
+}
+
+.achv-detail-name {
+  margin-top: var(--space-md);
+  font-size: 36rpx;
+  font-weight: 700;
+  color: var(--color-black-light);
+  line-height: 1.4;
+}
+
+.achv-detail-tags {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+
+.achv-detail-tag {
+  padding: 4rpx 20rpx;
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-caption);
+  line-height: 1.5;
+  color: var(--color-gray-max);
+  background: var(--color-gray-light);
+}
+
+.achv-detail-tag.level {
+  color: var(--color-primary-text);
+  background: var(--color-primary-light);
+}
+
+.achv-detail-block {
+  margin-top: var(--space-md);
+  padding: 20rpx 24rpx;
+  border-radius: 16rpx;
+  background: var(--color-gray-light);
+  text-align: left;
+}
+
+.achv-detail-block-title {
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  color: var(--color-primary-text);
+  line-height: 1.5;
+}
+
+.achv-detail-block-body {
+  margin-top: 6rpx;
+  font-size: var(--font-size-caption);
+  color: var(--color-gray-max);
+  line-height: 1.6;
+}
+
+.achv-detail-intro {
+  margin-top: var(--space-md);
+  font-size: var(--font-size-body);
+  color: var(--color-primary-text);
+  line-height: 1.7;
+  text-align: left;
+}
+
+.achv-detail-date {
+  margin-top: var(--space-md);
+  padding-top: 16rpx;
+  border-top: 1rpx solid var(--color-gray-normal);
+  font-size: var(--font-size-caption);
+  color: var(--color-gray-max);
+  text-align: center;
+  line-height: 1.5;
+}
+

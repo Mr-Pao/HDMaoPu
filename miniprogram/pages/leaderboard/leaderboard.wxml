@@ -92,9 +92,9 @@
       <view class="achievement-showcase-entry" style="{{item.entryStyle}}">
         <view class="achievement-showcase-art">
           <view class="achievement-showcase-shadow"></view>
-          <achievementBadge class="achievement-showcase-badge" front="{{item.frontImage}}" back="{{item.backImage}}" size="{{item.displaySize}}" />
+          <image class="achievement-showcase-badge" src="{{item.frontImage}}" mode="aspectFit" style="width: {{item.displaySize}}rpx; height: {{item.displaySize}}rpx;" />
         </view>
-        <view class="achievement-showcase-name material-{{item.materialKey}}" style="{{item.materialColor ? 'color: ' + item.materialColor : ''}}">{{item.tierName}}</view>
+        <view class="achievement-showcase-name">{{item.name}}</view>
       </view>
     </view>
   </view>

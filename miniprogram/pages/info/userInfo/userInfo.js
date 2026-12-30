@@ -172,7 +172,7 @@ Page({
     if (canAchievement) this.loadShowcase();
   },
 
-  // 每个成就类目只展示当前已解锁的最高等级
+  // 展示位：读取拾光册 V2 已解锁徽章 + 用户保存的展示位（旧 V1 key 自动回退为默认最近 3 枚）
   async loadShowcase() {
     try {
       const openid = this.data.user && this.data.user.openid;

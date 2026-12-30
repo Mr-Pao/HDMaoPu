@@ -81,9 +81,11 @@ Component({
     },
 
     openShowcase(e) {
-      const { openid, name } = e.currentTarget.dataset;
+      const { openid, name, index } = e.currentTarget.dataset;
       if (!openid) return;
-      this.triggerEvent('showcase', { openid, name: name || '猫友' });
+      const item = this.data.list[Number(index)] || {};
+      // 榜单只下发 openid 短哈希（不暴露原始 openid），展示位 key 随行下发
+      this.triggerEvent('showcase', { openid, name: name || '猫友', keys: Array.isArray(item.showcase) ? item.showcase : [] });
     },
   }
 })

@@ -323,9 +323,9 @@ async function getMyAchievements() {
   };
 }
 
-// 已获得的成就数（含已下线徽章的记录），与排行榜口径一致
+// 已获得的成就数（拾光册 V2 口径，与排行榜一致）
 async function getMyAchievementCount() {
-  return (await syncAchievements()).unlocked.length;
+  return (await getUnlockedList()).length;
 }
 
 // 新点亮：解锁不满 7 天且本机还没点开看过详情
@@ -361,53 +361,129 @@ async function getNewBadgeCount() {
   return getV2UnreadCount();
 }
 
+// —— 主页展示位 / 榜单展示：改用「我的拾光册」（V2）徽章 ——
+// V2 每枚徽章 id 即 ladderId，key 形如 badge_01_01；user.showcase_achievements 存 id 数组。
+const SHOWCASE_KEY_RE = /^badge_\d{2}_\d{2}$/;
+
+// 把 V2 目录 def + 获得记录转成展示位徽章结构（兼容旧展示字段名）
+function toV2ShowcaseBadge(def, rec) {
+  return {
+    key: def.id,
+    name: def.name,
+    desc: def.condition || '',
+    condition: def.condition || '',
+    intro: def.intro || '',
+    series: def.series,
+    level: def.level || '',
+    ladderId: def.id,
+    frontImage: def.image || '',
+    image: def.image || '',
+    unlock_time: rec?.create_date || null,
+    unlocked: true,
+  };
+}
+
+function toOwnedBadge(def, rec) {
+  const badge = toV2ShowcaseBadge(def, rec);
+  // 兜底：极少数隐藏章若未下发真实名称/图片，用占位图与通用名
+  if (!def.name) {
+    badge.name = '隐藏成就';
+    badge.frontImage = def.placeholderUrl || '';
+  }
+  return badge;
+}
+
 async function getUnlockedList() {
-  const [data, user] = await Promise.all([syncAchievements(), getUser()]);
-  return buildLadders(data, data.unlocked, data.counts, user?.userInfo?.nickName || '').flatMap(ladder => ladder.tiers).filter(item => item.unlocked);
+  try {
+    const [catalog, result] = await Promise.all([getV2Catalog(), syncV2()]);
+    const owned = Array.isArray(result?.owned) ? result.owned : [];
+    const defMap = new Map((catalog?.defs || []).map(def => [def.id, def]));
+    const earnedMap = new Map((result?.earned || []).map(rec => [rec.key, rec]));
+    return owned
+      .map(id => {
+        const def = defMap.get(id);
+        if (!def) return null;
+        return toOwnedBadge(def, earnedMap.get(id) || null);
+      })
+      .filter(Boolean);
+  } catch (error) {
+    console.warn('读取已解锁成就失败', error);
+    return [];
+  }
 }
 
+// V2 每枚徽章 ladderId 即 id，无需按阶梯去重
 function highestUnlockedByCategory(list) {
-  const result = [];
-  list.forEach(achievement => {
-    const index = result.findIndex(item => item.ladderId === achievement.ladderId);
-    if (index < 0) result.push(achievement);
-    else if (achievement.tier > result[index].tier) result[index] = achievement;
-  });
-  return result;
+  return (list || []).slice();
 }
 
-function resolveShowcase(unlocked, saved) {
-  const available = highestUnlockedByCategory(unlocked);
-  if (saved === null) return available.slice(-3).reverse();
-  return highestUnlockedByCategory(saved
-    .map(item => available.find(candidate => candidate.ladderId === item.ladderId))
-    .filter(Boolean)).slice(0, 3);
-}
-
+// 未设置、或遗留旧 V1 key（非 badge_ 开头）时返回 null，走默认展示
 function savedShowcase(user, badges) {
-  if (!Array.isArray(user?.showcase_achievements)) return null;
-  return user.showcase_achievements.map(key => badges.find(item => item.key === key)).filter(Boolean);
+  const saved = user?.showcase_achievements;
+  if (!Array.isArray(saved)) return null;
+  if (!saved.some(key => typeof key === 'string' && key.startsWith('badge_'))) return null;
+  return saved.map(key => badges.find(item => item.key === key)).filter(Boolean);
+}
+
+function sortByUnlockDesc(badges) {
+  return badges.slice().sort((a, b) => {
+    const ta = a.unlock_time ? new Date(a.unlock_time).getTime() : 0;
+    const tb = b.unlock_time ? new Date(b.unlock_time).getTime() : 0;
+    return tb - ta;
+  });
+}
+
+// saved === null（从未设置/旧 V1 遗留）→ 最近解锁的 3 枚；否则按保存顺序最多 3 枚
+function resolveShowcase(unlocked, saved) {
+  const available = highestUnlockedByCategory(unlocked || []);
+  const picked = Array.isArray(saved) ? saved.slice(0, 3) : [];
+  if (picked.length === 0) return sortByUnlockDesc(available).slice(0, 3);
+  return picked;
 }
 
 // 当前用户保存的展示位（null 表示从未设置）
 async function getShowcase(openid) {
   try {
-    const [{ result: user }, data] = await Promise.all([
+    const [{ result: user }, unlocked] = await Promise.all([
       app.cloud.db.collection('user').findOne({ openid }),
-      syncAchievements(),
+      getUnlockedList(),
     ]);
-    return savedShowcase(user, buildLadders(data, data.unlocked, null, user?.userInfo?.nickName || '').flatMap(ladder => ladder.tiers));
+    return savedShowcase(user, unlocked);
   } catch (e) {
     console.log('读取展示位失败', e);
     return null;
   }
 }
 
+// 隐藏章未在查看者目录中解锁时，只能拿占位图：从目录中任一正常徽章图片取资源前缀
+function catalogAssetPrefix(catalog) {
+  const defs = catalog?.defs || [];
+  for (const def of defs) {
+    if (typeof def?.image === 'string' && def.image) {
+      const index = def.image.lastIndexOf('/');
+      if (index >= 0) return def.image.slice(0, index + 1);
+    }
+  }
+  return '';
+}
+
+function hiddenSeriesName(key) {
+  if (key.startsWith('badge_14_')) return '奇遇收藏家';
+  if (key.startsWith('badge_15_')) return '星光纪念馆';
+  return '隐藏成就';
+}
+
+function hiddenPlaceholderName(key) {
+  if (key.startsWith('badge_14_')) return 'achievement_placeholder_secret.png';
+  if (key.startsWith('badge_15_')) return 'achievement_placeholder_star.png';
+  return '';
+}
+
 // 其他用户的展示位（排行榜用）
 async function getUserShowcase(openid) {
   const [{ result: user }, catalog] = await Promise.all([
     app.cloud.db.collection('user').findOne({ openid }),
-    getCatalog(),
+    getV2Catalog(),
   ]);
   const records = [];
   const pageSize = 100;
@@ -418,8 +494,32 @@ async function getUserShowcase(openid) {
     records.push(...batch);
     if (batch.length < pageSize) break;
   }
-  const badges = buildLadders(catalog, records, null, user?.userInfo?.nickName || '').flatMap(ladder => ladder.tiers);
-  return resolveShowcase(badges.filter(item => item.unlocked), savedShowcase(user, badges));
+  const defMap = new Map((catalog?.defs || []).map(def => [def.id, def]));
+  const assetPrefix = catalogAssetPrefix(catalog);
+  const owned = records
+    .filter(rec => typeof rec?.key === 'string' && rec.key.startsWith('badge_'))
+    .map(rec => {
+      const def = defMap.get(rec.key);
+      if (def && def.name) return toV2ShowcaseBadge(def, rec);
+      // 对方解锁的是隐藏章而当前查看者尚未解锁：目录不下发真实信息，用隐藏占位
+      const placeholder = hiddenPlaceholderName(rec.key);
+      const frontImage = placeholder && assetPrefix ? `${assetPrefix}${placeholder}` : '';
+      return {
+        key: rec.key,
+        name: '隐藏成就',
+        desc: '',
+        condition: '',
+        intro: '',
+        series: hiddenSeriesName(rec.key),
+        level: '',
+        ladderId: rec.key,
+        frontImage,
+        image: '',
+        unlock_time: rec.create_date || null,
+        unlocked: true,
+      };
+    });
+  return resolveShowcase(owned, savedShowcase(user, owned));
 }
 
 // 保存主页展示位
@@ -428,7 +528,7 @@ async function setShowcase(keys) {
   if (!user || !user._id) {
     return false;
   }
-  keys = (keys || []).slice(0, 3);
+  keys = (keys || []).filter(key => typeof key === 'string' && SHOWCASE_KEY_RE.test(key)).slice(0, 3);
   try {
     await api.curdOp({
       operation: "update",

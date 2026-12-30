@@ -279,18 +279,6 @@ heart {
   text-align: center;
 }
 
-.achievement-showcase-name.material-bronze {
-  color: var(--color-achievement-bronze);
-}
-
-.achievement-showcase-name.material-silver {
-  color: var(--color-achievement-silver);
-}
-
-.achievement-showcase-name.material-gold {
-  color: var(--color-achievement-gold);
-}
-
 @keyframes showcase-badge-arrive {
   from {
     opacity: 0;

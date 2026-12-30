@@ -6,7 +6,6 @@
     "achievementRank": "/components/achievementRank/achievementRank",
     "popup": "/components/popup/popup",
     "achievement-unlock": "/components/achievementUnlock/achievementUnlock",
-    "achievementBadge": "/components/achievementBadge/achievementBadge",
     "popup-header": "/components/popupHeader/popupHeader",
     "modifyUserInfo": "/components/modifyUserInfo/modifyUserInfo"
   },

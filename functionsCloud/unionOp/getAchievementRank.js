@@ -1,14 +1,19 @@
 const crypto = require('crypto')
+const { DEFS } = require('./achievementDefs')
 
 // 成就数量排行榜：按解锁成就数排出前 200 名
 // 注：$limit 直接截断，末尾同分的人会按 openid 字典序被砍掉一部分（并列名次不完整），当前用户量下不处理
 // RANK_LIMIT 与前端 components/achievementRank/achievementRank.wxml 的「200名外」文案保持一致
 const RANK_LIMIT = 200;
+// 只统计当前生效的 V2「拾光册」68 枚成就（key 形如 badge_XX_YY）；旧 V1 3D 徽章已冻结，
+// 仍留在 achievement 集合里但不再计入榜单，避免 V1+V2 混算与前端「已获得数」口径不一致。
+const V2_KEYS = DEFS.map(def => def.id)
 
 module.exports = async (ctx) => {
   // 1. 按获得记录统计数量，同分按 openid 稳定排序。
   const { result: grouped } = await ctx.cloud.db.collection('achievement')
     .aggregate([
+      { $match: { key: { $in: V2_KEYS } } },
       { $group: { _id: '$openid', count: { $sum: 1 } } },
       { $sort: { count: -1, _id: 1 } },
       { $limit: RANK_LIMIT },
@@ -22,13 +27,21 @@ module.exports = async (ctx) => {
   const openids = grouped.map(g => g._id);
   const { result: users } = await ctx.cloud.db.collection('user').find(
     { openid: { $in: openids } },
-    { projection: { openid: 1, userInfo: 1 } }
+    { projection: { openid: 1, userInfo: 1, showcase_achievements: 1 } }
   );
   const userMap = {};
+  const showcaseMap = {};
+  const SHOWCASE_KEY_RE = /^badge_\d{2}_\d{2}$/;
   const score = info => Number(Boolean(info?.nickName)) * 2 + Number(Boolean(info?.avatarUrl));
   (users || []).forEach(u => {
     const info = u.userInfo || {};
     if (!userMap[u.openid] || score(info) > score(userMap[u.openid])) userMap[u.openid] = info;
+    // 主页展示位（用户自选的 V2 徽章 id，最多 3 个）。排行榜不对外暴露原始 openid，
+    // 因此把展示位 key 随行下发，前端用公共目录渲染图片与名称。
+    const keys = Array.isArray(u.showcase_achievements)
+      ? u.showcase_achievements.filter(k => typeof k === 'string' && SHOWCASE_KEY_RE.test(k)).slice(0, 3)
+      : [];
+    if (!showcaseMap[u.openid] || keys.length) showcaseMap[u.openid] = keys;
   });
 
   // 3. 同数量并列，后续名次按人数跳位（例如 1、1、3、4）。
@@ -44,6 +57,7 @@ module.exports = async (ctx) => {
       rank,
       nickName: userMap[g._id]?.nickName || '神秘猫友',
       avatarUrl: userMap[g._id]?.avatarUrl || '',
+      showcase: showcaseMap[g._id] || [],
     };
   });
 
