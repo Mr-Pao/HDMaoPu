@@ -192,6 +192,36 @@ async function v2Catalog(db, openid, user) {
   };
 }
 
+// 管理后台目录：仅管理员（>=2 级）可读；隐藏成就也下发真实名称/条件/资源，并附每枚持有人数
+async function v2AdminCatalog(db, openid, user) {
+  if (Number(user?.manager) < 2) return { ok: false, error: '无权限' };
+  const ids = achievementDefs.DEFS.map(d => d.id);
+  const holders = {};
+  try {
+    const { result } = await db.collection('achievement').aggregate([
+      { $match: { key: { $in: ids } } },
+      { $group: { _id: '$key', count: { $sum: 1 } } },
+    ]);
+    (result || []).forEach(row => { holders[row._id] = Number(row.count) || 0; });
+  } catch (e) {
+    console.warn('[achievement] admin catalog holders failed', e?.message);
+  }
+  return {
+    ok: true,
+    totalCount: achievementDefs.totalCount,
+    normalCount: achievementDefs.normalCount,
+    specialCount: achievementDefs.specialCount,
+    seriesOrder: achievementDefs.SERIES_ORDER,
+    holders,
+    defs: achievementDefs.DEFS.map(def => ({
+      id: def.id, series: def.series, seriesNo: def.seriesNo, name: def.name,
+      level: def.level, hidden: def.hidden, metric: def.metric, minimum: def.minimum,
+      condition: def.condition, intro: def.intro, image: def.image, imageGray: def.imageGray,
+      placeholder: def.placeholder,
+    })),
+  };
+}
+
 // 兜底同步：补发全部指标，返回进度、已获得与待提示解锁
 async function v2Sync(db, openid, user) {
   const result = await achievementV2.sync(db, openid, user);
@@ -293,7 +323,7 @@ async function v2Rejudge(db, openid, user, args) {
 }
 
 const V2_OPS = {
-  v2Catalog, v2Sync, v2Event, v2Visit, v2Unread, v2MarkRead, v2Grant, v2Rejudge,
+  v2Catalog, v2AdminCatalog, v2Sync, v2Event, v2Visit, v2Unread, v2MarkRead, v2Grant, v2Rejudge,
 };
 
 async function handler(ctx) {

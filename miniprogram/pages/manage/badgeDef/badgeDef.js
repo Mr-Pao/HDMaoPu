@@ -1,11 +1,15 @@
-import { checkAuth } from "../../../utils/user";
+import { checkAuth, isManagerAsync } from "../../../utils/user";
 import { signCosUrl } from "../../../utils/common";
 import { levelOrderMap, roundRate } from "../../../utils/badge";
-import { clearAchievementCache, describeRule } from "../../../utils/achievement";
-import { generateUUID } from "../../../utils/utils";
-import { watchGeneration, stopGenerationWatch } from "./generationProgress";
 import api from "../../../utils/cloudApi";
 const app = getApp();
+
+// 超管授予认证类型（对应 achievementV2.awardBadgeManually 的 type）
+const CERT_OPTIONS = [
+  { type: 'builder', label: '猫谱建设者' },
+  { type: 'graduation', label: '青春留影' },
+  { type: 'guardian', label: '猫谱守护者' },
+];
 
 // 把云函数返回的实际概率取到一位小数，并保证合计正好 100（最大余数法）
 function roundRates(probs, levels) {
@@ -30,32 +34,34 @@ Page({
    */
   data: {
     activeTab: 'cat',
-    thicknessTicks: Array.from({ length: 11 }, (_, index) => index * 2),
-    thicknessMm: .6,
-    previewBadge: null,
-    savedThicknessMm: .6,
-    savingDisplaySettings: false,
-    materials: [],
-    userSeries: [],
-    catalogError: '',
+    // 猫猫徽章（badge_def / 抽取概率 / 兑换码）——独立于成就体系，保持原样
+    badgeDefs: [],
     catGroups: [],
     catLoading: false,
     catError: '',
-    badgeDefs: [],
-    pendingBadges: [],
-    allBadges: [],
-    draftCount: 0,
-    preparing: false,
-    activating: false,
-    generation: null,
-    prepareSummary: '',
-    prepareIndex: 0,
-    prepareCount: 1,
     weightRows: [],
     weightHint: '',
     weightError: '',
     weightsDirty: false,
     savingWeights: false,
+    // 用户徽章 → 拾光册 V2（68 枚写死在云函数，后台只读目录 + 超管工具）
+    superManager: false,
+    v2Loading: false,
+    v2Loaded: false,
+    v2Error: '',
+    v2Series: [],
+    v2Total: 0,
+    v2Normal: 0,
+    v2Special: 0,
+    certOptions: CERT_OPTIONS,
+    userKeyword: '',
+    searchingUsers: false,
+    userResults: [],
+    targetUser: null,
+    badgeOptions: [],
+    badgeIndex: -1,
+    acting: false,
+    actLog: '',
   },
 
   jsData: {
@@ -72,7 +78,7 @@ Page({
   async onLoad() {
     await checkAuth(this, 2);
     if (this.data.auth) {
-      this.setData({ canEdit: true });
+      this.setData({ canEdit: true, superManager: !!(await isManagerAsync(99)) });
       await this.loadBadgeDefs();
     }
   },
@@ -80,246 +86,191 @@ Page({
   async onShow() {
     if (!this.data.auth) return;
     if (this.data.activeTab === 'cat') await this.loadBadgeDefs();
-    else await this.loadUserCatalog();
+    else await this.loadV2Catalog();
   },
-
-  onUnload() { stopGenerationWatch(this); },
 
   switchTab(e) {
     const activeTab = e.currentTarget.dataset.tab;
     if (activeTab === this.data.activeTab) return;
     this.setData({ activeTab });
     if (activeTab === 'cat') this.loadBadgeDefs();
-    else this.loadUserCatalog();
+    else this.loadV2Catalog();
   },
 
-  async loadUserCatalog() {
+  // ===== 拾光册 V2 只读目录 =====
+  async loadV2Catalog(force) {
+    if (this.data.v2Loading) return;
+    if (this.data.v2Loaded && !force) return;
+    this.setData({ v2Loading: true, v2Error: '' });
     try {
-      const response = await app.cloud.function.invoke('unionOp', {
-        unionAction: 'manageAchievementCatalog', action: 'list',
+      const { result } = await app.cloud.function.invoke('unionOp', {
+        unionAction: 'achievement', op: 'v2AdminCatalog',
       });
-      const result = response.result;
       if (!result?.ok) throw new Error(result?.error || '读取失败');
-      const metrics = result.metrics || {};
-      const sign = url => /^https:\/\//.test(url || '') ? signCosUrl(url) : url;
-      const materials = await Promise.all((result.materials || []).map(async item => ({
-        ...item, preview: item.image ? await sign(item.image) : '',
-      })));
-      const materialName = Object.fromEntries(materials.map(item => [item.key, item.name]));
-      const badges = await Promise.all((result.badges || []).map(async badge => ({
-        ...badge,
-        preview: badge.frontImage ? await sign(badge.frontImage) : '',
-        assetStatusText: badge.generation?.status === 'running'
-          ? `${badge.generation.label} ${badge.generation.step}/${badge.generation.total}`
-          : badge.generation?.status === 'failed' ? '素材更新失败'
-          : (badge.needsAssets || !badge.backImage || !badge.model3dUrl) ? '素材待更新' : '背面及 3D 已就绪',
-        // 带条件的规则显示完整说明，普通累计规则只显示门槛
-        thresholdText: badge.rule?.window || badge.rule?.agg || badge.rule?.filter
-          ? describeRule(badge.rule, metrics)
-          : `${badge.rule?.count || 0}${metrics[badge.rule?.metric]?.unit || ''}`,
-        statusText: `${{ active: '上线', test: '测试' }[badge.status] || '草稿'} · ${materialName[badge.materialKey] || '无材质'}`,
-        needsUpload: !/^https:\/\//.test(badge.frontImage || ''),
-      })));
-      badges.sort((a, b) => (a.sort || 0) - (b.sort || 0) || a.key.localeCompare(b.key));
-      const seriesNames = [...new Set(badges.map(item => item.series))];
-      const preview = badges.find(badge => badge.frontImage && badge.backImage && badge.model3dUrl && !badge.needsAssets && badge.generation?.status !== 'failed');
-      const previewBadge = preview ? {
-        ...preview,
-        engravingModels: badges.filter(badge => badge.series === preview.series && badge.rule?.metric === preview.rule?.metric)
-          .map(badge => badge.model3dUrl).filter(Boolean),
-      } : null;
+      const holders = result.holders || {};
+      const defs = (result.defs || []).map(def => ({ ...def, holders: holders[def.id] || 0 }));
+      const seriesNames = [...new Set([...(result.seriesOrder || []), ...defs.map(def => def.series)])];
+      const v2Series = seriesNames.map(name => {
+        const items = defs.filter(def => def.series === name).sort((a, b) => String(a.id).localeCompare(String(b.id)));
+        return { name, count: items.length, hidden: items.length > 0 && items.every(def => def.hidden), items };
+      }).filter(group => group.items.length);
+      const badgeOptions = defs.map(def => ({
+        id: def.id,
+        label: `${def.series} · ${def.name}${def.level ? `（${def.level}）` : ''}`,
+      }));
       this.setData({
-        materials,
-        previewBadge,
-        thicknessMm: result.displaySettings?.thicknessMm ?? .6,
-        savedThicknessMm: result.displaySettings?.thicknessMm ?? .6,
-        pendingBadges: badges.filter(badge => badge.needsAssets || !badge.model3dUrl || !badge.backImage || !badge.serialReady).map(badge => ({ key: badge.key, name: badge.name })),
-        allBadges: badges.map(badge => ({ key: badge.key, name: badge.name, status: badge.status })),
-        draftCount: badges.filter(badge => badge.status === 'draft').length,
-        userSeries: seriesNames.map(name => {
-          const items = badges.filter(item => item.series === name);
-          const metricKeys = [...new Set([...Object.keys(metrics), ...items.map(item => item.rule?.metric)])];
-          return {
-            name,
-            count: items.length,
-            groups: metricKeys.map(metric => ({
-              metric,
-              name: metrics[metric]?.name || metrics[metric]?.label || metric,
-              items: items.filter(item => item.rule?.metric === metric)
-                .sort((a, b) => a.rule.count - b.rule.count || (a.sort || 0) - (b.sort || 0)),
-            })).filter(group => group.items.length),
-          };
-        }),
-        catalogError: '',
+        v2Series,
+        v2Total: result.totalCount || defs.length,
+        v2Normal: result.normalCount || 0,
+        v2Special: result.specialCount || 0,
+        badgeOptions,
+        v2Loaded: true,
       });
     } catch (error) {
-      this.setData({ catalogError: error.message || '用户徽章目录读取失败' });
+      this.setData({ v2Error: error.message || '拾光册徽章读取失败' });
+    } finally {
+      this.setData({ v2Loading: false });
     }
   },
 
-  onThicknessChange(e) {
-    if (this.data.savingDisplaySettings) return;
-    const value = Number(e.detail.value);
-    if (!Number.isFinite(value)) return;
-    this.setData({ thicknessMm: Math.max(0, Math.min(20, Math.round(value))) / 10 });
+  onReloadV2() {
+    this.loadV2Catalog(true);
   },
 
-  stepThickness(e) {
-    if (this.data.savingDisplaySettings) return;
-    const next = Math.round((this.data.thicknessMm + Number(e.currentTarget.dataset.delta)) * 10);
-    this.setData({ thicknessMm: Math.max(0, Math.min(20, next)) / 10 });
+  // ===== 超管工具：按昵称搜用户 → 重算 / 授予认证 / 直接发徽章 =====
+  onUserKeyword(e) {
+    this.setData({ userKeyword: e.detail.value });
   },
 
-  async saveDisplaySettings() {
-    if (this.data.savingDisplaySettings) return;
-    this.setData({ savingDisplaySettings: true });
-    try {
-      const { result } = await app.cloud.function.invoke('unionOp', {
-        unionAction: 'manageAchievementCatalog', action: 'saveDisplaySettings', data: { thicknessMm: this.data.thicknessMm },
-      });
-      if (!result?.ok) throw new Error(result?.error || '保存失败');
-      this.setData({ savedThicknessMm: result.displaySettings.thicknessMm });
-      clearAchievementCache();
-      wx.showToast({ title: '已保存', icon: 'success' });
-    } catch (error) {
-      wx.showToast({ title: error.message || '保存失败', icon: 'none' });
-    } finally { this.setData({ savingDisplaySettings: false }); }
-  },
-
-  // 全量刷新：逐枚重算背面图、3D 轮廓并整理历史编号，已有素材也一并重算
-  async refreshBadges() {
-    if (this.data.preparing || this.data.activating) return;
-    const badges = this.data.allBadges;
-    if (!badges.length) {
-      wx.showToast({ title: '暂无可更新的徽章', icon: 'none' });
+  async searchUsers() {
+    if (this.data.searchingUsers) return;
+    const keyword = (this.data.userKeyword || '').trim();
+    if (!keyword) {
+      wx.showToast({ title: '请输入昵称关键词', icon: 'none' });
       return;
     }
-    const confirmed = await new Promise(resolve => wx.showModal({
-      title: '重新生成素材',
-      content: `将重新生成 ${badges.length} 枚徽章的背面图、3D 轮廓，并补齐缺失的历史编号，过程中请保持页面打开。`,
-      success: res => resolve(res.confirm),
-      fail: () => resolve(false),
-    }));
-    if (!confirmed) return;
-    this.setData({ preparing: true, catalogError: '', prepareSummary: '', prepareIndex: 0, prepareCount: badges.length, generation: { label: '开始生成' } });
-    const failed = [];
+    this.setData({ searchingUsers: true, userResults: [], targetUser: null, actLog: '' });
     try {
-      for (let index = 0; index < badges.length; index++) {
-        this.setData({ prepareSummary: `第 ${index + 1}/${badges.length} 枚 · ${badges[index].name}`, prepareIndex: index, generation: { label: '开始生成' } });
-        const generationId = generateUUID();
-        watchGeneration(this, badges[index].key, generationId);
-        try {
-          let pending;
-          let rounds = 0;
-          do {
-            const { result } = await app.cloud.function.invoke('unionOp', {
-              unionAction: 'manageAchievementCatalog', action: 'prepareBadge', data: { key: badges[index].key, generationId, force: true },
-            });
-            if (!result?.ok) throw new Error(result?.error || '生成失败');
-            pending = result.pending;
-            if (pending) this.setData({ generation: { label: '素材已就绪，正在整理历史编号', status: 'complete' } });
-            if (pending && rounds++ >= 200) throw new Error('历史编号整理超过 200 轮，请稍后继续');
-          } while (pending);
-        } catch (error) {
-          failed.push(`${badges[index].name}：${error.message || '生成失败'}`);
-        } finally { stopGenerationWatch(this); }
-      }
-      clearAchievementCache();
-    } finally {
-      this.setData({ preparing: false, generation: null, prepareSummary: '' });
-      await this.loadUserCatalog();
-    }
-    if (failed.length) {
-      this.setData({ catalogError: `${failed.length} 枚未完成：${failed.slice(0, 3).join('；')}${failed.length > 3 ? ' 等' : ''}` });
-      wx.showToast({ title: `${badges.length - failed.length} 枚已生成，${failed.length} 枚失败`, icon: 'none' });
-    } else {
-      wx.showToast({ title: '素材已生成', icon: 'success' });
-    }
-    await this.reviewOrphanAssets();
-  },
-
-  // 生成完扫一遍 COS：列出没有任何徽章引用的旧素材，管理员确认后再删
-  async reviewOrphanAssets() {
-    const call = async (action, data) => {
-      const { result } = await app.cloud.function.invoke('unionOp', { unionAction: 'manageAchievementCatalog', action, data });
-      if (!result?.ok) throw new Error(result?.error || '操作失败');
-      return result;
-    };
-    try {
-      const { orphans, totalSize } = await call('scanOrphanAssets');
-      if (!orphans.length) return;
-      const names = orphans.slice(0, 5).map(item => item.key.split('/').pop());
-      const size = totalSize >= 1024 * 1024 ? `${(totalSize / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(totalSize / 1024)} KB`;
-      const confirmed = await new Promise(resolve => wx.showModal({
-        title: `发现 ${orphans.length} 个旧素材`,
-        content: `没有任何徽章在用，共 ${size}：\n${names.join('\n')}${orphans.length > 5 ? `\n…等 ${orphans.length} 个` : ''}\n\n清除后不可恢复。`,
-        confirmText: '清除',
-        success: res => resolve(res.confirm),
-        fail: () => resolve(false),
-      }));
-      if (!confirmed) return;
-      wx.showLoading({ title: '清除中', mask: true });
-      const { deleted } = await call('deleteOrphanAssets', { keys: orphans.map(item => item.key) });
-      wx.hideLoading();
-      wx.showToast({ title: `已清除 ${deleted} 个`, icon: 'success' });
+      const { result } = await app.cloud.db.collection('user').find(
+        { 'userInfo.nickName': { $regex: keyword } }, { limit: 10 },
+      );
+      const users = await Promise.all((result || []).map(async u => ({
+        openid: u.openid || u._openid || '',
+        nickName: u.userInfo?.nickName || '匿名用户',
+        avatarUrl: u.userInfo?.avatarUrl ? await signCosUrl(u.userInfo.avatarUrl) : '',
+      })));
+      const userResults = users.filter(u => u.openid);
+      this.setData({ userResults });
+      if (!userResults.length) wx.showToast({ title: '没找到用户', icon: 'none' });
     } catch (error) {
-      wx.hideLoading();
-      console.warn('清理旧素材失败', error);
-      wx.showToast({ title: error.message || '清理旧素材失败', icon: 'none' });
+      wx.showToast({ title: '用户搜索失败', icon: 'none' });
+    } finally {
+      this.setData({ searchingUsers: false });
     }
   },
 
-  // 全部上线：校验素材与编号后批量切 active，不齐的列出原因
-  async activateAllBadges() {
-    if (this.data.preparing || this.data.activating || !this.data.draftCount) return;
+  selectTarget(e) {
+    const user = this.data.userResults[Number(e.currentTarget.dataset.index)];
+    if (!user) return;
+    this.setData({ targetUser: user, badgeIndex: -1, actLog: '' });
+  },
+
+  async rejudgeTarget() {
+    const target = this.data.targetUser;
+    if (!target || this.data.acting) return;
     const confirmed = await new Promise(resolve => wx.showModal({
-      title: '全部上线',
-      content: `将把 ${this.data.draftCount} 枚草稿徽章切为上线。素材或编号未就绪的会被拦下，上线后达成条件锁定不可修改。`,
+      title: '重算该用户成就',
+      content: `将删除 ${target.nickName} 的拾光册获得记录，并按当前数据重新判定全部 68 枚（不动旧 V1 徽章）。`,
       success: res => resolve(res.confirm),
       fail: () => resolve(false),
     }));
     if (!confirmed) return;
-    this.setData({ activating: true, catalogError: '' });
+    this.setData({ acting: true });
     try {
       const { result } = await app.cloud.function.invoke('unionOp', {
-        unionAction: 'manageAchievementCatalog', action: 'activateAll',
+        unionAction: 'achievement', op: 'v2Rejudge', target: target.openid,
       });
-      if (!result?.ok) throw new Error(result?.error || '上线失败');
-      clearAchievementCache();
-      await this.loadUserCatalog();
-      const blocked = result.blocked || [];
-      if (blocked.length) {
-        const detail = blocked.slice(0, 6).map(item => `${item.name}：${item.reason}`).join('\n');
-        await new Promise(resolve => wx.showModal({
-          title: `已上线 ${result.activated.length} 枚`,
-          content: `${blocked.length} 枚未满足条件：\n${detail}${blocked.length > 6 ? `\n…等 ${blocked.length} 枚` : ''}\n\n请先重新生成素材再重试。`,
-          showCancel: false,
-          complete: resolve,
-        }));
-      } else {
-        wx.showToast({ title: `已上线 ${result.activated.length} 枚`, icon: 'success' });
-      }
+      if (!result?.ok) throw new Error(result?.error || '重算失败');
+      const removed = (result.removed || []).length;
+      const owned = (result.owned || []).length;
+      const awarded = (result.awarded || []).length;
+      const msg = `移除 ${removed} 枚，重新判定后拥有 ${owned} 枚（补发 ${awarded} 枚）`;
+      this.setData({ actLog: `${target.nickName}：${msg}` });
+      wx.showModal({ title: '重算完成', content: msg, showCancel: false });
+      await this.loadV2Catalog(true);
     } catch (error) {
-      wx.showToast({ title: error.message || '上线失败', icon: 'none' });
-      this.setData({ catalogError: error.message || '上线失败' });
-    } finally { this.setData({ activating: false }); }
+      wx.showToast({ title: error.message || '重算失败', icon: 'none' });
+    } finally {
+      this.setData({ acting: false });
+    }
   },
 
-  editMaterial(e) {
-    const key = e.currentTarget.dataset.key || '';
-    wx.navigateTo({ url: `/pages/manage/badgeDef/achievementEditor/achievementEditor?mode=material&key=${key}` });
+  async grantCert(e) {
+    const type = e.currentTarget.dataset.type;
+    const target = this.data.targetUser;
+    const option = CERT_OPTIONS.find(item => item.type === type);
+    if (!target || !option || this.data.acting) return;
+    const confirmed = await new Promise(resolve => wx.showModal({
+      title: `授予「${option.label}」`,
+      content: `为 ${target.nickName} 写入「${option.label}」官方认证，并立即重算相关成就（认证类徽章仍需满足其它条件）。`,
+      success: res => resolve(res.confirm),
+      fail: () => resolve(false),
+    }));
+    if (!confirmed) return;
+    this.setData({ acting: true });
+    try {
+      const { result } = await app.cloud.function.invoke('unionOp', {
+        unionAction: 'achievement', op: 'v2Grant', target: target.openid, type,
+      });
+      if (!result?.ok) throw new Error(result?.error || '授予失败');
+      const awarded = (result.awarded || []).length;
+      const msg = result.existed
+        ? `此前已有「${option.label}」认证${awarded ? `，本次新点亮 ${awarded} 枚` : ''}`
+        : `已授予「${option.label}」认证${awarded ? `，新点亮 ${awarded} 枚徽章` : ''}`;
+      this.setData({ actLog: `${target.nickName}：${msg}` });
+      wx.showToast({ title: result.existed ? '已有该认证' : '已授予', icon: 'success' });
+      await this.loadV2Catalog(true);
+    } catch (error) {
+      wx.showToast({ title: error.message || '授予失败', icon: 'none' });
+    } finally {
+      this.setData({ acting: false });
+    }
   },
 
-  addUserAchievement() {
-    wx.navigateTo({ url: '/pages/manage/badgeDef/achievementEditor/achievementEditor?mode=badge' });
+  onBadgePick(e) {
+    this.setData({ badgeIndex: Number(e.detail.value) });
   },
 
-  editUserBadge(e) {
-    const key = e.currentTarget.dataset.key || '';
-    if (!key) return;
-    wx.navigateTo({ url: `/pages/manage/badgeDef/achievementEditor/achievementEditor?mode=badge&key=${key}` });
+  async grantBadge() {
+    const target = this.data.targetUser;
+    const option = this.data.badgeOptions[this.data.badgeIndex];
+    if (!target || !option || this.data.acting) return;
+    const confirmed = await new Promise(resolve => wx.showModal({
+      title: '直接发放徽章',
+      content: `为 ${target.nickName} 发放「${option.label}」（不校验条件，已有则跳过）。`,
+      success: res => resolve(res.confirm),
+      fail: () => resolve(false),
+    }));
+    if (!confirmed) return;
+    this.setData({ acting: true });
+    try {
+      const { result } = await app.cloud.function.invoke('unionOp', {
+        unionAction: 'achievement', op: 'v2Grant', target: target.openid, badgeId: option.id,
+      });
+      if (!result?.ok) throw new Error(result?.error || '发放失败');
+      const awarded = (result.awarded || []).length;
+      const msg = result.exists ? '该用户已拥有这枚徽章' : (awarded ? `已发放「${option.label}」` : '未发放');
+      this.setData({ actLog: `${target.nickName}：${msg}` });
+      wx.showToast({ title: result.exists ? '已拥有' : '已发放', icon: result.exists ? 'none' : 'success' });
+      await this.loadV2Catalog(true);
+    } catch (error) {
+      wx.showToast({ title: error.message || '发放失败', icon: 'none' });
+    } finally {
+      this.setData({ acting: false });
+    }
   },
 
+  // ===== 猫猫徽章（独立体系：badge_def / 抽取概率 / 兑换码） =====
   async loadBadgeDefs() {
     if (this.data.catLoading) return;
     this.setData({ catLoading: true, catError: '' });
@@ -423,7 +374,7 @@ Page({
     }
   },
 
-  // 修改
+  // 修改猫猫徽章定义
   onEdit(e) {
     if (!this.data.canEdit) return;
     const id = e.currentTarget.dataset.id || '';

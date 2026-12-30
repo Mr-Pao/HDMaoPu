@@ -1,8 +1,6 @@
 {
   "usingComponents": {
-    "no-auth": "/components/noAuth/noAuth",
-    "achievement-badge": "/components/achievementBadge/achievementBadge",
-    "slider-control": "/components/slider/slider"
+    "no-auth": "/components/noAuth/noAuth"
   },
   "navigationBarTitleText": "徽章管理"
 }

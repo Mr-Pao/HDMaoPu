@@ -115,7 +115,8 @@ const {
 // v1.65 新增 annualReport：按年聚合用户年度吸猫报告（只读本人数据）
 // v1.66 移植「我的拾光册」68 枚 V2 成就：achievement 新增 v2Catalog/v2Sync/v2Event/v2Visit/v2Unread/
 //       v2MarkRead/v2Grant/v2Rejudge；旧 awardMetric 桥接到 V2；旧 V1 徽章体系冻结（只读，不再发放）
-const FUNCTION_VERSION = 'v1.66'
+// v1.67 新增 v2AdminCatalog：管理后台「拾光册徽章」只读目录（管理员 >=2 可读，含隐藏章真实信息与每枚持有人数）
+const FUNCTION_VERSION = 'v1.67'
 
 const actionMap = {
     curdOp: curdOpHandler,

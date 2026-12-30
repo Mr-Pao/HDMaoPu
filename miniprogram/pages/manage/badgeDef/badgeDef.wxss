@@ -278,3 +278,136 @@ page {
 .weight-setting .form-error { margin-top: 12rpx; padding: 0; }
 .setting-actions { display: flex; align-items: center; gap: var(--space-sm); margin-top: var(--space-md); }
 .setting-actions .setting-save { margin-left: auto; }
+
+/* 拾光册 V2 管理（只读目录 + 超管工具） */
+.v2-hint {
+  margin: 8rpx 0 24rpx;
+  color: var(--color-gray-max);
+  font-size: 23rpx;
+  line-height: 1.6;
+}
+.v2-admin {
+  margin-bottom: 40rpx;
+}
+.v2-search {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 16rpx;
+}
+.v2-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 72rpx;
+  padding: 0 24rpx;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-black-min);
+  font-size: 26rpx;
+}
+.v2-search-btn {
+  flex: none;
+  margin: 0;
+}
+.v2-user-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  margin-top: 20rpx;
+}
+.v2-user {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 12rpx 20rpx 12rpx 12rpx;
+  border-radius: 999rpx;
+  background: var(--color-surface);
+  border: 2rpx solid transparent;
+}
+.v2-user.active {
+  border-color: var(--color-primary);
+}
+.v2-user-avatar {
+  flex: none;
+  width: 56rpx;
+  height: 56rpx;
+  border-radius: 50%;
+  background: var(--color-gray-normal);
+}
+.v2-user-name {
+  max-width: 240rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-black-min);
+  font-size: 25rpx;
+}
+.v2-target {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 20rpx;
+  padding: 20rpx;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.v2-target-info {
+  flex: 1;
+  min-width: 0;
+}
+.v2-target-name {
+  color: var(--color-black-light);
+  font-size: 27rpx;
+  font-weight: 500;
+}
+.v2-target-openid {
+  margin-top: 4rpx;
+  color: var(--color-gray-max);
+  font-size: 21rpx;
+  word-break: break-all;
+}
+.v2-sub-title {
+  margin-top: 24rpx;
+  color: var(--color-gray-max);
+  font-size: 23rpx;
+  line-height: 1.5;
+}
+.v2-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+  margin-top: 12rpx;
+}
+.v2-actions .form-button {
+  margin: 0;
+}
+.v2-picker {
+  flex: 1;
+  min-width: 0;
+  height: 72rpx;
+  padding: 0 24rpx;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  display: flex;
+  align-items: center;
+}
+.v2-picker-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-black-min);
+  font-size: 25rpx;
+}
+.v2-picker-value.placeholder {
+  color: var(--color-gray-max);
+}
+.v2-log {
+  margin-top: 20rpx;
+  padding: 16rpx 20rpx;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-black-min);
+  font-size: 24rpx;
+  line-height: 1.5;
+  word-break: break-all;
+}
