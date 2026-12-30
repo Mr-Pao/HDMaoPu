@@ -14,6 +14,8 @@ export default {
   starPlate: '#1f2942',
   starText: '#fffaf0',
   starSub: '#b9c2d8',
+  // 深蓝卡上的编号字，暖金一档
+  starAccent: '#f0cf8e',
   // 状态标签：寻找领养中（= --color-status-pending-*）；回喵星用深蓝卡上的半透明白
   seekBg: '#fff1e5',
   seekText: '#c55300',

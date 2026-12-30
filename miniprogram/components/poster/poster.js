@@ -1,5 +1,5 @@
-// 喵ID 卡：单页卡片（照片 + 名字卡），弹层里生成、换照片、保存、分享。
-// 用法：给 cat 和 coverImg，然后调 startDrawing()。绘制在 card.js，毛色在 coat.js
+// 喵ID 卡：单页卡片（整幅照片 + 底部信息卡），弹层里生成、换照片、保存、分享。
+// 用法：给 cat 和 coverImg，然后调 startDrawing()。绘制在 card.js
 import config from "../../config";
 import { downloadFile, signCosUrl } from "../../utils/common";
 import { generateMpCode } from "../../utils/mpcode";
@@ -111,12 +111,9 @@ Component({
       const { genealogy } = config.text;
       const adopt = config.cat_status_adopt[cat.adopt];
       return {
-        seed: cat._id,
         no,
         name: cat.name || '',
-        colour: cat.colour,
         gender: cat.gender,
-        sterilized: !!cat.sterilized,
         star: !!cat.to_star,
         // 只标值得让人看到的状态；「未领养」「待绝育」是默认情况，不写，详情页里有
         tag: cat.to_star ? genealogy.to_star_tip : (adopt === config.cat_status_adopt_target ? adopt : ''),
