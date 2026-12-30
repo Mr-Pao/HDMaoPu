@@ -462,14 +462,62 @@ page {
   width: 100%;
 }
 
-/* 档案区：两列 profile-grid + 整行 profile-row */
+/* 档案区：子分区标题 + 两列 profile-grid + 整行档案块 */
+.profile-subhead {
+  display: flex;
+  align-items: center;
+  padding: 4rpx 0 10rpx;
+}
+.profile-subhead-title {
+  position: relative;
+  padding-left: 16rpx;
+  color: var(--color-black-light);
+  font-size: 24rpx;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 1rpx;
+}
+.profile-subhead-title::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 6rpx;
+  height: 22rpx;
+  transform: translateY(-50%);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-primary);
+}
+/* 「特征与性格」子分区：与上方基本信息用细线隔开 */
+.profile-subhead-gap {
+  margin-top: 6rpx;
+  padding-top: 18rpx;
+  border-top: 1rpx solid var(--color-gray-light);
+}
 .profile-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: var(--space-lg);
   align-items: flex-start;
   padding-bottom: 4rpx;
-  border-bottom: 1rpx solid var(--color-gray-light);
+}
+/* 花色：图标 + 文本（与编辑页花色选项同一套图标） */
+.profile-colour {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+}
+.profile-colour-icon {
+  flex-shrink: 0;
+  width: 40rpx;
+  height: 40rpx;
+  margin-top: -4rpx;
+}
+.profile-paragraph {
+  display: block;
+}
+.profile-paragraph.is-empty {
+  color: var(--color-text-muted);
 }
 .profile-row {
   display: flex;
@@ -521,6 +569,7 @@ page {
   border-top: 1rpx solid var(--color-gray-light);
 }
 .profile-value.is-empty,
+.profile-value .is-empty,
 .profile-card .score.is-empty {
   color: var(--color-text-muted);
 }
@@ -1365,15 +1414,18 @@ page {
   white-space: nowrap;
 }
 
-/* 性格与行为标签：新猫上报时勾选的多选标签，排在「性格及特点」文字下方 */
+/* 特征与性格标签：新猫上报时勾选/自定义的多选标签，排在对应文本上方 */
 .cat-chip-rows {
   display: flex;
   flex-direction: column;
   gap: 12rpx;
-  margin-top: 12rpx;
+  margin-bottom: 10rpx;
 }
 .cat-chip-row {
   display: flex;
   flex-wrap: wrap;
   gap: 12rpx;
+}
+.profile-value .cat-chip-rows:last-child {
+  margin-bottom: 0;
 }

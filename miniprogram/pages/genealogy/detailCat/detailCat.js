@@ -33,6 +33,7 @@ import { signCosUrl } from "../../../utils/common";
 import api from "../../../utils/cloudApi";
 import { isDemoMode, getDemoCat } from "../../../utils/demo";
 import { trackViewCat, refreshAchievements } from "../../../utils/achievement";
+import { COLOUR_OPTIONS } from "../../../utils/colourOptions";
 
 const app = getApp();
 
@@ -49,6 +50,24 @@ function formatNickname(raw) {
   if (!raw) return '';
   const list = Array.isArray(raw) ? raw : String(raw).split(/[、,，/|]+/);
   return list.map(x => String(x || '').trim()).filter(Boolean).join('、');
+}
+
+// 档案「基本信息」里的花色图标：与添加/编辑页同一套 COLOUR_OPTIONS（老数据「白色」「橘色」按别名映射）
+const COLOUR_ALIAS = { 白色: '白', 黑色: '黑', 橘色: '橘', 黄色: '橘' };
+function colourIconOf(colour) {
+  const raw = typeof colour === 'string' ? colour.replace(/猫$/, '').trim() : '';
+  if (!raw) return '';
+  const val = COLOUR_ALIAS[raw] || raw;
+  const opt = COLOUR_OPTIONS.find(o => o.val === val);
+  return opt ? opt.icon : '';
+}
+
+// 档案「常在哪儿出没」：haunts 正常是数组，老数据可能是字符串
+function hauntsTextOf(haunts) {
+  if (Array.isArray(haunts)) {
+    return haunts.map(x => String(x || '').trim()).filter(Boolean).join('、');
+  }
+  return typeof haunts === 'string' ? haunts.trim() : '';
 }
 
 // 追加照片时按 _id 去重：分页在 mdate 相同的照片上仍可能返回同一张，兜底防止重复渲染
@@ -279,6 +298,8 @@ Page({
     if (Array.isArray(chars)) chars = chars.join('，');
     c.characteristics_string = chars ? (chars + '\n') : '';
     if (c.habit) c.characteristics_string += c.habit;
+    c.colour_icon = colourIconOf(c.colour);
+    c.haunts_text = hauntsTextOf(c.haunts);
     if (c.rating) {
       // 浅拷贝 rating，避免写 catRatings 污染列表页的数据
       // 「各项评分」读 dimAvg（每维平均分），scores.rN 是「综合分=N 的得票数」不能当分数用
@@ -467,6 +488,8 @@ Page({
     if (cat.habit) {
       cat.characteristics_string += cat.habit;
     }
+    cat.colour_icon = colourIconOf(cat.colour);
+    cat.haunts_text = hauntsTextOf(cat.haunts);
     
     const avatar = await getAvatar(cat._id);
     cat.avatar = avatar || { photo_compressed: "/pages/public/images/info/default_avatar.png" };

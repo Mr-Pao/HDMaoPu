@@ -86,7 +86,7 @@
   <view class='info' id='info-box'>
     <view class='details'>
 
-      <!-- 基本信息：分区标题外置 + 两列 profile-grid 档案卡片 -->
+      <!-- 猫猫档案：基本信息 + 特征与性格（与编辑表单同一套字段） + 猫友评分 -->
       <view class="detail-section">
         <view class="card-header">
           <view class="card-title">
@@ -100,18 +100,37 @@
           </view>
         </view>
         <view class="content-card card profile-card">
+          <!-- 基本信息：与「添加新猫 / 修改猫咪信息」表单同一套字段（状态与去向在标题下方 hero-tags） -->
+          <view class="profile-subhead">
+            <text class="profile-subhead-title">基本信息</text>
+          </view>
           <view class="profile-grid">
-            <view class="profile-row" wx:if="{{cat.nickname}}">
-              <text class="profile-label">{{text_cfg.detail_cat.label_nickname}}</text>
-              <text class="profile-value">{{cat.nickname}}</text>
-            </view>
             <view class="profile-row">
               <text class="profile-label">花色</text>
-              <text class="profile-value {{cat.colour ? '' : 'is-empty'}}">{{cat.colour || '-'}}</text>
+              <view class="profile-value profile-colour">
+                <image wx:if="{{cat.colour_icon}}" class="profile-colour-icon" src="{{cat.colour_icon}}" mode="aspectFit" />
+                <text class="{{cat.colour ? '' : 'is-empty'}}">{{cat.colour || '-'}}</text>
+              </view>
+            </view>
+            <view class="profile-row">
+              <text class="profile-label">性别</text>
+              <text class="profile-value {{cat.gender ? '' : 'is-empty'}}">{{cat.gender || '未知'}}</text>
             </view>
             <view class="profile-row" wx:if="{{cat.birthday}}">
               <text class="profile-label">{{text_cfg.detail_cat.label_birthday}}</text>
               <text class="profile-value">{{cat.birthday}}</text>
+            </view>
+            <view class="profile-row" wx:if="{{cat.nickname}}">
+              <text class="profile-label">{{text_cfg.detail_cat.label_nickname}}</text>
+              <text class="profile-value">{{cat.nickname}}</text>
+            </view>
+            <view class="profile-row" wx:if="{{cat.campus}}">
+              <text class="profile-label">校区</text>
+              <text class="profile-value">{{cat.campus}}{{cat.area ? ' · ' + cat.area : ''}}</text>
+            </view>
+            <view class="profile-row" wx:if="{{cat.haunts_text}}">
+              <text class="profile-label">出没地点</text>
+              <text class="profile-value">{{cat.haunts_text}}</text>
             </view>
             <!-- 最初发现者：新猫上报时勾了「同意公开显示发现者昵称」才会有 cat.finder，老猫没有该字段就不显示 -->
             <view class="profile-row" wx:if="{{cat.finder}}">
@@ -120,25 +139,32 @@
             </view>
           </view>
 
+          <!-- 特征与性格：识别特征 = features 标签 + characteristics；性格特点 = personality 标签 + tutorial -->
+          <view class="profile-subhead profile-subhead-gap">
+            <text class="profile-subhead-title">特征与性格</text>
+          </view>
           <view class="profile-row profile-row-block">
-            <text class="profile-label">{{text_cfg.detail_cat.label_character}}</text>
+            <text class="profile-label">识别特征</text>
             <view class="profile-value">
-              <text>{{cat.characteristics_string || text_cfg.detail_cat.label_characteristics_empty}}</text>
-              <!-- 性格与行为标签（新猫上报时勾选，老猫没有这两个字段就不显示） -->
-              <view class='cat-chip-rows' wx:if="{{(cat.personality && cat.personality.length) || (cat.features && cat.features.length)}}">
-                <view class='cat-chip-row' wx:if="{{cat.personality && cat.personality.length}}">
-                  <view class='tag status-cancelled' wx:for="{{cat.personality}}" wx:key='*this'>{{item}}</view>
-                </view>
-                <view class='cat-chip-row' wx:if="{{cat.features && cat.features.length}}">
-                  <view class='tag status-cancelled' wx:for="{{cat.features}}" wx:key='*this'>{{item}}</view>
+              <view class="cat-chip-rows" wx:if="{{cat.features && cat.features.length}}">
+                <view class="cat-chip-row">
+                  <view class="tag" wx:for="{{cat.features}}" wx:key="*this">{{item}}</view>
                 </view>
               </view>
+              <text class="profile-paragraph {{cat.characteristics_string ? '' : 'is-empty'}}" wx:if="{{cat.characteristics_string || !(cat.features && cat.features.length)}}">{{cat.characteristics_string || text_cfg.detail_cat.label_characteristics_empty}}</text>
             </view>
           </view>
 
           <view class="profile-row profile-row-block">
-            <text class="profile-label">{{text_cfg.detail_cat.label_tutorial}}</text>
-            <text class="profile-value {{cat.tutorial ? '' : 'is-empty'}}">{{cat.tutorial || text_cfg.detail_cat.label_tutorial_empty}}</text>
+            <text class="profile-label">性格特点</text>
+            <view class="profile-value">
+              <view class="cat-chip-rows" wx:if="{{cat.personality && cat.personality.length}}">
+                <view class="cat-chip-row">
+                  <view class="tag" wx:for="{{cat.personality}}" wx:key="*this">{{item}}</view>
+                </view>
+              </view>
+              <text class="profile-paragraph {{cat.tutorial ? '' : 'is-empty'}}" wx:if="{{cat.tutorial || !(cat.personality && cat.personality.length)}}">{{cat.tutorial || text_cfg.detail_cat.label_tutorial_empty}}</text>
+            </view>
           </view>
 
           <view class="profile-row profile-rating">
