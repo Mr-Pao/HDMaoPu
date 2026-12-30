@@ -639,10 +639,84 @@ function describeRecord(metric, value) {
   }
 }
 
+// —— 后台编辑用：指标元信息与阈值校验 ——
+// kind: number=标量阈值；season/likes/colours/guardian=对象型多条件；auto=无需阈值（按时间/集齐判定）
+const METRIC_KINDS = {
+  season: 'season',
+  likes: 'likes',
+  colours: 'colours',
+  guardian: 'guardian',
+  launch_registration: 'auto',
+  graduation: 'auto',
+};
+
+function metricOptions() {
+  return Object.keys(METRICS).map(key => ({
+    key,
+    label: METRICS[key].label || key,
+    unit: UNITS[key] || '',
+    kind: METRIC_KINDS[key] || 'number',
+  }));
+}
+
+function positiveInt(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : NaN;
+}
+
+// 校验并规范化后台提交的 minimum；返回 { ok, minimum } 或 { ok:false, error }
+function validateMinimum(metric, raw) {
+  if (!METRICS[metric]) return { ok: false, error: '无效统计指标' };
+  const kind = METRIC_KINDS[metric] || 'number';
+  if (kind === 'auto') return { ok: true, minimum: 1 };
+  if (kind === 'season') {
+    const m = raw && typeof raw === 'object' ? raw : {};
+    const months = [...new Set((Array.isArray(m.months) ? m.months : []).map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 12))].sort((a, b) => a - b);
+    const active_days = positiveInt(m.active_days);
+    const photos = positiveInt(m.photos);
+    if (!months.length || !Number.isFinite(active_days) || !Number.isFinite(photos)) {
+      return { ok: false, error: '四季条件需填写月份（1-12）、活跃天数与照片数' };
+    }
+    return { ok: true, minimum: { months, active_days, photos } };
+  }
+  if (kind === 'likes') {
+    const m = raw && typeof raw === 'object' ? raw : {};
+    const likes = positiveInt(m.likes);
+    const unique_likers = positiveInt(m.unique_likers);
+    if (!Number.isFinite(likes) || !Number.isFinite(unique_likers)) {
+      return { ok: false, error: '需填写收到赞数与点赞人数' };
+    }
+    return { ok: true, minimum: { likes, unique_likers } };
+  }
+  if (kind === 'colours') {
+    const m = raw && typeof raw === 'object' ? raw : {};
+    const cats = positiveInt(m.cats);
+    const colours = positiveInt(m.colours);
+    if (!Number.isFinite(cats) || !Number.isFinite(colours)) {
+      return { ok: false, error: '需填写关注猫数与花色种类数' };
+    }
+    return { ok: true, minimum: { cats, colours } };
+  }
+  if (kind === 'guardian') {
+    const m = raw && typeof raw === 'object' ? raw : {};
+    const years = positiveInt(m.years);
+    const tasks = positiveInt(m.tasks);
+    if (!Number.isFinite(years) || !Number.isFinite(tasks)) {
+      return { ok: false, error: '需填写陪伴年数与新猫上报次数' };
+    }
+    return { ok: true, minimum: { years, tasks } };
+  }
+  const n = positiveInt(raw);
+  if (!Number.isFinite(n) || n > 1000000) return { ok: false, error: '阈值需为正整数' };
+  return { ok: true, minimum: n };
+}
+
 module.exports = {
   METRICS,
   metricsMeta,
   hasMetric,
+  metricOptions,
+  validateMinimum,
   describeRecord,
   unitOf,
   numOf,

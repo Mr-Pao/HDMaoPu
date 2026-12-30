@@ -17,7 +17,6 @@
 const { createHash } = require('crypto');
 const defsModule = require('./achievementDefs');
 const metrics = require('./achievementMetrics');
-const { DEFS, BY_METRIC } = defsModule;
 const { METRICS, beijingDay, beijingHour, badgeStateId, readState, toMs } = metrics;
 
 const NOTIF_COLLECTION = 'achievement_notifications';
@@ -117,6 +116,12 @@ async function findOwnedIds(db, openid) {
 }
 
 // —— 判定 ——
+// 当前生效定义：基线 68 枚 + 数据库覆盖/新增（achievementDefs.loadDefs）
+async function defsFor(db, preloaded) {
+  if (preloaded && Array.isArray(preloaded.DEFS) && preloaded.BY_METRIC) return preloaded;
+  return await defsModule.loadDefs(db);
+}
+
 // 四季陪伴：同一季内（months）+ 活跃天数（state.days 中月份命中）+ 过审照片数
 function meetSeason(def, value, state) {
   const min = def.minimum || {};
@@ -206,7 +211,8 @@ async function checkDef(def, value, ctx) {
   if (def.metric === 'seasons') {
     // 集齐「四季陪伴」系列四枚（checkDef 需要读已获记录）
     const owned = await findOwnedIds(db, openid);
-    const seasonIds = DEFS.filter(d => d.series === '四季陪伴').map(d => d.id);
+    const allDefs = (ctx && ctx.defs && Array.isArray(ctx.defs.DEFS)) ? ctx.defs.DEFS : defsModule.DEFS;
+    const seasonIds = allDefs.filter(d => d.series === '四季陪伴').map(d => d.id);
     return seasonIds.length > 0 && seasonIds.every(id => owned.has(id));
   }
   return meetMinimum(def, value);
@@ -270,11 +276,12 @@ async function awardMetrics(db, openid, list, ctx = {}) {
     const records = await findAllAchievements(db, openid);
     const owned = new Set(records.map(r => r.key));
     const state = ctx.state || await readState(db, openid);
-    const checkCtx = { db, openid, user, state };
+    const defs = await defsFor(db, ctx.defs);
+    const checkCtx = { db, openid, user, state, defs };
 
     const awarded = [];
     for (const metric of wanted) {
-      for (const def of (BY_METRIC[metric] || [])) {
+      for (const def of (defs.BY_METRIC[metric] || [])) {
         if (owned.has(def.id)) continue;
         let value;
         try {
@@ -315,7 +322,8 @@ async function awardMetric(db, openid, metric, ctx = {}) {
 async function sync(db, openid, user) {
   // 先记录活跃日，使 active_days / night_days 生效
   const state = await touch(db, openid);
-  const checkCtx = { db, openid, user, state };
+  const defs = await defsModule.loadDefs(db);
+  const checkCtx = { db, openid, user, state, defs };
 
   // 各 metric 的当前值（用于进度与判定）
   const metricValues = {};
@@ -329,7 +337,7 @@ async function sync(db, openid, user) {
 
   const owned = await findOwnedIds(db, openid);
   const awarded = [];
-  for (const def of DEFS) {
+  for (const def of defs.DEFS) {
     if (owned.has(def.id)) continue;
     try {
       const met = await checkDef(def, metricValues[def.metric], checkCtx);
@@ -393,7 +401,8 @@ async function awardBadgeManually(db, target, { badgeId, type } = {}, issuer = '
   }
 
   if (badgeId) {
-    const def = DEFS.find(d => d.id === badgeId);
+    const loaded = await defsModule.loadDefs(db);
+    const def = loaded.DEFS.find(d => d.id === badgeId);
     if (!def) return { ok: false, error: '未知徽章' };
     const { result: already } = await db.collection('achievement').findOne({ _id: badgeRecordId(target, badgeId) });
     if (already) return { ok: true, exists: true, awarded: [] };

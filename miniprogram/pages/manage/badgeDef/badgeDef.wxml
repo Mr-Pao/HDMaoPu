@@ -3,7 +3,7 @@
   <view class="badge-manage">
     <view class="admin-segments">
       <view class="admin-segment {{activeTab === 'cat' ? 'active' : ''}}" data-tab="cat" bindtap="switchTab">猫猫徽章</view>
-      <view class="admin-segment {{activeTab === 'user' ? 'active' : ''}}" data-tab="user" bindtap="switchTab">拾光册徽章</view>
+      <view class="admin-segment {{activeTab === 'user' ? 'active' : ''}}" data-tab="user" bindtap="switchTab">用户徽章</view>
     </view>
     <block wx:if="{{activeTab === 'cat'}}">
       <view class="catalog-heading">
@@ -53,12 +53,17 @@
     </block>
     <block wx:else>
       <view class="catalog-heading catalog-main-heading">
-        <view class="section-title">拾光册徽章<text class="catalog-count">{{v2Total}} 枚 · 普通 {{v2Normal}} / 隐藏 {{v2Special}}</text></view>
-        <view class="new-achievement" bindtap="onReloadV2" hover-class="tile-pressed" aria-role="button" aria-label="刷新拾光册徽章目录">
-          <text class="iconfont icon-refresh"></text><text>刷新</text>
+        <view class="section-title">用户徽章<text class="catalog-count">{{v2Total}} 枚 · 普通 {{v2Normal}} / 隐藏 {{v2Special}}</text></view>
+        <view class="v2-head-actions">
+          <view class="new-achievement" bindtap="onAddUserBadge" hover-class="tile-pressed" aria-role="button" aria-label="添加用户徽章">
+            <text class="iconfont icon-circle-plus"></text><text>添加徽章</text>
+          </view>
+          <view class="new-achievement" bindtap="onReloadV2" hover-class="tile-pressed" aria-role="button" aria-label="刷新用户徽章目录">
+            <text class="iconfont icon-refresh"></text><text>刷新</text>
+          </view>
         </view>
       </view>
-      <view class="v2-hint">68 枚徽章的规则写死在云函数（achievementDefs / achievements_68.json），后台只读展示；要改规则请改代码后重新部署。</view>
+      <view class="v2-hint">点任意徽章可修改名称/等级/条件/阈值/图片，或下架；「添加徽章」新建一枚（按系列自动编号）。改动保存到数据库覆盖层，判定与展示即时生效；系列与指标为系统内置，新增指标需改代码。</view>
       <view class="catalog-error" wx:if="{{v2Error}}" bindtap="onReloadV2">{{v2Error}} · 点击重试</view>
       <view class="catalog-empty" wx:if="{{v2Loading && !v2Series.length}}">加载中…</view>
 
@@ -106,10 +111,10 @@
           <view class="section-title">{{series.name}}<text class="catalog-count">{{series.count}} 枚{{series.hidden ? ' · 隐藏' : ''}}</text></view>
         </view>
         <view class="catalog-grid">
-          <view class="catalog-tile badge-tile" wx:for="{{series.items}}" wx:for-item="badge" wx:key="id">
+          <view class="catalog-tile badge-tile" wx:for="{{series.items}}" wx:for-item="badge" wx:key="id" bindtap="onEditUserBadge" data-id="{{badge.id}}" hover-class="tile-pressed" aria-role="button" aria-label="编辑{{badge.name}}">
             <image class="badge-preview" src="{{badge.image}}" mode="aspectFit" />
             <view class="tile-name">{{badge.name}}</view>
-            <view class="tile-condition">{{badge.level || '隐藏成就'}}</view>
+            <view class="tile-condition">{{badge.level || '隐藏成就'}}{{badge.custom ? ' · 新增' : (badge.overridden ? ' · 已修改' : '')}}</view>
             <view class="tile-condition cat-description">{{badge.condition}}</view>
             <view class="tile-holders">{{badge.holders}} 人获得</view>
           </view>

@@ -30,7 +30,6 @@ const isManagerHandler = require('./isManager.js')
 const adoptionOpHandler = require('./adoptionOp.js')
 const medicalOpHandler = require('./medicalOp.js')
 const getAchievementRankHandler = require('./getAchievementRank.js')
-const manageAchievementCatalogHandler = require('./manageAchievementCatalog.js')
 const achievementHandler = require('./achievement.js')
 const friendLinkOpHandler = require('./friendLinkOp.js')
 const recognizeCatHandler = require('./recognizeCat.js')
@@ -115,8 +114,10 @@ const {
 // v1.65 新增 annualReport：按年聚合用户年度吸猫报告（只读本人数据）
 // v1.66 移植「我的拾光册」68 枚 V2 成就：achievement 新增 v2Catalog/v2Sync/v2Event/v2Visit/v2Unread/
 //       v2MarkRead/v2Grant/v2Rejudge；旧 awardMetric 桥接到 V2；旧 V1 徽章体系冻结（只读，不再发放）
-// v1.67 新增 v2AdminCatalog：管理后台「拾光册徽章」只读目录（管理员 >=2 可读，含隐藏章真实信息与每枚持有人数）
-const FUNCTION_VERSION = 'v1.67'
+// v1.67 新增 v2AdminCatalog：管理后台「用户徽章」只读目录（管理员 >=2 可读，含隐藏章真实信息与每枚持有人数）
+// v1.68 用户徽章支持后台编辑/新增/下架：新增 v2SaveDef / v2DeleteDef（定义存 achievement_def_v2 覆盖层，判定即时生效）；
+//       v2AdminCatalog 附带指标元信息；新增 v2PurgeV1（超管清理旧 V1 数据）
+const FUNCTION_VERSION = 'v1.68'
 
 const actionMap = {
     curdOp: curdOpHandler,
@@ -150,7 +151,6 @@ const actionMap = {
     adoptionOp: adoptionOpHandler,
     medicalOp: medicalOpHandler,
     getAchievementRank: getAchievementRankHandler,
-    manageAchievementCatalog: manageAchievementCatalogHandler,
     achievement: achievementHandler,
     friendLinkOp: friendLinkOpHandler,
     recognizeCat: recognizeCatHandler,

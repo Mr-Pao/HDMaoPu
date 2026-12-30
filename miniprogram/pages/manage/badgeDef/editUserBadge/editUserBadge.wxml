@@ -1,0 +1,170 @@
+<block wx:if="{{auth}}">
+  <view class="form-state" wx:if="{{loading}}">加载中…</view>
+  <view class="form-state" wx:elif="{{loadError}}">
+    <view>{{loadError}}</view>
+    <button class="form-button retry-button" bindtap="retryLoad">重新加载</button>
+  </view>
+  <view class="form-page" wx:else>
+    <view class="form-section">
+      <view class="section-title">基本信息</view>
+      <view class="field-label">徽章 ID</view>
+      <view class="ub-id">{{badgeId || '保存后按系列自动编号（如 badge_01_05）'}}</view>
+
+      <view class="field-label spaced-label field-required">系列</view>
+      <picker range="{{seriesOptions}}" value="{{seriesIndex}}" bindchange="onSeriesChange">
+        <view class="field-picker">{{seriesOptions[seriesIndex] || '请选择系列'}}<view class="picker-arrow"></view></view>
+      </picker>
+
+      <view class="field-label spaced-label field-required">名称</view>
+      <input class="field-input" value="{{form.name}}" maxlength="20" placeholder="徽章名称，最多 20 个字" bindinput="onNameInput" aria-label="徽章名称" />
+
+      <view class="field-label spaced-label">等级</view>
+      <picker range="{{levelOptions}}" value="{{levelIndex}}" bindchange="onLevelChange">
+        <view class="field-picker">{{levelOptions[levelIndex]}}</view>
+      </picker>
+      <view class="field-hint">普通系列四阶段：初识 / 熟悉 / 资深 / 卓越；隐藏或自定义徽章可选「无」。</view>
+
+      <view class="ub-switch-row">
+        <view class="ub-switch-copy">
+          <view class="field-label">隐藏成就</view>
+          <view class="field-hint">开启后未解锁时只显示神秘占位图，不泄露名称、条件与进度。</view>
+        </view>
+        <switch checked="{{form.hidden}}" color="var(--color-primary)" bindchange="onHiddenChange" aria-label="隐藏成就" />
+      </view>
+    </view>
+
+    <view class="form-section">
+      <view class="section-title field-required">统计指标与阈值</view>
+      <picker range="{{metricLabels}}" value="{{metricIndex < 0 ? 0 : metricIndex}}" bindchange="onMetricChange">
+        <view class="field-picker {{metricIndex < 0 ? 'ub-placeholder' : ''}}">{{metricIndex >= 0 ? metricLabels[metricIndex] : '请选择统计指标'}}<view class="picker-arrow"></view></view>
+      </picker>
+      <block wx:if="{{metricIndex >= 0}}">
+        <view class="field-hint">{{metricHint}}</view>
+
+        <block wx:if="{{metricKind === 'number'}}">
+          <view class="field-label spaced-label field-required">达标阈值</view>
+          <view class="count-field">
+            <input class="count-input" type="number" value="{{min.number}}" placeholder="例如 10" data-field="number" bindinput="onMinInput" aria-label="达标阈值" />
+            <text class="count-unit">{{metricUnit}}</text>
+          </view>
+        </block>
+
+        <block wx:elif="{{metricKind === 'season'}}">
+          <view class="field-label spaced-label field-required">月份（1-12，逗号分隔）</view>
+          <input class="field-input" value="{{min.months}}" placeholder="例如 3,4,5" data-field="months" bindinput="onMinInput" aria-label="月份" />
+          <view class="ub-min-grid">
+            <view class="ub-min-cell">
+              <view class="field-label spaced-label field-required">活跃天数</view>
+              <view class="count-field">
+                <input class="count-input" type="number" value="{{min.activeDays}}" placeholder="天数" data-field="activeDays" bindinput="onMinInput" aria-label="活跃天数" />
+                <text class="count-unit">天</text>
+              </view>
+            </view>
+            <view class="ub-min-cell">
+              <view class="field-label spaced-label field-required">过审照片</view>
+              <view class="count-field">
+                <input class="count-input" type="number" value="{{min.photos}}" placeholder="张数" data-field="photos" bindinput="onMinInput" aria-label="过审照片" />
+                <text class="count-unit">张</text>
+              </view>
+            </view>
+          </view>
+        </block>
+
+        <block wx:elif="{{metricKind === 'likes'}}">
+          <view class="ub-min-grid">
+            <view class="ub-min-cell">
+              <view class="field-label spaced-label field-required">收到赞数</view>
+              <view class="count-field">
+                <input class="count-input" type="number" value="{{min.likes}}" placeholder="个" data-field="likes" bindinput="onMinInput" aria-label="收到赞数" />
+                <text class="count-unit">个</text>
+              </view>
+            </view>
+            <view class="ub-min-cell">
+              <view class="field-label spaced-label field-required">点赞人数</view>
+              <view class="count-field">
+                <input class="count-input" type="number" value="{{min.likers}}" placeholder="人" data-field="likers" bindinput="onMinInput" aria-label="点赞人数" />
+                <text class="count-unit">人</text>
+              </view>
+            </view>
+          </view>
+        </block>
+
+        <block wx:elif="{{metricKind === 'colours'}}">
+          <view class="ub-min-grid">
+            <view class="ub-min-cell">
+              <view class="field-label spaced-label field-required">关注猫数</view>
+              <view class="count-field">
+                <input class="count-input" type="number" value="{{min.cats}}" placeholder="只" data-field="cats" bindinput="onMinInput" aria-label="关注猫数" />
+                <text class="count-unit">只</text>
+              </view>
+            </view>
+            <view class="ub-min-cell">
+              <view class="field-label spaced-label field-required">花色种类数</view>
+              <view class="count-field">
+                <input class="count-input" type="number" value="{{min.colours}}" placeholder="种" data-field="colours" bindinput="onMinInput" aria-label="花色种类数" />
+                <text class="count-unit">种</text>
+              </view>
+            </view>
+          </view>
+        </block>
+
+        <block wx:elif="{{metricKind === 'guardian'}}">
+          <view class="ub-min-grid">
+            <view class="ub-min-cell">
+              <view class="field-label spaced-label field-required">陪伴年数</view>
+              <view class="count-field">
+                <input class="count-input" type="number" value="{{min.years}}" placeholder="年" data-field="years" bindinput="onMinInput" aria-label="陪伴年数" />
+                <text class="count-unit">年</text>
+              </view>
+            </view>
+            <view class="ub-min-cell">
+              <view class="field-label spaced-label field-required">新猫上报次数</view>
+              <view class="count-field">
+                <input class="count-input" type="number" value="{{min.tasks}}" placeholder="次" data-field="tasks" bindinput="onMinInput" aria-label="新猫上报次数" />
+                <text class="count-unit">次</text>
+              </view>
+            </view>
+          </view>
+        </block>
+      </block>
+    </view>
+
+    <view class="form-section">
+      <view class="section-title">展示文案</view>
+      <view class="field-label field-required">获得条件</view>
+      <textarea class="description-input" value="{{form.condition}}" maxlength="200" placeholder="展示在详情弹窗的条件说明（需与实际阈值一致）" bindinput="onConditionInput" aria-label="获得条件" />
+      <view class="field-label spaced-label">简介</view>
+      <textarea class="description-input" value="{{form.intro}}" maxlength="300" placeholder="一句话的徽章故事或寄语（可选）" bindinput="onIntroInput" aria-label="简介" />
+    </view>
+
+    <view class="form-section">
+      <view class="section-title field-required">徽章图片</view>
+      <view class="ub-img-row">
+        <view class="ub-img-item">
+          <view class="field-label">彩色图（已解锁）</view>
+          <view class="image-upload ub-upload" bindtap="chooseImage" data-kind="color" aria-role="button" aria-label="{{imagePreview ? '更换彩色图' : '上传彩色图'}}">
+            <image class="ub-preview" wx:if="{{imagePreview}}" src="{{imagePreview}}" mode="aspectFit" />
+            <text class="iconfont icon-photo-up upload-icon" wx:else></text>
+            <view class="upload-label">{{imagePreview ? '更换图片' : '上传彩色图'}}</view>
+          </view>
+        </view>
+        <view class="ub-img-item" wx:if="{{!form.hidden}}">
+          <view class="field-label">灰度图（未解锁，可选）</view>
+          <view class="image-upload ub-upload" bindtap="chooseImage" data-kind="gray" aria-role="button" aria-label="{{grayPreview ? '更换灰度图' : '上传灰度图'}}">
+            <image class="ub-preview" wx:if="{{grayPreview}}" src="{{grayPreview}}" mode="aspectFit" />
+            <text class="iconfont icon-photo-up upload-icon" wx:else></text>
+            <view class="upload-label">{{grayPreview ? '更换图片' : '上传灰度图'}}</view>
+          </view>
+        </view>
+      </view>
+      <view class="field-hint">彩色图必传；灰度图不传时未解锁沿用默认图。建议 512×512 透明底 PNG。</view>
+    </view>
+
+    <view class="form-error" wx:if="{{formError}}">{{formError}}</view>
+    <view class="save-bar">
+      <button class="form-button action-delete" wx:if="{{!isNew}}" bindtap="removeBadge" loading="{{deleting}}" disabled="{{deleting || saving}}">下架</button>
+      <button class="form-button primary save-button" bindtap="save" loading="{{saving || choosing}}" disabled="{{saving || choosing || deleting}}">{{saving ? '保存中' : (isNew ? '添加徽章' : '保存修改')}}</button>
+    </view>
+  </view>
+</block>
+<no-auth wx:else tip-text="{{tipText}}"></no-auth>

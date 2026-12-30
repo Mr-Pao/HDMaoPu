@@ -95,6 +95,163 @@ DEFS.forEach(def => {
 // 特殊成就的 metric 集合
 const SPECIAL_METRICS = new Set(DEFS.filter(d => d.hidden).map(d => d.metric));
 
+// ===== 后台可编辑：数据库覆盖层（集合 achievement_def_v2）=====
+// 默认 68 枚仍以本文件为基线；管理员在后台修改/新增的徽章以文档形式存在该集合：
+//   _id = 徽章 id（badge_XX_YY）
+//   覆盖字段：name / series / level / hidden / metric / minimum / condition / intro / image / imageGray
+//   deleted: true 表示下架（不再下发、不再判定；已发放记录保留）
+//   新增徽章（id 不在基线内）整条来自该集合
+const OVERRIDE_COLLECTION = 'achievement_def_v2';
+const BASE_BY_ID = Object.fromEntries(DEFS.map(d => [d.id, d]));
+
+function isBaseId(id) {
+  return Object.prototype.hasOwnProperty.call(BASE_BY_ID, id);
+}
+
+function placeholderFor(series, hidden) {
+  if (!hidden) return '';
+  return series === '星光纪念馆' ? PLACEHOLDER_STAR : PLACEHOLDER_SECRET;
+}
+
+function normalizeSeries(series, fallback) {
+  return SERIES_ORDER.includes(series) ? series : fallback;
+}
+
+function normalizeLevel(level) {
+  return LEVEL_ORDER.includes(level) ? level : null;
+}
+
+function applyOverride(base, o) {
+  const series = normalizeSeries(o.series, base.series);
+  const hidden = o.hidden !== undefined ? !!o.hidden : base.hidden;
+  const image = typeof o.image === 'string' && o.image ? o.image : base.image;
+  let imageGray = base.imageGray;
+  if (hidden) imageGray = '';
+  else if (typeof o.imageGray === 'string' && o.imageGray) imageGray = o.imageGray;
+  else if (!imageGray && image) imageGray = image;
+  return {
+    ...base,
+    series,
+    seriesNo: SERIES_NO[series] || 99,
+    name: typeof o.name === 'string' && o.name.trim() ? o.name.trim() : base.name,
+    level: o.level !== undefined ? normalizeLevel(o.level) : base.level,
+    hidden,
+    metric: typeof o.metric === 'string' && o.metric ? o.metric : base.metric,
+    minimum: o.minimum !== undefined && o.minimum !== null ? o.minimum : base.minimum,
+    condition: typeof o.condition === 'string' ? o.condition : base.condition,
+    intro: typeof o.intro === 'string' ? o.intro : base.intro,
+    image,
+    imageGray,
+    placeholder: placeholderFor(series, hidden),
+    overridden: true,
+  };
+}
+
+function buildCustom(o) {
+  const series = normalizeSeries(o.series, SERIES_ORDER[0]);
+  const hidden = !!o.hidden;
+  const image = typeof o.image === 'string' ? o.image : '';
+  const imageGray = hidden ? '' : (typeof o.imageGray === 'string' && o.imageGray ? o.imageGray : image);
+  return {
+    id: o._id,
+    series,
+    seriesNo: SERIES_NO[series] || 99,
+    name: typeof o.name === 'string' && o.name.trim() ? o.name.trim() : o._id,
+    level: normalizeLevel(o.level),
+    hidden,
+    metric: o.metric,
+    minimum: o.minimum,
+    condition: typeof o.condition === 'string' ? o.condition : '',
+    intro: typeof o.intro === 'string' ? o.intro : '',
+    sheet: '',
+    position: '',
+    assetId: o._id,
+    image,
+    imageGray,
+    placeholder: placeholderFor(series, hidden),
+    custom: true,
+  };
+}
+
+// 读取全部后台覆盖/新增记录；集合不存在或读取失败时回退为空（只用基线 68 枚）
+async function loadOverrides(db) {
+  try {
+    const col = db.collection(OVERRIDE_COLLECTION);
+    const { result: total } = await col.count({});
+    const rows = [];
+    while (rows.length < total) {
+      const { result } = await col.find({}, { skip: rows.length, limit: 100, sort: { _id: 1 } });
+      if (!result || !result.length) break;
+      rows.push(...result);
+    }
+    return rows;
+  } catch (e) {
+    console.warn('[achievementDefs] load overrides failed', e && e.message);
+    return [];
+  }
+}
+
+function sortDefs(list) {
+  return list.sort((a, b) => (a.seriesNo - b.seriesNo)
+    || levelRank(a.level) - levelRank(b.level)
+    || String(a.id).localeCompare(String(b.id)));
+}
+
+function pack(list) {
+  const byMetric = {};
+  list.forEach(def => {
+    (byMetric[def.metric] = byMetric[def.metric] || []).push(def);
+  });
+  return {
+    DEFS: list,
+    BY_METRIC: byMetric,
+    seriesOrder: SERIES_ORDER,
+    totalCount: list.length,
+    normalCount: list.filter(d => !d.hidden).length,
+    specialCount: list.filter(d => d.hidden).length,
+  };
+}
+
+// 当前生效的全部徽章定义：基线 68 枚 + 数据库覆盖/新增（剔除已下架）
+async function loadDefs(db) {
+  const overrides = await loadOverrides(db);
+  const overrideById = {};
+  overrides.forEach(o => { if (o && o._id) overrideById[o._id] = o; });
+
+  const list = [];
+  const seen = new Set();
+  DEFS.forEach(base => {
+    seen.add(base.id);
+    const o = overrideById[base.id];
+    if (o && o.deleted) return;
+    list.push(o ? applyOverride(base, o) : base);
+  });
+  overrides.forEach(o => {
+    if (!o || !o._id || seen.has(o._id) || o.deleted) return;
+    list.push(buildCustom(o));
+  });
+  return pack(sortDefs(list));
+}
+
+// 为某系列生成下一个可用徽章 id：badge_{系列两位}_{序号两位}
+function nextBadgeId(loaded, series) {
+  const seriesNo = SERIES_NO[series] || 99;
+  const prefix = `badge_${String(seriesNo).padStart(2, '0')}_`;
+  let max = 0;
+  const allIds = new Set([
+    ...DEFS.map(d => d.id),
+    ...((loaded && loaded.DEFS) || []).map(d => d.id),
+  ]);
+  allIds.forEach(id => {
+    if (typeof id !== 'string' || !id.startsWith(prefix)) return;
+    const n = parseInt(id.slice(prefix.length), 10);
+    if (Number.isFinite(n) && n > max) max = n;
+  });
+  let next = max + 1;
+  while (allIds.has(prefix + String(next).padStart(2, '0'))) next += 1;
+  return prefix + String(next).padStart(2, '0');
+}
+
 module.exports = {
   DEFS,
   BY_METRIC,
@@ -106,7 +263,13 @@ module.exports = {
   PLACEHOLDER_SECRET,
   PLACEHOLDER_STAR,
   ASSET_BASE_URL,
+  OVERRIDE_COLLECTION,
+  BASE_BY_ID,
   assetUrl,
+  isBaseId,
+  loadDefs,
+  loadOverrides,
+  nextBadgeId,
   totalCount: DEFS.length,
   specialCount: DEFS.filter(d => d.hidden).length,
   normalCount: DEFS.filter(d => !d.hidden).length,

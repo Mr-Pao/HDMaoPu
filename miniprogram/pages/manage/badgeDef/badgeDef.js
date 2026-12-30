@@ -44,7 +44,7 @@ Page({
     weightError: '',
     weightsDirty: false,
     savingWeights: false,
-    // 用户徽章 → 拾光册 V2（68 枚写死在云函数，后台只读目录 + 超管工具）
+    // 用户徽章 → V2 拾光册（68 枚默认定义 + 数据库覆盖层，支持后台编辑/新增/下架 + 超管工具）
     superManager: false,
     v2Loading: false,
     v2Loaded: false,
@@ -86,7 +86,7 @@ Page({
   async onShow() {
     if (!this.data.auth) return;
     if (this.data.activeTab === 'cat') await this.loadBadgeDefs();
-    else await this.loadV2Catalog();
+    else await this.loadV2Catalog(true);
   },
 
   switchTab(e) {
@@ -97,7 +97,7 @@ Page({
     else this.loadV2Catalog();
   },
 
-  // ===== 拾光册 V2 只读目录 =====
+  // ===== 用户徽章 V2 目录（可编辑） =====
   async loadV2Catalog(force) {
     if (this.data.v2Loading) return;
     if (this.data.v2Loaded && !force) return;
@@ -127,7 +127,7 @@ Page({
         v2Loaded: true,
       });
     } catch (error) {
-      this.setData({ v2Error: error.message || '拾光册徽章读取失败' });
+      this.setData({ v2Error: error.message || '用户徽章读取失败' });
     } finally {
       this.setData({ v2Loading: false });
     }
@@ -135,6 +135,16 @@ Page({
 
   onReloadV2() {
     this.loadV2Catalog(true);
+  },
+
+  onAddUserBadge() {
+    wx.navigateTo({ url: '/pages/manage/badgeDef/editUserBadge/editUserBadge' });
+  },
+
+  onEditUserBadge(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({ url: '/pages/manage/badgeDef/editUserBadge/editUserBadge?id=' + id });
   },
 
   // ===== 超管工具：按昵称搜用户 → 重算 / 授予认证 / 直接发徽章 =====
@@ -180,7 +190,7 @@ Page({
     if (!target || this.data.acting) return;
     const confirmed = await new Promise(resolve => wx.showModal({
       title: '重算该用户成就',
-      content: `将删除 ${target.nickName} 的拾光册获得记录，并按当前数据重新判定全部 68 枚（不动旧 V1 徽章）。`,
+      content: `将删除 ${target.nickName} 的用户徽章获得记录，并按当前数据重新判定全部徽章。`,
       success: res => resolve(res.confirm),
       fail: () => resolve(false),
     }));

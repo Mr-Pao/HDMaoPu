@@ -163,7 +163,8 @@ const achievementMetrics = require('./achievementMetrics');
 // 下发目录：普通成就全量下发；特殊成就未解锁时不下发真实信息
 async function v2Catalog(db, openid, user) {
   const owned = await achievementV2.findOwnedIds(db, openid);
-  const defs = achievementDefs.DEFS.map(def => {
+  const loaded = await achievementDefs.loadDefs(db);
+  const defs = loaded.DEFS.map(def => {
     const unlocked = owned.has(def.id);
     // 特殊成就未解锁：不下发真实名称/条件/进度/资源，仅下发专属神秘占位图完整 URL
     if (def.hidden && !unlocked) {
@@ -183,11 +184,11 @@ async function v2Catalog(db, openid, user) {
   });
   return {
     ok: true,
-    totalCount: achievementDefs.totalCount,
-    normalCount: achievementDefs.normalCount,
-    specialCount: achievementDefs.specialCount,
+    totalCount: loaded.totalCount,
+    normalCount: loaded.normalCount,
+    specialCount: loaded.specialCount,
     seriesOrder: achievementDefs.SERIES_ORDER,
-    units: Object.fromEntries(achievementDefs.DEFS.map(d => [d.metric, achievementMetrics.unitOf(d.metric)])),
+    units: Object.fromEntries(loaded.DEFS.map(d => [d.metric, achievementMetrics.unitOf(d.metric)])),
     defs,
   };
 }
@@ -195,7 +196,8 @@ async function v2Catalog(db, openid, user) {
 // 管理后台目录：仅管理员（>=2 级）可读；隐藏成就也下发真实名称/条件/资源，并附每枚持有人数
 async function v2AdminCatalog(db, openid, user) {
   if (Number(user?.manager) < 2) return { ok: false, error: '无权限' };
-  const ids = achievementDefs.DEFS.map(d => d.id);
+  const loaded = await achievementDefs.loadDefs(db);
+  const ids = loaded.DEFS.map(d => d.id);
   const holders = {};
   try {
     const { result } = await db.collection('achievement').aggregate([
@@ -208,25 +210,115 @@ async function v2AdminCatalog(db, openid, user) {
   }
   return {
     ok: true,
-    totalCount: achievementDefs.totalCount,
-    normalCount: achievementDefs.normalCount,
-    specialCount: achievementDefs.specialCount,
+    totalCount: loaded.totalCount,
+    normalCount: loaded.normalCount,
+    specialCount: loaded.specialCount,
     seriesOrder: achievementDefs.SERIES_ORDER,
+    levelOrder: achievementDefs.LEVEL_ORDER,
+    metrics: achievementMetrics.metricOptions(),
     holders,
-    defs: achievementDefs.DEFS.map(def => ({
+    defs: loaded.DEFS.map(def => ({
       id: def.id, series: def.series, seriesNo: def.seriesNo, name: def.name,
       level: def.level, hidden: def.hidden, metric: def.metric, minimum: def.minimum,
       condition: def.condition, intro: def.intro, image: def.image, imageGray: def.imageGray,
       placeholder: def.placeholder,
+      custom: def.custom === true,
+      overridden: def.overridden === true,
+      base: achievementDefs.isBaseId(def.id),
     })),
   };
+}
+
+// 后台保存徽章（编辑覆盖 / 新增）：仅管理员（>=2 级）
+// 入参 def: { id?, name, series, level, hidden, metric, minimum, condition, intro, image, imageGray }
+async function v2SaveDef(db, openid, user, args) {
+  if (Number(user?.manager) < 2) return { ok: false, error: '无权限' };
+  const raw = (args && typeof args.def === 'object' && args.def) ? args.def : (args || {});
+  const loaded = await achievementDefs.loadDefs(db);
+  const existingById = Object.fromEntries(loaded.DEFS.map(d => [d.id, d]));
+
+  let id = typeof raw.id === 'string' ? raw.id.trim() : '';
+  if (id && !/^badge_\d{2}_\d{2}$/.test(id)) return { ok: false, error: '徽章 ID 格式应为 badge_XX_YY' };
+  const isEdit = !!id && Object.prototype.hasOwnProperty.call(existingById, id);
+  const base = id ? achievementDefs.BASE_BY_ID[id] : null;
+
+  const series = String(raw.series || '');
+  if (!achievementDefs.SERIES_ORDER.includes(series)) return { ok: false, error: '请选择有效的系列' };
+  if (!isEdit) {
+    // 新增：未指定 id 时按系列自动编号（该系列最大序号 + 1）
+    if (!id) id = achievementDefs.nextBadgeId(loaded, series);
+    if (!/^badge_\d{2}_\d{2}$/.test(id)) return { ok: false, error: '徽章 ID 格式应为 badge_XX_YY' };
+  }
+
+  const name = String(raw.name || '').trim();
+  if (!name) return { ok: false, error: '请填写徽章名称' };
+  if (name.length > 20) return { ok: false, error: '名称最多 20 个字' };
+
+  const levelRaw = raw.level ? String(raw.level) : '';
+  if (levelRaw && !achievementDefs.LEVEL_ORDER.includes(levelRaw)) return { ok: false, error: '无效的等级' };
+  const level = levelRaw || null;
+
+  const metric = String(raw.metric || '');
+  if (!achievementMetrics.hasMetric(metric)) return { ok: false, error: '请选择有效的统计指标' };
+  const minResult = achievementMetrics.validateMinimum(metric, raw.minimum);
+  if (!minResult.ok) return { ok: false, error: minResult.error };
+
+  const condition = String(raw.condition || '').trim();
+  if (!condition) return { ok: false, error: '请填写获得条件' };
+  if (condition.length > 200) return { ok: false, error: '获得条件最多 200 个字' };
+  const intro = String(raw.intro || '').trim();
+  if (intro.length > 300) return { ok: false, error: '简介最多 300 个字' };
+
+  const hidden = !!raw.hidden;
+  const imageRaw = typeof raw.image === 'string' ? raw.image.trim() : '';
+  const grayRaw = typeof raw.imageGray === 'string' ? raw.imageGray.trim() : '';
+  if (imageRaw && !/^https:\/\//.test(imageRaw)) return { ok: false, error: '徽章图片地址无效' };
+  if (grayRaw && !/^https:\/\//.test(grayRaw)) return { ok: false, error: '灰度图地址无效' };
+  const image = imageRaw || (base ? base.image : '');
+  if (!image) return { ok: false, error: '请上传徽章图片' };
+  const imageGray = hidden ? '' : (grayRaw || (base ? base.imageGray : '') || image);
+
+  const doc = {
+    name,
+    series,
+    level,
+    hidden,
+    metric,
+    minimum: minResult.minimum,
+    condition,
+    intro,
+    image,
+    imageGray,
+    updatedAt: new Date(),
+    updatedBy: openid,
+  };
+  await db.collection(achievementDefs.OVERRIDE_COLLECTION)
+    .updateOne({ _id: id }, { $set: doc, $unset: { deleted: '' } }, { upsert: true });
+  return { ok: true, id, created: !isEdit };
+}
+
+// 后台下架徽章：仅管理员（>=2 级）。基线徽章写 deleted 覆盖；新增徽章直接删除覆盖记录
+async function v2DeleteDef(db, openid, user, args) {
+  if (Number(user?.manager) < 2) return { ok: false, error: '无权限' };
+  const id = typeof args?.id === 'string' ? args.id.trim() : '';
+  if (!id) return { ok: false, error: '缺少徽章 ID' };
+  const loaded = await achievementDefs.loadDefs(db);
+  if (!loaded.DEFS.some(d => d.id === id)) return { ok: false, error: '徽章不存在' };
+  if (achievementDefs.isBaseId(id)) {
+    await db.collection(achievementDefs.OVERRIDE_COLLECTION)
+      .updateOne({ _id: id }, { $set: { deleted: true, updatedAt: new Date(), updatedBy: openid } }, { upsert: true });
+  } else {
+    await db.collection(achievementDefs.OVERRIDE_COLLECTION).deleteOne({ _id: id });
+  }
+  return { ok: true, id };
 }
 
 // 兜底同步：补发全部指标，返回进度、已获得与待提示解锁
 async function v2Sync(db, openid, user) {
   const result = await achievementV2.sync(db, openid, user);
   if (!result.ok) return result;
-  const defById = Object.fromEntries(achievementDefs.DEFS.map(d => [d.id, d]));
+  const loaded = await achievementDefs.loadDefs(db);
+  const defById = Object.fromEntries(loaded.DEFS.map(d => [d.id, d]));
   // 为每枚已获得徽章附带「我的记录」展示数据（当前值 + 获得时快照），供详情弹窗展示实际完成情况。
   const earned = (result.earned || []).map(e => {
     const def = defById[e.key];
@@ -322,8 +414,17 @@ async function v2Rejudge(db, openid, user, args) {
   return { ok: true, ...result };
 }
 
+// 清理旧 V1 3D 徽章体系遗留数据（仅 manager>=99）：achievement_def / achievement_material 全清、
+// achievement 中非 badge_ 记录删除、setting 旧键删除、user.showcase_achievements 旧 key 清理
+async function v2PurgeV1(db, openid, user) {
+  if (!isSuperManager(user)) return { ok: false, error: '无权限' };
+  const purgeV1 = require('./purgeV1.js');
+  return await purgeV1({ cloud: { db } });
+}
+
 const V2_OPS = {
-  v2Catalog, v2AdminCatalog, v2Sync, v2Event, v2Visit, v2Unread, v2MarkRead, v2Grant, v2Rejudge,
+  v2Catalog, v2AdminCatalog, v2SaveDef, v2DeleteDef, v2Sync, v2Event, v2Visit,
+  v2Unread, v2MarkRead, v2Grant, v2Rejudge, v2PurgeV1,
 };
 
 async function handler(ctx) {

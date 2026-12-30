@@ -32,7 +32,7 @@
         "friendLinks/friendLinks",
         "badgeDef/badgeDef",
         "badgeDef/addBadgeDef/addBadgeDef",
-        "badgeDef/achievementEditor/achievementEditor",
+        "badgeDef/editUserBadge/editUserBadge",
         "checkComment/checkComment",
         "badgeCode/badgeCode",
         "badgeCode/addBadgeCode/addBadgeCode",
