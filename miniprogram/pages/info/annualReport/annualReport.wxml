@@ -31,7 +31,7 @@
       <view class="cover-top">
         <view class="brand">
           <view class="brand-dot"></view>
-          <text class="brand-text">笃行猫谱 · {{year}}</text>
+          <text class="brand-text">{{appName}} · {{year}}</text>
         </view>
       </view>
 

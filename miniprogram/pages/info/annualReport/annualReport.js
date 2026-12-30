@@ -4,6 +4,7 @@
 //   · photos / comments / likes / achievements / activeDays / campuses / months / topCat / badges 均按当年过滤
 import { signCosUrl } from "../../../utils/common";
 import api from "../../../utils/cloudApi";
+import { text as text_cfg } from "../../../config";
 
 const TOPCAT_THUMB_PX = 600;
 // 口味条的颜色：暖橘打头，灰绿垫底，与年度报告的暖金强调色一致
@@ -160,6 +161,8 @@ function buildBadges(raw) {
 
 Page({
   data: {
+    // 品牌名取 config.text.app_name 唯一致源，改名自动同步（不要在页面写死）
+    appName: text_cfg.app_name,
     // loading | error | ready
     status: "loading",
     empty: false,
