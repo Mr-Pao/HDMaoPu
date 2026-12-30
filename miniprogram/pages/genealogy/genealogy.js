@@ -746,11 +746,13 @@ Page({
         // 卡片上花色单独成胶囊，特征行只放其余描述
         d.traits_string = [].concat(d.characteristics || []).filter(Boolean).join('，'); // 可能是数组也可能是字符串
         d.trait_text = d.traits_string;
-        // 卡片性格行：优先用新猫上报/管理里打过的性格标签（主动靠近、警惕性高…），
-        // 老数据没有 personality 就退回原来的 characteristics 文本
-        d.trait_line = (Array.isArray(d.personality) && d.personality.length)
+        // 卡片描述行：优先显示识别特征文字（characteristics），与详情页档案一致；
+        // 没写识别特征时退回性格标签（personality），再没有就留空提示
+        const traitWords = d.traits_string || '';
+        const personalityWords = (Array.isArray(d.personality) && d.personality.length)
           ? d.personality.join('、')
-          : d.traits_string;
+          : '';
+        d.trait_line = traitWords || personalityWords;
         
         if (d.mphoto) {
           const modified_date = new Date(d.mphoto);
