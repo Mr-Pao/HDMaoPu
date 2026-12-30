@@ -1,0 +1,113 @@
+// 68 枚「我的拾光册」成就徽章的服务端权威定义（猫谱口径）。
+// 数据来源：achievements_68.json（规则表），本文件是其程序化投影，
+// 便于云函数直接 require 使用，并统一系列顺序、素材映射与 hidden 语义。
+//
+// 关键约定：
+// - id 与 metric 为逻辑标识；minimum 为「至少」阈值，对象形式表示各子条件均须满足。
+// - sheet + position 用于四宫格素材拆分与云端文件绑定，文件名按稳定英文 id 生成。
+// - hidden: true 的特殊成就（奇遇收藏家 / 星光纪念馆）在未解锁时不向客户端返回真实名称/条件/进度/资源地址。
+// - condition / intro 优先取 achievementConditions / achievementIntros 的猫谱文案，缺失时回退到规则表原文。
+
+const RAW = require('./achievements_68.json');
+const { INTROS } = require('./achievementIntros');
+const { CONDITIONS } = require('./achievementConditions');
+
+// 15 个系列的展示顺序（规格 §4.1）
+const SERIES_ORDER = [
+  '初来乍到', '猫谱观察家', '拾光摄影师', '猫猫收藏家', '猫谱播报员',
+  '人气猫友', '识猫侦探', '四季陪伴', '猫谱守望者', '猫谱档案员',
+  '猫谱信使', '猫谱探险家', '猫谱常驻民', '奇遇收藏家', '星光纪念馆',
+];
+
+const SERIES_NO = Object.fromEntries(SERIES_ORDER.map((name, i) => [name, i + 1]));
+
+// 特殊成就：hidden，未解锁时不下发真实信息
+const HIDDEN_SERIES = new Set(['奇遇收藏家', '星光纪念馆']);
+
+// 普通系列四阶段等级顺序
+const LEVEL_ORDER = ['初识', '熟悉', '资深', '卓越'];
+
+// 素材占位图（奇遇收藏家用神秘占位，星光纪念馆用星形占位）
+const PLACEHOLDER_SECRET = 'achievement_placeholder_secret';
+const PLACEHOLDER_STAR = 'achievement_placeholder_star';
+
+// —— 徽章素材云端地址（猫谱 COS：maopu-1258113633 / ap-guangzhou / static/achievements/）——
+// 文件名规则：彩色 badge_{id}.png；灰度 badge_{id}_gray.png（仅普通成就 52 枚）。
+// 特殊成就未解锁时用占位图 achievement_placeholder_secret / achievement_placeholder_star。
+// 注意必须用虚拟主机域名（bucket.cos.region）：路径式 cos.ap-guangzhou.myqcloud.com/bucket/... 会 403
+const ASSET_BASE_URL = 'https://maopu-1258113633.cos.ap-guangzhou.myqcloud.com/static/achievements/';
+
+// 把 assetId（或徽章 id）解析为完整云端 URL。
+function assetUrl(id, { gray = false, placeholder = '' } = {}) {
+  if (placeholder) return `${ASSET_BASE_URL}${placeholder}.png`;
+  return `${ASSET_BASE_URL}${id}${gray ? '_gray' : ''}.png`;
+}
+
+function positionKey(position) {
+  const map = { '左上': 'tl', '右上': 'tr', '左下': 'bl', '右下': 'br' };
+  return map[position] || position || '';
+}
+
+function levelRank(level) {
+  const i = LEVEL_ORDER.indexOf(level);
+  return i < 0 ? 0 : i + 1;
+}
+
+function buildDefs() {
+  const badges = RAW.badges || [];
+  return badges.map((b) => {
+    const hidden = b.hidden === true || HIDDEN_SERIES.has(b.series);
+    const seriesNo = SERIES_NO[b.series] || 99;
+    const id = b.id;
+    const sheetKey = (b.sheet || '').replace(/\.png$/i, '');
+    const posKey = positionKey(b.position);
+    const assetId = `${sheetKey}_${posKey}`;
+    return {
+      id,
+      series: b.series,
+      seriesNo,
+      name: b.name,
+      level: b.level || null,
+      hidden,
+      metric: b.metric,
+      minimum: b.minimum,
+      // 获得条件：优先使用生活化文案，缺失时回退到规则表描述，保证展示与判定同源
+      condition: CONDITIONS[b.id] || b.condition,
+      intro: INTROS[b.id] || '',
+      sheet: b.sheet || '',
+      position: b.position || '',
+      assetId,
+      image: assetUrl(id),
+      imageGray: hidden ? '' : assetUrl(id, { gray: true }),
+      placeholder: hidden ? (b.series === '星光纪念馆' ? PLACEHOLDER_STAR : PLACEHOLDER_SECRET) : '',
+    };
+  }).sort((a, b) => (a.seriesNo - b.seriesNo) || levelRank(a.level) - levelRank(b.level));
+}
+
+const DEFS = buildDefs();
+
+// 按 metric 归组的索引：事件驱动判定时只检查相关成就
+const BY_METRIC = {};
+DEFS.forEach(def => {
+  (BY_METRIC[def.metric] = BY_METRIC[def.metric] || []).push(def);
+});
+
+// 特殊成就的 metric 集合
+const SPECIAL_METRICS = new Set(DEFS.filter(d => d.hidden).map(d => d.metric));
+
+module.exports = {
+  DEFS,
+  BY_METRIC,
+  SERIES_ORDER,
+  SERIES_NO,
+  HIDDEN_SERIES,
+  SPECIAL_METRICS,
+  LEVEL_ORDER,
+  PLACEHOLDER_SECRET,
+  PLACEHOLDER_STAR,
+  ASSET_BASE_URL,
+  assetUrl,
+  totalCount: DEFS.length,
+  specialCount: DEFS.filter(d => d.hidden).length,
+  normalCount: DEFS.filter(d => !d.hidden).length,
+};

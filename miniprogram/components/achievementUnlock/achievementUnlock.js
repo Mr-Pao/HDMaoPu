@@ -34,9 +34,13 @@ function makeConfetti() {
 Component({
   data: {
     visible: false,
+    // 布局模式：single(1枚) / few(2-4枚) / many(5枚+) / migrated(历史补发汇总)
+    mode: 'single',
     unlocks: [],
-    activeIndex: 0,
-    swiping: false,
+    // 集合式弹窗的可见徽章（前8枚）+ 剩余数
+    preview: [],
+    restCount: 0,
+    showAll: false,
     confetti: [],
   },
 
@@ -61,79 +65,47 @@ Component({
 
     suspend() {
       deactivateUnlockPresenter(this);
-      this._switchVersion = (this._switchVersion || 0) + 1;
-      this._switching = false;
-      this._swipeStart = null;
       clearTimeout(this._confettiTimer);
-      this.setData({ visible: false, swiping: false, confetti: [] });
+      this.setData({ visible: false, confetti: [], showAll: false });
     },
 
     present(unlocks) {
       if (!unlocks.length) {
-        this._switchVersion = (this._switchVersion || 0) + 1;
-        this._switching = false;
-        this._swipeStart = null;
         clearTimeout(this._confettiTimer);
-        this.setData({ visible: false, unlocks: [], activeIndex: 0, swiping: false, confetti: [] });
+        this.setData({ visible: false, unlocks: [], confetti: [], showAll: false });
         return;
       }
-      const opening = !this.data.visible;
+      const count = unlocks.length;
+      const migrated = unlocks.some(u => u.migrated);
+      let mode = 'single';
+      if (migrated) mode = 'migrated';
+      else if (count >= 5) mode = 'many';
+      else if (count >= 2) mode = 'few';
+      else mode = 'single';
+
       this.setData({
         visible: true,
+        mode,
         unlocks,
-        // 说明超过一行（约 22 字）时加高，避免截断
-        tall: unlocks.some(item => (item.description || '').length > 22),
-        activeIndex: Math.min(this.data.activeIndex, unlocks.length - 1),
-        ...(opening ? { swiping: false, confetti: makeConfetti() } : {}),
+        preview: unlocks.slice(0, 8),
+        restCount: Math.max(0, count - 8),
+        showAll: false,
+        confetti: makeConfetti(),
       });
-      if (opening) {
-        this._switchVersion = (this._switchVersion || 0) + 1;
-        this._switching = false;
-        clearTimeout(this._confettiTimer);
-        this._confettiTimer = setTimeout(() => this.setData({ confetti: [] }), 3400);
-      }
+      clearTimeout(this._confettiTimer);
+      this._confettiTimer = setTimeout(() => this.setData({ confetti: [] }), 3400);
+    },
+
+    toggleShowAll() {
+      this.setData({ showAll: !this.data.showAll });
     },
 
     close() {
       dismissAchievementUnlocks(this);
+      // 通知父页面（如首页）成就动效已关闭，便于在其后展示其它弹窗
+      this.triggerEvent("close");
     },
 
-    onBadgeChange(e) {
-      this.setData({ activeIndex: e.detail.current });
-    },
-
-    onBadgeTransition(e) {
-      if (Math.abs(e.detail.dx) > .5 && !this.data.swiping) this.setData({ swiping: true });
-    },
-
-    onBadgeSettled(e) {
-      this._switching = false;
-      this.setData({ activeIndex: e.detail.current, swiping: false });
-    },
-
-    async switchBadge(index) {
-      if (this._switching || index < 0 || index >= this.data.unlocks.length || index === this.data.activeIndex) return;
-      this._switching = true;
-      const version = this._switchVersion;
-      const viewer = this.selectComponent(`#unlock-badge-${this.data.activeIndex}`);
-      await viewer?.resetToFront();
-      if (!this.data.visible || version !== this._switchVersion) return;
-      this.setData({ activeIndex: index, swiping: true });
-    },
-
-    onSwipeStart(e) { this._swipeStart = e.touches[0]; this._swipeLast = null; },
-    onSwipeMove(e) { this._swipeLast = e.touches[0]; },
-    onSwipeCancel() { this._swipeStart = null; },
-    onSwipeEnd(e) {
-      const start = this._swipeStart;
-      this._swipeStart = null;
-      if (!start) return;
-      const end = e.changedTouches[0] || this._swipeLast;
-      if (!end) return;
-      const dx = end.clientX - start.clientX, dy = end.clientY - start.clientY;
-      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) this.switchBadge(this.data.activeIndex + (dx < 0 ? 1 : -1));
-    },
-
-    onPageTap(e) { return this.switchBadge(Number(e.currentTarget.dataset.index)); },
+    noop() {},
   },
 });

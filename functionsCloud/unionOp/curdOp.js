@@ -3,6 +3,7 @@ const { lt } = require('./dateQuery.js')
 const { updateUser } = require('./userOp.js')
 const serials = require('./achievementSerial.js')
 const { awardMetric } = require('./achievement.js')
+const { awardMetrics } = require('./achievementV2.js')
 const { createInternalCtx, reviveDates } = require('./_helper.js')
 const isManagerHandler = require('./isManager.js')
 const { recomputeCatRating } = require('./updateCatRating.js')
@@ -472,6 +473,10 @@ module.exports = async (ctx) => {
             throw error;
         }
         if (collection === 'rating') await recomputeCatRating(ctx, data.cat_id);
+        // V2 成就：给猫猫档案打分（rating_judge）
+        if (collection === 'rating') await awardMetrics(ctx.cloud.db, openid, ['rating_judge']);
+        // V2 成就：提交新猫上报（tasks / interaction_days）；审核通过后的采纳另在 newCatOp.approve 触发
+        if (collection === 'newCatApply') await awardMetrics(ctx.cloud.db, openid, ['tasks', 'interaction_days']);
         return inserted;
     }
     else if (operation == "update") {  // 更新记录
@@ -649,6 +654,13 @@ async function addLike(ctx, input) {
         }
     }
     await awardMetric(db, openid, 'like');
+    // V2 成就「人气猫友」：本人内容收到的他人点赞，给内容主人触发（自己给自己点不算）
+    try {
+        const owner = targetItem && (targetItem._openid || targetItem.user_openid);
+        if (owner && owner !== openid) await awardMetrics(db, owner, ['likes']);
+    } catch (error) {
+        console.error('[addLike] likes achievement fail', error && error.message);
+    }
     return { ...inserted, ok: true };
 }
 

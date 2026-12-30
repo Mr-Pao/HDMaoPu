@@ -1,124 +1,226 @@
-@import "/pages/public/wxss/button.wxss";
+/* 组件 wxss 不允许标签/属性选择器，不能直接 @import 页面按钮样式；这里内联本组件用到的 .form-button 基础规则 */
+.form-button {
+  --form-button-height: 88rpx;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 0 24rpx;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary, #42634D);
+  color: #ffffff;
+  font-size: var(--font-size-body);
+  line-height: var(--form-button-height);
+}
+
+.form-button::after {
+  border: none;
+}
+
+.form-button:active {
+  opacity: 0.85;
+}
 
 :host {
   display: block;
   height: 0;
 }
 
-.unlock-card {
-  /* 宽度、留白与滚动由弹窗统一给出；左右滑动切换挂在正文上 */
-  position: relative;
-  z-index: 1;
-  text-align: center;
-}
-
 .unlock-head {
   text-align: center;
 }
 
-.unlock-subtitle {
-  margin-top: 12rpx;
-  color: var(--color-gray-max);
-  font-size: 25rpx;
-}
-
-.unlock-continue {
-  width: 50%;
-  margin: 0 auto;
-}
-
-.unlock-swiper {
-  overflow: hidden;
-  /* 轮播撑满弹窗宽度，左右滑动不被正文内边距截断 */
-  width: calc(100% + 2 * var(--space-lg));
-  margin-left: calc(-1 * var(--space-lg));
-  /* 高度贴合内容：徽章 + 名称 + 一行说明；说明较长时加高一行 */
-  height: 510rpx;
-  margin-top: 12rpx;
-}
-
-.unlock-swiper.tall {
-  height: 548rpx;
-}
-
-.unlock-badge {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 20rpx 12rpx 0;
-}
-
-.unlock-art {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 360rpx;
-  height: 360rpx;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle, var(--color-achievement-glow-inner) 0%, var(--color-achievement-glow-outer) 48%, transparent 72%);
-}
-
-.unlock-name {
-  margin-top: 16rpx;
-  color: var(--color-black-light);
-  font-size: 34rpx;
+.unlock-title {
+  color: var(--color-black-light, #233E2E);
+  font-size: 36rpx;
   font-weight: 600;
 }
 
-.unlock-name.material-gold {
-  color: var(--color-achievement-gold);
-}
-
-.unlock-name.material-silver {
-  color: var(--color-achievement-silver);
-}
-
-.unlock-name.material-bronze {
-  color: var(--color-achievement-bronze);
-}
-
-.unlock-description {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+.unlock-subtitle {
   margin-top: 12rpx;
-  color: var(--color-gray-max);
+  color: var(--color-gray-max, #687A6D);
   font-size: 25rpx;
   line-height: 1.5;
 }
 
-.unlock-pagination {
+.unlock-continue {
+  width: 60%;
+  margin: 0 auto;
+}
+
+/* ============ 单枚 ============ */
+.single-body {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   align-items: center;
+  padding: 24rpx 12rpx 8rpx;
+  text-align: center;
 }
 
-.unlock-page-target {
+.single-art {
+  position: relative;
+  width: 360rpx;
+  height: 360rpx;
+  flex-shrink: 0;
+}
+
+.single-img {
+  width: 100%;
+  height: 100%;
+  /* 灰度→彩色恢复 + 轻微旋转回弹 */
+  animation: badge-reveal 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.single-name {
+  margin-top: 20rpx;
+  color: var(--color-black-light, #233E2E);
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.single-meta {
+  margin-top: 8rpx;
+  color: var(--color-primary, #42634D);
+  font-size: 26rpx;
+}
+
+.single-desc {
+  margin-top: 16rpx;
+  color: var(--color-gray-max, #687A6D);
+  font-size: 26rpx;
+  line-height: 1.6;
+  max-width: 480rpx;
+}
+
+/* 纸片展开 */
+.paper-shard {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 4rpx;
+  background: var(--color-primary, #42634D);
+  opacity: 0;
+  animation: paper-fly 1200ms ease-out both;
+}
+
+.shard-1 { animation-delay: 0ms; }
+.shard-2 { animation-delay: 120ms; }
+.shard-3 { animation-delay: 240ms; }
+
+/* 特殊徽章：撕纸揭开 + 柔光扫光 */
+.single-art.special .single-img {
+  animation: special-reveal 1400ms ease both;
+}
+
+@keyframes badge-reveal {
+  0% { filter: grayscale(100%); opacity: 0.3; transform: rotate(-8deg) scale(0.8); }
+  40% { filter: grayscale(60%); opacity: 1; transform: rotate(4deg) scale(1.05); }
+  70% { filter: grayscale(0); transform: rotate(-2deg) scale(0.98); }
+  100% { filter: grayscale(0); opacity: 1; transform: rotate(0) scale(1); }
+}
+
+@keyframes special-reveal {
+  0% { opacity: 0; transform: scale(0.7); filter: brightness(2.2) saturate(0); }
+  50% { opacity: 1; transform: scale(1.05); filter: brightness(1.3) saturate(1.4); }
+  100% { opacity: 1; transform: scale(1); filter: brightness(1) saturate(1); }
+}
+
+@keyframes paper-fly {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0) scale(0.5); }
+  20% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(-80rpx, -140rpx) rotate(240deg) scale(0.6); }
+}
+
+/* ============ 2-4 枚 ============ */
+.few-body {
+  padding: 24rpx 12rpx 8rpx;
+}
+
+.few-grid {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
   justify-content: center;
-  min-width: 44rpx;
-  height: 44rpx;
+  gap: 16rpx;
 }
 
-.unlock-page-mark {
-  width: 10rpx;
-  height: 10rpx;
-  border-radius: 10rpx;
-  background: var(--color-gray-max);
-  opacity: 0.3;
-  transition:
-    width 200ms ease,
-    opacity 200ms ease;
+.few-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 200rpx;
+  animation: cell-pop 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.unlock-page-mark.active {
-  width: 32rpx;
-  opacity: 0.8;
+.few-img {
+  width: 168rpx;
+  height: 168rpx;
 }
 
+.few-name {
+  margin-top: 8rpx;
+  color: var(--color-black-light, #233E2E);
+  font-size: 24rpx;
+}
+
+/* ============ 5 枚及以上（集合式） ============ */
+.many-body {
+  padding: 24rpx 12rpx 8rpx;
+}
+
+.many-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.many-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: calc(25% - 9rpx);
+  animation: cell-pop 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.many-img {
+  width: 100%;
+  height: 130rpx;
+}
+
+.many-name {
+  margin-top: 6rpx;
+  color: var(--color-gray-max, #687A6D);
+  font-size: 20rpx;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  width: 100%;
+}
+
+.many-rest {
+  margin-top: 20rpx;
+  text-align: center;
+  color: var(--color-primary, #42634D);
+  font-size: 26rpx;
+}
+
+.many-all {
+  margin-top: 16rpx;
+  text-align: center;
+  color: var(--color-primary, #42634D);
+  font-size: 28rpx;
+  font-weight: 600;
+  padding: 8rpx 0;
+}
+
+@keyframes cell-pop {
+  0% { opacity: 0; transform: scale(0.5) translateY(20rpx); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* ============ 彩带 ============ */
 .unlock-confetti {
   position: absolute;
   top: 0;

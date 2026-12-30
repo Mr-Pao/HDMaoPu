@@ -5,6 +5,12 @@ import { getUser } from "./user";
 import api from "./cloudApi";
 import { signCosUrl } from './common';
 import { queueAchievementUnlocks } from './achievementUnlock';
+import {
+  getCatalog as getV2Catalog,
+  sync as syncV2,
+  visit as visitV2,
+  getUnreadCount as getV2UnreadCount,
+} from './achievementV2';
 const app = getApp();
 
 const SYNC_TTL = 60 * 1000;
@@ -73,9 +79,7 @@ async function applyResult(result, user, version, requestId) {
   };
   if (version !== cacheVersion) return syncAchievements();
   if (result.migrated) finishViewMigration();
-  const badges = buildLadders(data, data.unlocked, data.counts, user?.userInfo?.nickName || '').flatMap(ladder => ladder.tiers);
-  // 旧响应的新解锁仍入队，进度沿用较新的结果。
-  queueAchievementUnlocks(badges, data.newlyUnlocked);
+  // 解锁弹窗改由「拾光册」（V2）驱动，旧响应不再入队。
   if (requestId < appliedRequestId) return syncCache;
   appliedRequestId = requestId;
   syncCache = data;
@@ -109,7 +113,43 @@ async function syncAchievements({ force = false } = {}) {
     if (syncRequest === request) syncRequest = null;
   });
   syncRequest = request;
+  syncAchievementV2();
   return request;
+}
+
+let v2SyncRequest = null;
+
+// 「拾光册」（V2）兜底同步：拉目录 + 同步，把本次新解锁映射成弹窗需要的结构后入队。
+// 失败静默（V2 尚未就绪时不影响旧成就读取）。
+function syncAchievementV2() {
+  if (v2SyncRequest) return v2SyncRequest;
+  v2SyncRequest = (async () => {
+    try {
+      const [catalog, result] = await Promise.all([getV2Catalog(), syncV2()]);
+      const ids = result?.newlyUnlocked || [];
+      if (!ids.length) return;
+      const defMap = new Map((catalog?.defs || []).map(def => [def.id, def]));
+      const list = ids.map(id => {
+        const def = defMap.get(id) || {};
+        const hidden = Boolean(def.hidden);
+        return {
+          key: id,
+          // 隐藏成就未解锁时服务端不下发真实名称，兜底为「隐藏成就」
+          name: def.name || (hidden ? '隐藏成就' : id),
+          series: def.series || '',
+          level: def.level || '',
+          description: def.condition || '',
+          image: def.image || '',
+          placeholderUrl: def.placeholderUrl || '',
+          hidden,
+        };
+      });
+      queueAchievementUnlocks(list, ids, { migrated: (result?.migrated || []).length > 0 });
+    } catch (error) {
+      console.warn('拾光册同步失败', error);
+    }
+  })().finally(() => { v2SyncRequest = null; });
+  return v2SyncRequest;
 }
 
 // 关注、点赞成功后调用：让服务端立即判定，新解锁时弹提示
@@ -117,15 +157,20 @@ function refreshAchievements() {
   syncAchievements({ force: true }).catch(error => console.warn('成就同步失败', error));
 }
 
-// 打开猫详情页时调用：服务端记录浏览，同一只猫本次启动只发一次
-function trackViewCat(catId) {
+// 打开猫详情页时调用：服务端记录浏览，同一只猫本次启动只发一次；成功后通知拾光册记录陪伴足迹
+async function trackViewCat(catId) {
   if (!catId || sentViews.has(catId)) return;
   sentViews.add(catId);
   const version = cacheVersion;
-  requestSync({ catId }).catch(error => {
+  try {
+    await requestSync({ catId });
+  } catch (error) {
     if (version === cacheVersion) sentViews.delete(catId);
     console.warn('记录浏览失败', error);
-  });
+    return;
+  }
+  // 拾光册：记录活跃日 / 夜间日 / 同一只猫的陪伴天数，失败忽略（内部已 catch）
+  visitV2(catId);
 }
 
 async function getCatalog() {
@@ -311,9 +356,9 @@ function markBadgeSeen(key) {
   }
 }
 
+// 未读解锁通知数（拾光册），清除角标由 myAchievement 展示后 markRead 完成
 async function getNewBadgeCount() {
-  const seen = readSeenNew();
-  return (await getUnlockedList()).filter(badge => isNewBadge(badge, seen)).length;
+  return getV2UnreadCount();
 }
 
 async function getUnlockedList() {

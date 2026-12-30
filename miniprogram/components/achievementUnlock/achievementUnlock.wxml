@@ -2,30 +2,87 @@
   <view slot="decoration" class="unlock-confetti" aria-hidden="true">
     <view class="confetti-piece" wx:for="{{confetti}}" wx:key="id" style="{{item.style}}"></view>
   </view>
-  <!-- 左右滑动切换挂在整张卡片上；徽章画布自己拦截触摸用于转动，不会触发切换 -->
-  <view slot="header" class="unlock-head">
-    <popup-header title="成就解锁！" close-position="none" />
-    <view class="unlock-subtitle">{{unlocks.length > 1 ? '这次点亮了 ' + unlocks.length + ' 枚成就' : '已加入你的成就收藏'}}</view>
-  </view>
-  <view class="unlock-card" bindtouchstart="onSwipeStart" bindtouchmove="onSwipeMove" bindtouchend="onSwipeEnd" bindtouchcancel="onSwipeCancel" aria-role="dialog" aria-modal="true" aria-label="成就解锁">
-    <swiper class="unlock-swiper {{tall ? 'tall' : ''}}" current="{{activeIndex}}" bindchange="onBadgeChange" bindtransition="onBadgeTransition" bindanimationfinish="onBadgeSettled" indicator-dots="{{false}}">
-      <swiper-item wx:for="{{unlocks}}" wx:key="key" catchtouchmove="onSwipeMove">
-        <view class="unlock-badge">
-          <view class="unlock-art">
-            <achievement-badge id="unlock-badge-{{index}}" rotation-mode="intro" wx:if="{{visible}}" badge="{{item}}" size="360" active="{{index === activeIndex && !swiping}}" />
-          </view>
-          <view class="unlock-name material-{{item.materialKey}}" style="{{item.materialColor ? 'color: ' + item.materialColor : ''}}">{{item.name}}</view>
-          <view class="unlock-description">{{item.description}}</view>
+
+  <!-- ============ 单枚解锁 ============ -->
+  <block wx:if="{{mode === 'single' && unlocks.length}}">
+    <view slot="header" class="unlock-head">
+      <view class="unlock-title">获得新徽章</view>
+    </view>
+    <view class="single-body">
+      <view class="single-art {{unlocks[0].hidden ? 'special' : ''}}">
+        <image class="single-img" src="{{unlocks[0].image}}" mode="aspectFit" />
+        <view class="paper-shard shard-1"></view>
+        <view class="paper-shard shard-2"></view>
+        <view class="paper-shard shard-3"></view>
+      </view>
+      <view class="single-name">{{unlocks[0].name}}</view>
+      <view class="single-meta">{{unlocks[0].series}} · {{unlocks[0].level}}</view>
+      <view class="single-desc">{{unlocks[0].description}}</view>
+    </view>
+    <view slot="footer" class="unlock-foot">
+      <button class="form-button unlock-continue" bindtap="close">收进拾光册</button>
+    </view>
+  </block>
+
+  <!-- ============ 2-4 枚 ============ -->
+  <block wx:elif="{{mode === 'few'}}">
+    <view slot="header" class="unlock-head">
+      <view class="unlock-title">这次点亮了 {{unlocks.length}} 枚成就</view>
+    </view>
+    <view class="few-body">
+      <view class="few-grid">
+        <view class="few-cell" wx:for="{{unlocks}}" wx:key="key" style="animation-delay: {{index * 120}}ms">
+          <image class="few-img" src="{{item.image}}" mode="aspectFit" />
+          <view class="few-name">{{item.name}}</view>
         </view>
-      </swiper-item>
-    </swiper>
-    <view class="unlock-pagination" wx:if="{{unlocks.length > 1}}">
-      <view class="unlock-page-target" wx:for="{{unlocks}}" wx:key="key" data-index="{{index}}" bindtap="onPageTap" aria-role="button" aria-label="{{item.name}}" aria-selected="{{activeIndex === index}}">
-        <view class="unlock-page-mark {{activeIndex === index ? 'active' : ''}}"></view>
       </view>
     </view>
-  </view>
-  <view slot="footer" class="unlock-foot">
-    <button class="form-button unlock-continue" bindtap="close">耶！！</button>
-  </view>
+    <view slot="footer" class="unlock-foot">
+      <button class="form-button unlock-continue" bindtap="close">收进拾光册</button>
+    </view>
+  </block>
+
+  <!-- ============ 5 枚及以上（集合式） ============ -->
+  <block wx:elif="{{mode === 'many'}}">
+    <view slot="header" class="unlock-head">
+      <view class="unlock-title">点亮了 {{unlocks.length}} 枚徽章！</view>
+      <view class="unlock-subtitle">过去留下的每一个脚印，都被猫谱记住了。</view>
+    </view>
+    <view class="many-body">
+      <view class="many-grid">
+        <view class="many-cell" wx:for="{{showAll ? unlocks : preview}}" wx:key="key" style="animation-delay: {{index * 60}}ms">
+          <image class="many-img" src="{{item.image}}" mode="aspectFit" />
+          <view class="many-name">{{item.name}}</view>
+        </view>
+      </view>
+      <view class="many-rest" wx:if="{{!showAll && restCount > 0}}" bindtap="toggleShowAll">还有 {{restCount}} 枚徽章</view>
+      <view class="many-all" wx:if="{{!showAll}}" bindtap="toggleShowAll">查看全部徽章</view>
+      <view class="many-all" wx:else bindtap="toggleShowAll">收起</view>
+    </view>
+    <view slot="footer" class="unlock-foot">
+      <button class="form-button unlock-continue" bindtap="close">收进拾光册</button>
+    </view>
+  </block>
+
+  <!-- ============ 历史补发汇总 ============ -->
+  <block wx:elif="{{mode === 'migrated'}}">
+    <view slot="header" class="unlock-head">
+      <view class="unlock-title">过去的足迹，也被记住了</view>
+      <view class="unlock-subtitle">回溯了你此前的记录，补发 {{unlocks.length}} 枚成就。</view>
+    </view>
+    <view class="many-body">
+      <view class="many-grid">
+        <view class="many-cell" wx:for="{{showAll ? unlocks : preview}}" wx:key="key" style="animation-delay: {{index * 60}}ms">
+          <image class="many-img" src="{{item.image}}" mode="aspectFit" />
+          <view class="many-name">{{item.name}}</view>
+        </view>
+      </view>
+      <view class="many-rest" wx:if="{{!showAll && restCount > 0}}" bindtap="toggleShowAll">还有 {{restCount}} 枚徽章</view>
+      <view class="many-all" wx:if="{{!showAll}}" bindtap="toggleShowAll">查看全部徽章</view>
+      <view class="many-all" wx:else bindtap="toggleShowAll">收起</view>
+    </view>
+    <view slot="footer" class="unlock-foot">
+      <button class="form-button unlock-continue" bindtap="close">收进拾光册</button>
+    </view>
+  </block>
 </popup>

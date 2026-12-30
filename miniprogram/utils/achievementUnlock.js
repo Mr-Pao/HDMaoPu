@@ -1,4 +1,5 @@
 // 解锁提示的会话队列。各页面仅挂载展示组件，发放仍由服务端负责。
+// pending 为 [{ key, name, series, level, description, image, placeholderUrl, hidden, migrated }]
 const seen = new Set();
 let pending = [];
 let presenter = null;
@@ -12,14 +13,19 @@ function render() {
   }
 }
 
-function queueAchievementUnlocks(defs = [], keys = []) {
+// options.migrated: 是否为历史补发（一次性汇总弹窗）
+function queueAchievementUnlocks(defs = [], keys = [], options = {}) {
   const definitions = new Map(defs.map(def => [def.key, def]));
   let changed = false;
   for (const key of keys) {
     const def = definitions.get(key);
     if (!def || seen.has(key)) continue;
     seen.add(key);
-    pending.push({ ...def, description: def.desc || def.description || '' });
+    pending.push({
+      ...def,
+      description: def.desc || def.description || '',
+      migrated: options.migrated === true,
+    });
     changed = true;
   }
   if (changed) render();

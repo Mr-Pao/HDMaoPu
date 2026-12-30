@@ -1,10 +1,15 @@
-// 用户成就：读取目录、服务端统计并发放、记录浏览
-// achievement_def：徽章定义；achievement：获得记录 { openid, key, create_date, serialNo, _openid }
-// 浏览记录存在 user.viewedCats（猫的 _id 数组）
-const { createHash } = require('crypto');
-const serials = require('./achievementSerial');
+// 用户成就（旧 V1 3D 徽章体系已冻结，只读）+ 新 V2「我的拾光册」68 枚成就入口
+//
+// V1（冻结，只读）：
+// - achievement_def：徽章定义；achievement：获得记录 { openid, key, create_date, serialNo, _openid }
+// - 浏览记录存在 user.viewedCats（猫的 _id 数组）
+// - catalog / sync / view 仍可读：下发定义、已获记录、各统计项计数；**不再发放新徽章、不再弹旧解锁窗**
+//   （旧 award / takeUnnotified 已移除，发放入口只剩 V2）
+//
+// V2（当前生效）：见文件末尾「v2：68 枚我的拾光册成就」与 achievementV2.js / achievementDefs.js / achievementMetrics.js
+// - 业务事件统一走 awardMetric(db, openid, legacyMetric) 桥接到 V2 的 awardMetrics（规格 §6 映射表）
 const rules = require('./achievementRules');
-const { METRICS, findAll, metricsMeta, sameRule, windowStatus, createCounter, describeRule } = rules;
+const { METRICS, findAll, metricsMeta, windowStatus, createCounter, describeRule } = rules;
 const { maskOpenid } = require('./_helper.js');
 
 const MAX_MIGRATE_CATS = 500;
@@ -46,7 +51,7 @@ function bySeriesAndSort(a, b) {
   return String(a.series).localeCompare(String(b.series)) || (a.sort || 0) - (b.sort || 0) || a.key.localeCompare(b.key);
 }
 
-// 测试状态的徽章只对超级管理员（99）展示和发放，用于在正式环境验收
+// 测试状态的徽章只对超级管理员（99）展示，用于在正式环境验收
 const TEST_VIEWER_LEVEL = 99;
 const visibleStatuses = user => Number(user?.manager) >= TEST_VIEWER_LEVEL ? ['active', 'test'] : ['active'];
 
@@ -63,81 +68,37 @@ async function loadActiveDefs(db, user) {
     .sort(bySeriesAndSort);
 }
 
-const isPlainRule = rule => !rule.window && !rule.agg && !rule.filter;
-
 async function loadDisplaySettings(db) {
   const { result } = await db.collection('setting').findOne({ _id: 'achievement_display' });
   return { thicknessMm: result?.thicknessMm ?? .6 };
 }
 
-// 达标即发放：检查未获得、且时间窗口仍可发放的徽章。metric 只检查该统计项（事件触发用）
-// 新记录带 notified: false，由下次同步取出并弹解锁提示；老记录没有该字段，视为已通知
-async function award(db, openid, user, { defs, records, count, metric } = {}) {
-  defs = defs || await loadActiveDefs(db, user);
-  records = records || await findAll(db.collection('achievement'), { openid });
-  count = count || createCounter(db, openid, user);
-  const owned = new Set(records.map(record => record.key));
-  // 未开始或已过补发期的时间窗口不统计
-  const candidates = defs.filter(def => !owned.has(def.key) && (!metric || def.rule.metric === metric)
-    && ['open', 'grace'].includes(windowStatus(def.rule)));
-  const candidateCounts = await Promise.all(candidates.map(def => count(def.rule)));
+// ===== V1 发放已冻结 =====
+// 旧 award()（达标即发放 + serials.allocate 分配编号）与 takeUnnotified() 已按规格 §2/§6 移除：
+// V1 不再发放新徽章、不再取出待通知记录（前端不再弹旧解锁窗）。旧记录与旧 op 保持只读可查。
 
-  const awarded = [];
-  const failedKeys = [];
-  for (const [index, def] of candidates.entries()) {
-    if (candidateCounts[index] < def.rule.count) continue;
-    try {
-      await serials.allocate(db, def.key, async serialNo => {
-        const { result: current } = await db.collection('achievement_def').findOne({ key: def.key });
-        if (!current || !visibleStatuses(user).includes(current.status) || !sameRule(current.rule, def.rule)) return;
-        const id = 'achv_' + createHash('sha256').update(`${openid}\0${def.key}`).digest('hex').slice(0, 40);
-        const record = { _id: id, openid, _openid: openid, key: def.key, create_date: new Date(), serialNo, notified: false };
-        try {
-          const { result: inserted } = await db.collection('achievement').insertOne(record);
-          if (!inserted?.insertedId) throw new Error('成就写入失败');
-          owned.add(def.key);
-          records.push(record);
-          awarded.push(def.key);
-        } catch (error) {
-          const { result: existing } = await db.collection('achievement').findOne({ openid, key: def.key });
-          if (!existing) throw error;
-          // 并发请求先写入：沿用已有记录，是否提示由它的 notified 决定
-          console.warn('[achievement] insert fallback', def.key, error?.message || error);
-          owned.add(def.key);
-          records.push(existing);
-        }
-      });
-    } catch (error) {
-      console.error('[achievement] award failed', def.key, error);
-      failedKeys.push(def.key);
-    }
-  }
-  return { defs, records, candidates, candidateCounts, awarded, failedKeys };
-}
+// 互动写入成功后调用：桥接到 V2 成就（规格 §6 映射表）。失败只记日志，不影响主操作。
+// 旧 V1 metric 名 → V2 metric 列表：
+const LEGACY_METRIC_MAP = {
+  photo: ['photos', 'photographed_cats', 'interaction_days', 'cover_photos'],
+  comment: ['posts', 'interaction_days'],
+  like: ['comments', 'interaction_days'],
+  follow: ['favorites', 'orange', 'black', 'calico', 'colours'],
+};
 
-// 互动写入成功后调用：只检查该统计项。失败只记日志，不影响主操作，由兜底同步补发
 async function awardMetric(db, openid, metric) {
-  if (!openid || !METRICS[metric]) return [];
+  if (!openid) return [];
+  const mapped = LEGACY_METRIC_MAP[metric];
+  if (!mapped) return [];
   try {
-    const { result: user } = await db.collection('user').findOne({ openid });
-    return (await award(db, openid, user, { metric })).awarded;
+    return await achievementV2.awardMetrics(db, openid, mapped);
   } catch (error) {
     console.error('[achievement] event award failed', metric, maskOpenid(openid), error);
     return [];
   }
 }
 
-// 取出未通知的获得记录并标记为已通知，前端据此弹解锁提示
-async function takeUnnotified(db, records) {
-  const pending = records.filter(record => record.notified === false);
-  await Promise.all(pending.map(record => db.collection('achievement')
-    .updateOne({ _id: record._id, notified: false }, { $set: { notified: true } })
-    .then(() => { record.notified = true; })
-    .catch(error => console.warn('[achievement] mark notified failed', record.key, error?.message || error))));
-  return [...new Set(pending.map(record => record.key))];
-}
-
-// 兜底同步：补发全部统计项，返回进度与待提示的解锁
+// 兜底同步（V1 只读）：只回显定义、已获记录与各统计项计数；不发放、不通知
 async function sync(db, openid, user) {
   const [defs, records, displaySettings] = await Promise.all([
     loadActiveDefs(db, user),
@@ -146,15 +107,9 @@ async function sync(db, openid, user) {
   ]);
   const count = createCounter(db, openid, user);
   const metricKeys = Object.keys(METRICS);
-  const [totals, result] = await Promise.all([
-    Promise.all(metricKeys.map(metric => count({ metric }))),
-    award(db, openid, user, { defs, records, count }),
-  ]);
-  // counts：各统计项的累计总数（阶梯进度用）；progress：带条件规则的当前进度
+  const totals = await Promise.all(metricKeys.map(metric => count({ metric })));
+  // counts：各统计项的累计总数（旧阶梯进度用）
   const counts = Object.fromEntries(metricKeys.map((metric, index) => [metric, totals[index]]));
-  const progress = {};
-  result.candidates.forEach((def, index) => { if (!isPlainRule(def.rule)) progress[def.key] = result.candidateCounts[index]; });
-  const newlyUnlocked = await takeUnnotified(db, records);
   return {
     ok: true,
     metrics: metricsMeta(),
@@ -162,9 +117,9 @@ async function sync(db, openid, user) {
     defs: defs.map(publicDef),
     unlocked: records.map(record => ({ key: record.key, create_date: record.create_date, serialNo: record.serialNo || null })),
     counts,
-    progress,
-    newlyUnlocked,
-    failedKeys: result.failedKeys,
+    progress: {},
+    newlyUnlocked: [],
+    failedKeys: [],
   };
 }
 
@@ -200,6 +155,147 @@ async function recordView(db, openid, user, args) {
   return { user, migrated: args.catIds !== undefined };
 }
 
+// ===== v2：68 枚「我的拾光册」成就体系 =====
+const achievementV2 = require('./achievementV2');
+const achievementDefs = require('./achievementDefs');
+const achievementMetrics = require('./achievementMetrics');
+
+// 下发目录：普通成就全量下发；特殊成就未解锁时不下发真实信息
+async function v2Catalog(db, openid, user) {
+  const owned = await achievementV2.findOwnedIds(db, openid);
+  const defs = achievementDefs.DEFS.map(def => {
+    const unlocked = owned.has(def.id);
+    // 特殊成就未解锁：不下发真实名称/条件/进度/资源，仅下发专属神秘占位图完整 URL
+    if (def.hidden && !unlocked) {
+      return {
+        id: def.id, series: def.series, seriesNo: def.seriesNo, hidden: true, unlocked: false,
+        placeholder: def.placeholder,
+        placeholderUrl: achievementDefs.assetUrl(def.id, { placeholder: def.placeholder }),
+      };
+    }
+    return {
+      id: def.id, series: def.series, seriesNo: def.seriesNo, name: def.name,
+      level: def.level, hidden: def.hidden, unlocked,
+      metric: def.metric, minimum: def.minimum, condition: def.condition, intro: def.intro,
+      assetId: def.assetId, image: def.image, imageGray: def.imageGray,
+      placeholder: def.placeholder,
+    };
+  });
+  return {
+    ok: true,
+    totalCount: achievementDefs.totalCount,
+    normalCount: achievementDefs.normalCount,
+    specialCount: achievementDefs.specialCount,
+    seriesOrder: achievementDefs.SERIES_ORDER,
+    units: Object.fromEntries(achievementDefs.DEFS.map(d => [d.metric, achievementMetrics.unitOf(d.metric)])),
+    defs,
+  };
+}
+
+// 兜底同步：补发全部指标，返回进度、已获得与待提示解锁
+async function v2Sync(db, openid, user) {
+  const result = await achievementV2.sync(db, openid, user);
+  if (!result.ok) return result;
+  const defById = Object.fromEntries(achievementDefs.DEFS.map(d => [d.id, d]));
+  // 为每枚已获得徽章附带「我的记录」展示数据（当前值 + 获得时快照），供详情弹窗展示实际完成情况。
+  const earned = (result.earned || []).map(e => {
+    const def = defById[e.key];
+    const metric = def?.metric;
+    const current = result.progress?.[metric];
+    const record = metric ? achievementMetrics.describeRecord(metric, current) : { text: '', hasValue: false };
+    const snapshot = e.snapshot !== undefined && e.snapshot !== null
+      ? achievementMetrics.describeRecord(metric, e.snapshot)
+      : null;
+    return {
+      ...e,
+      metric,
+      record: record.text || '',
+      recordHasValue: !!record.hasValue,
+      recordUnit: achievementMetrics.unitOf(metric),
+      decaying: achievementMetrics.isDecaying(metric),
+      snapshot: snapshot && snapshot.hasValue ? snapshot.text : '',
+    };
+  });
+  return {
+    ok: true,
+    owned: result.owned,
+    newlyUnlocked: result.newlyUnlocked,
+    migrated: result.migrated || [],
+    earned,
+    awarded: result.awarded || [],
+    progress: result.progress,
+  };
+}
+
+// 事件驱动：某业务事件成功后调用，先 touch 再按 metric 只检查相关成就
+async function v2Event(db, openid, user, args) {
+  const metric = args?.metric;
+  if (!metric || typeof metric !== 'string' || !achievementMetrics.hasMetric(metric)) {
+    return { ok: false, error: '无效的 metric' };
+  }
+  const state = await achievementV2.touch(db, openid);
+  const awarded = await achievementV2.awardMetrics(db, openid, [metric], { state });
+  return { ok: true, awarded };
+}
+
+// 访问上报：记录活跃日 / 夜间日 / 某只猫被查看的日期，再判定浏览与活跃相关成就
+async function v2Visit(db, openid, user, args) {
+  const catId = typeof args?.catId === 'string' ? args.catId : '';
+  const state = await achievementV2.touch(db, openid, catId);
+  const awarded = await achievementV2.awardMetrics(db, openid,
+    ['unique_residents', 'same_resident_days', 'active_days', 'night_days', 'season'], { state });
+  return { ok: true, awarded };
+}
+
+// 未读解锁通知数：achievement_notifications 中 viewed:false 的数量（角标用）
+async function v2Unread(db, openid, user) {
+  try {
+    const { result } = await db.collection('achievement_notifications').count({ openid, viewed: false });
+    return { ok: true, count: Number(result) || 0 };
+  } catch (e) {
+    return { ok: false, count: 0 };
+  }
+}
+
+// 标记通知已读（拾光册展示后调用），viewed:false → true
+async function v2MarkRead(db, openid, user) {
+  try {
+    const res = await db.collection('achievement_notifications')
+      .updateMany({ openid, viewed: false }, { $set: { viewed: true } });
+    return { ok: true, updated: res?.result?.updated ?? res?.updated ?? 0 };
+  } catch (e) {
+    return { ok: false, updated: 0 };
+  }
+}
+
+const isSuperManager = user => Number(user?.manager) >= 99;
+
+// 管理员授予：{ target, type } 写认证后 sync；{ target, badgeId } 直接发放。仅 manager>=99
+async function v2Grant(db, openid, user, args) {
+  if (!isSuperManager(user)) return { ok: false, error: '无权限' };
+  const target = args?.target;
+  if (typeof target !== 'string' || !target) return { ok: false, error: '无效目标用户' };
+  const badgeId = typeof args?.badgeId === 'string' ? args.badgeId : '';
+  const type = typeof args?.type === 'string' ? args.type : '';
+  if (!badgeId && !type) return { ok: false, error: '缺少 badgeId 或 type' };
+  return await achievementV2.awardBadgeManually(db, target, { badgeId, type }, openid);
+}
+
+// 重新判定目标用户全部 V2 成就（删除 b68_ 记录后 sync；不动 V1 记录）。仅 manager>=99
+async function v2Rejudge(db, openid, user, args) {
+  if (!isSuperManager(user)) return { ok: false, error: '无权限' };
+  const target = args?.target;
+  if (typeof target !== 'string' || !target) return { ok: false, error: '无效目标用户' };
+  const { result: targetUser } = await db.collection('user').findOne({ openid: target });
+  if (!targetUser) return { ok: false, error: '目标用户不存在' };
+  const result = await achievementV2.recomputeAll(db, target, targetUser);
+  return { ok: true, ...result };
+}
+
+const V2_OPS = {
+  v2Catalog, v2Sync, v2Event, v2Visit, v2Unread, v2MarkRead, v2Grant, v2Rejudge,
+};
+
 async function handler(ctx) {
   const db = ctx.cloud.db;
   const op = ctx.args?.op;
@@ -215,6 +311,10 @@ async function handler(ctx) {
       return { ...(await sync(db, openid, viewed.user)), migrated: viewed.migrated };
     }
     if (op === 'sync') return await sync(db, openid, user);
+
+    // —— v2：68 枚「我的拾光册」成就（当前生效体系）——
+    if (Object.prototype.hasOwnProperty.call(V2_OPS, op)) return await V2_OPS[op](db, openid, user, ctx.args);
+
     return { ok: false, error: '未知操作' };
   } catch (error) {
     console.error('[achievement]', op, error);

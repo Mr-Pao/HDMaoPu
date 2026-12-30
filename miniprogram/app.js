@@ -4,6 +4,7 @@ import eventBus from './utils/eventBus';
 import { createMockCloud } from './utils/demo';
 import { createCloud } from './utils/cloud/index';
 import { applyPageAccess } from './utils/pageAccess';
+import { visit as visitAchievementV2 } from './utils/achievementV2';
 
 // 生产环境（release）关闭调试日志：console.log 静默，保留 console.error / console.warn
 // 便于线上排查异常，同时避免调试日志泄漏信息、拖慢真机。
@@ -64,6 +65,19 @@ App({
 
     checkUpdateVersion();
     this.clearCache();
+    this.touchAchievementV2();
+  },
+
+  // 拾光册（V2）：每日一次上报活跃（记录活跃日 / 夜间日），不等结果、失败忽略
+  touchAchievementV2() {
+    try {
+      const today = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      if (wx.getStorageSync('v2_touch_day') === today) return;
+      wx.setStorageSync('v2_touch_day', today);
+      visitAchievementV2().catch(() => {});
+    } catch (error) {
+      console.warn('拾光册每日活跃记录失败', error);
+    }
   },
 
   clearCache() {

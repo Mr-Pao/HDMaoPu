@@ -1,121 +1,293 @@
-import { getMyAchievements, isNewBadge, markBadgeSeen, materialPillStyle } from "../../../utils/achievement";
-import { formatDate } from "../../../utils/utils";
+// 「我的拾光册」：68 枚成就徽章展示（新体系，走 achievement 的 v2 分支）。
+// 普通成就：已解锁显示彩色，未解锁显示灰度图 + 名称 + 条件 + 进度。
+// 特殊成就（奇遇/星光）：未解锁只显示神秘占位，不泄露真实名称/条件。
+import { getCatalog, sync, markRead } from "../../../utils/achievementV2";
+import { queueAchievementUnlocks } from "../../../utils/achievementUnlock";
 
-// 阶梯：系列标题 + 同一统计项按门槛排列，右上角显示当前达到的档位
-function decorateLadder(ladder, showSeries) {
-  ladder.showSeries = showSeries;
-  ladder.tiers.forEach(t => {
-    t.subText = `${t.threshold}${t.unit}`;
-    t.statusText = t.unlocked ? t.unlock_time_text : (t.currentCount !== null && t.currentCount >= t.threshold ? '已达条件' : '未解锁');
-  });
-  // 当前达到的阶梯位置（0 = 未解锁）
-  ladder.currentTier = ladder.tiers.reduce((acc, t) => t.unlocked ? t.tier : acc, 0);
-  const current = ladder.currentTier ? ladder.tiers[ladder.currentTier - 1] : null;
-  ladder.pillText = current ? current.tierName : '';
-  ladder.currentStyle = current ? materialPillStyle(current.materialColor) : '';
-  const nextCondition = ladder.tiers.find(t => !t.unlocked && t.currentCount !== null && t.currentCount < t.threshold);
-  const firstLocked = ladder.tiers.find(t => !t.unlocked);
-  ladder.nextCondition = firstLocked
-    ? (nextCondition?.desc || (firstLocked.currentCount === null ? firstLocked.desc : '已满足全部条件'))
-    : '已点亮全部徽章';
-}
+// 系列展示顺序由服务端下发（seriesOrder），此处仅兜底
+const FALLBACK_ORDER = [
+  '初来乍到', '猫谱观察家', '拾光摄影师', '猫猫收藏家', '猫谱播报员',
+  '人气猫友', '识猫侦探', '四季陪伴', '猫谱守望者', '猫谱档案员',
+  '猫谱信使', '猫谱探险家', '猫谱常驻民', '奇遇收藏家', '星光纪念馆',
+];
 
-// 平铺：整个系列一张卡，每枚显示日期和时间状态，右上角显示点亮数
-function decorateGrid(ladder) {
-  ladder.showSeries = false;
-  ladder.tiers.forEach(t => {
-    t.subText = t.windowText;
-    // 进行中的用角标提示（剩 N 天 / 今天截止），其余状态写在下方
-    const open = !t.unlocked && t.windowState === 'open';
-    t.cornerText = open ? t.windowStateText : '';
-    t.statusText = t.unlocked ? t.unlock_time_text : (open ? '' : t.windowStateText);
-  });
-  const unlocked = ladder.tiers.filter(t => t.unlocked).length;
-  ladder.pillText = `${unlocked}/${ladder.tiers.length}`;
-  ladder.currentStyle = '';
-  const open = ladder.tiers.filter(t => !t.unlocked && t.windowState === 'open');
-  const upcoming = ladder.tiers.find(t => t.windowState === 'upcoming');
-  if (unlocked === ladder.tiers.length) ladder.nextCondition = '已点亮全部徽章';
-  else if (open.length === 1) ladder.nextCondition = `进行中：${open[0].tierName} · ${open[0].desc}`;
-  else if (open.length) ladder.nextCondition = `进行中：${open.map(t => t.tierName).join('、')}`;
-  else if (upcoming) ladder.nextCondition = `下一枚：${upcoming.tierName}，${upcoming.windowStateText}`;
-  else ladder.nextCondition = '本系列已结束';
-}
+const LEVEL_ORDER = ['初识', '熟悉', '资深', '卓越'];
 
 Page({
   data: {
-    list: [],
+    loaded: false,
+    series: [],
     unlockedCount: 0,
     totalCount: 0,
-    goldCount: 0,
+    normalCount: 0,
+    specialCount: 0,
     percent: 0,
-    showBadgeDetail: false,
-    selectedBadge: null,
+    showDetail: false,
+    selected: null,
   },
 
-  openBadge(e) {
-    const key = e.currentTarget.dataset.key;
-    for (const [index, category] of this.data.list.entries()) {
-      const tierIndex = category.tiers.findIndex(item => item.key === key);
-      if (tierIndex < 0) continue;
-      const tier = category.tiers[tierIndex];
-      const update = {
-        selectedBadge: { ...tier, name: tier.tierName, unit: tier.unit || category.unit },
-        showBadgeDetail: true,
-      };
-      // 点开详情即算看过，去掉「新」角标
-      if (tier.isNew) {
-        markBadgeSeen(key);
-        update[`list[${index}].tiers[${tierIndex}].isNew`] = false;
-      }
-      this.setData(update);
-      return;
-    }
+  // 点击徽章：已解锁或普通未解锁都可查看详情；特殊未解锁不响应
+  onBadgeTap(e) {
+    const { index, sub } = e.currentTarget.dataset;
+    const badge = this.data.series[index]?.badges?.[sub];
+    if (!badge) return;
+    if (badge.hidden && !badge.unlocked) return;
+    // 已获得徽章：附加「我的记录」等展示信息（来自 sync 的 earned）
+    const earned = (this._earnedMap || {})[badge.id];
+    // 普通未获得：计算当前完成数据与剩余任务量（标量型 minimum 才有意义）
+    const pending = (!badge.unlocked && !badge.hidden) ? this.pendingInfo(badge) : null;
+    this.setData({
+      showDetail: true,
+      selected: {
+        ...badge,
+        seriesName: this.data.series[index].name,
+        displayImage: this.resolveImage(badge, badge.unlocked),
+        intro: badge.intro || '',
+        condition: badge.condition || '',
+        recordText: earned?.record || (pending ? pending.currentText : ''),
+        recordHasValue: (earned?.recordHasValue) || (pending ? pending.hasValue : false),
+        snapshotText: earned?.snapshot || '',
+        decaying: earned?.decaying || false,
+        earnedAt: badge.earnedAt || '',
+        remainText: pending ? pending.remainText : '',
+      },
+    });
   },
 
-  closeBadge() {
-    this.setData({ showBadgeDetail: false, selectedBadge: null });
+  closeDetail() {
+    this.setData({ showDetail: false, selected: null });
   },
 
   async onLoad() {
+    await this.load();
+  },
+
+  async onShow() {
+    // 从详情或其它页面返回时，静默刷新进度（不重新拉目录，避免闪烁）
+    if (this.data.loaded) this.refresh();
+  },
+
+  async onPullDownRefresh() {
+    await this.load(true);
+    wx.stopPullDownRefresh();
+  },
+
+  async load(force = false) {
     wx.showLoading({ title: '加载中...' });
     try {
-      const result = await getMyAchievements();
-      const list = result.ladders;
-      let unlockedCount = 0;
-      let goldCount = 0;
-      list.forEach((ladder, index) => {
-        ladder.tiers.forEach(t => {
-          t.unlock_time_text = t.unlock_time ? formatDate(new Date(t.unlock_time), 'yyyy-MM-dd') : '';
-          t.isNew = isNewBadge(t);
-          if (t.unlocked) unlockedCount++;
+      const [catalog, syncResult] = await Promise.all([getCatalog(), sync()]);
+      this.applyCatalog(catalog, syncResult);
+      // 新解锁入队弹动效（按数量分单枚/多枚/集合/历史补发四类弹窗）
+      if (syncResult.newlyUnlocked?.length) {
+        const unlockedDefs = syncResult.newlyUnlocked.map(id => {
+          const d = catalog.defs.find(x => x.id === id);
+          if (!d) return null;
+          return {
+            key: id,
+            name: d.name,
+            series: d.series,
+            level: d.level,
+            description: d.condition,
+            image: d.image,          // 彩色原图
+            placeholderUrl: d.placeholderUrl || '',
+            hidden: d.hidden,
+          };
+        }).filter(Boolean);
+        const isMigrated = syncResult.migrated?.length > 0 &&
+          syncResult.newlyUnlocked.every(id => (syncResult.migrated || []).includes(id));
+        queueAchievementUnlocks(unlockedDefs, syncResult.newlyUnlocked, { migrated: isMigrated });
+      }
+    } catch (e) {
+      console.error('加载拾光册失败', e);
+      wx.showToast({ title: '拾光册加载失败，请稍后重试', icon: 'none' });
+    } finally {
+      wx.hideLoading();
+      this.setData({ loaded: true });
+    }
+    // 展示后标记通知已读，清除「我的」页角标
+    markRead().catch(() => {});
+  },
+
+  async refresh() {
+    try {
+      const syncResult = await sync();
+      // 更新获得记录映射（记录值会随时间继续累计）
+      if (syncResult.earned?.length) {
+        const earnedMap = {};
+        (syncResult.earned || []).forEach(e => { earnedMap[e.key || e.id] = e; });
+        this._earnedMap = earnedMap;
+      }
+      // 只更新解锁状态与计数，不动目录结构
+      const owned = new Set(syncResult.owned || []);
+      const series = this.data.series.map(s => {
+        const badges = s.badges.map(b => {
+          const unlocked = owned.has(b.id);
+          return { ...b, unlocked, displayImage: this.resolveImage(b, unlocked) };
         });
-        // 最高级：阶梯点亮最高一档；平铺点亮全部
-        if (ladder.layout === 'grid' ? ladder.tiers.every(t => t.unlocked) : ladder.tiers[ladder.tiers.length - 1]?.unlocked) goldCount++;
-        if (ladder.layout === 'grid') decorateGrid(ladder);
-        else decorateLadder(ladder, index === 0 || list[index - 1].series !== ladder.series);
+        const unlockedInSeries = badges.filter(b => b.unlocked).length;
+        return {
+          ...s,
+          badges,
+          unlockedInSeries,
+          collected: badges.length > 0 && unlockedInSeries === badges.length,
+        };
       });
-      const totalCount = list.reduce((s, c) => s + c.tiers.length, 0);
+      const unlockedCount = [...owned].filter(id => this._allIds?.has(id)).length;
+      const totalCount = this.data.totalCount;
       this.setData({
-        list: list,
-        unlockedCount: unlockedCount,
-        totalCount: totalCount,
-        goldCount: goldCount,
+        series,
+        unlockedCount,
         percent: totalCount ? Math.round(unlockedCount * 100 / totalCount) : 0,
       });
     } catch (e) {
-      console.error('加载成就失败', e);
-      wx.hideLoading();
-      wx.showToast({ title: '成就加载失败，请稍后重试', icon: 'none' });
-      return;
+      console.warn('刷新拾光册进度失败', e);
     }
-    wx.hideLoading();
+  },
+
+  applyCatalog(catalog, syncResult) {
+    const owned = new Set(syncResult.owned || []);
+    // 获得记录映射（id -> 记录），含获得日期、我的记录、快照等
+    const earnedAt = {};
+    const earnedMap = {};
+    (syncResult.earned || []).forEach(e => {
+      earnedAt[e.key || e.id] = this.fmtDate(e.create_date || e.earnedAt);
+      earnedMap[e.key || e.id] = e;
+    });
+    this._earnedMap = earnedMap;
+
+    const allIds = new Set(catalog.defs.map(d => d.id));
+    this._allIds = allIds;
+
+    // 进度：metric -> 当前值；单位：metric -> 单位
+    const progress = syncResult.progress || {};
+    this._progress = progress;
+    this._unitMap = catalog.units || {};
+
+    // 按系列分组
+    const order = catalog.seriesOrder || FALLBACK_ORDER;
+    const bySeries = {};
+    catalog.defs.forEach(def => {
+      (bySeries[def.series] = bySeries[def.series] || []).push(def);
+    });
+
+    const series = order
+      .filter(name => bySeries[name])
+      .map(name => {
+        const badges = (bySeries[name] || [])
+          .slice()
+          .sort((a, b) => LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level))
+          .map(def => {
+            const unlocked = owned.has(def.id);
+            return {
+              ...def,
+              unlocked,
+              earnedAt: earnedAt[def.id] || '',
+              // 明确图片选择：已解锁→彩色原图；未解锁普通→灰度图；未解锁特殊→专属占位图
+              displayImage: this.resolveImage(def, unlocked),
+              progressText: this.progressText(def, progress),
+            };
+          });
+        const unlockedInSeries = badges.filter(b => b.unlocked).length;
+        return {
+          name,
+          hidden: badges.every(b => b.hidden),
+          badges,
+          unlockedInSeries,
+          totalInSeries: badges.length,
+          // 系列是否全部集齐
+          collected: badges.length > 0 && unlockedInSeries === badges.length,
+        };
+      });
+
+    const unlockedCount = [...owned].filter(id => allIds.has(id)).length;
+    const totalCount = catalog.defs.length;
+
+    this.setData({
+      series,
+      unlockedCount,
+      totalCount,
+      normalCount: catalog.normalCount,
+      specialCount: catalog.specialCount,
+      percent: totalCount ? Math.round(unlockedCount * 100 / totalCount) : 0,
+    });
+  },
+
+  // 图片选择：严格按状态映射
+  //   已解锁（普通/特殊）→ 彩色原图 image
+  //   未解锁普通        → 灰度图 imageGray
+  //   未解锁特殊        → 专属神秘占位图 placeholderUrl（服务端下发完整 URL）
+  resolveImage(def, unlocked) {
+    if (unlocked) return def.image || '';
+    if (def.hidden) return def.placeholderUrl || def.placeholder || '';
+    return def.imageGray || def.image || '';
+  },
+
+  // 普通成就的进度文案（有 minimum 时展示）
+  progressText(def, progress) {
+    if (def.hidden) return '';
+    const value = progress?.[def.metric];
+    if (value === undefined || value === null) return def.condition || '';
+    return def.condition || '';
+  },
+
+  // 普通未获得徽章的当前完成数据与剩余任务量（标量型 minimum）
+  // 返回 { currentText, remainText, hasValue }；对象型多条件或值缺失时 hasValue=false
+  pendingInfo(def) {
+    const progress = this._progress || {};
+    const value = progress[def.metric];
+    const min = def.minimum;
+    if (value === undefined || value === null || min === undefined || min === null) {
+      return { currentText: '', remainText: '', hasValue: false };
+    }
+    // 对象型多条件不显示单一进度
+    if (typeof min === 'object' || typeof value === 'object') {
+      return { currentText: '', remainText: '', hasValue: false };
+    }
+    const cur = Math.floor(Number(value));
+    const thr = Math.floor(Number(min));
+    if (!Number.isFinite(cur) || !Number.isFinite(thr)) {
+      return { currentText: '', remainText: '', hasValue: false };
+    }
+    const unit = (this._unitMap || {})[def.metric] || '';
+    const remain = Math.max(0, thr - cur);
+    const currentText = `已完成 ${cur}${unit ? ' ' + unit : ''}`;
+    const remainText = `还差 ${remain}${unit ? ' ' + unit : ''}点亮`;
+    return { currentText, remainText, hasValue: true };
+  },
+
+  // 格式化获得日期
+  fmtDate(t) {
+    if (!t) return '';
+    const d = new Date(t);
+    if (Number.isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  },
+
+  // 图片加载失败兜底：避免空白
+  onImgError(e) {
+    const id = e.currentTarget.dataset.id;
+    if (!id) return;
+    // 尝试回退：若彩色加载失败，普通徽章回退灰度；特殊回退占位
+    const series = this.data.series;
+    for (const s of series) {
+      for (const b of s.badges) {
+        if (b.id !== id || b._imgFallback) continue;
+        const fallback = b.unlocked ? (b.imageGray || '') : '';
+        if (!fallback) return;
+        b._imgFallback = true;
+        this.setData({ series });
+        return;
+      }
+    }
   },
 
   onShareAppMessage() {
     return {
-      title: '快来看看我解锁的猫咪成就~',
+      title: '快来看看我的拾光册~',
       path: '/pages/info/myAchievement/myAchievement',
     };
   },
-})
+});

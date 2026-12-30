@@ -2,7 +2,7 @@ const { createInternalCtx } = require('./_helper.js')
 const isManagerHandler = require('./isManager.js')
 const deleteFilesHandler = require('./deleteFiles.js')
 const deleteCosFilesHandler = require('./deleteCosFiles.js')
-const { awardMetric } = require('./achievement.js')
+const { awardMetrics } = require('./achievementV2.js')
 
 module.exports = async (ctx) => {
   const is_manager = await isManagerHandler(createInternalCtx(ctx, {
@@ -164,8 +164,8 @@ module.exports = async (ctx) => {
     // 重新计算精选照片数量
     await recountBestPhotos(real.cat_id);
 
-    // 上传者的照片类成就随之检查（按照片上传时间判断时间窗口）
-    await awardMetric(ctx.cloud.db, real._openid, 'photo');
+    // 上传者的照片类成就随之检查（V2：过审照片 / 拍过的猫 / 主动互动日 / 封面照；best 由本次 check 一并写入）
+    await awardMetrics(ctx.cloud.db, real._openid, ['photos', 'photographed_cats', 'interaction_days', 'cover_photos']);
   } else if (opType == "delete") {
     const real = await loadPhoto(photo)
     if (!real) return 'photo not found'
@@ -217,6 +217,15 @@ module.exports = async (ctx) => {
 
       // 重新计算精选照片数量（用库中真实 cat_id）
       await recountBestPhotos(real.cat_id);
+
+      // V2 成就「封面摄影师」：被选为封面/精选的过审照片数
+      if (best === true) {
+        try {
+          await awardMetrics(ctx.cloud.db, real._openid, ['cover_photos']);
+        } catch (error) {
+          console.error('[managePhoto] cover_photos achievement fail', error && error.message);
+        }
+      }
     }
   } else if (opType == 'setPher') {
     const real = await loadPhoto(photo)

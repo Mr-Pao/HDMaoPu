@@ -9,6 +9,8 @@
 // 所有写入只认 ctx.openid 与服务器时间；客户端不能上传命中、步数、破案时间。
 
 const core = require('./detectiveCore.js')
+// V2 成就「识猫侦探」：破案次数（solved 写入成功后触发）
+const { awardMetrics } = require('./achievementV2.js')
 
 const COLLECTION = 'detective'
 const KIND_DAILY = 'daily'
@@ -800,6 +802,15 @@ async function opGuess(ctx) {
     }
     // 写入成功后取回最新记录再组装状态，避免带回上一版进度
     run = (await findRun(ctx, runId)) || Object.assign({}, run, patch)
+  }
+
+  // V2 成就：本次破案后检查「识猫侦探」系列（失败只记日志，不影响竞猜结果）
+  if (solved) {
+    try {
+      await awardMetrics(ctx.cloud.db, openid, ['identifications'])
+    } catch (e) {
+      console.error('[detectiveOp] achievement fail', e && e.message)
+    }
   }
 
   return { ok: true, duplicate: false, state: await buildState(ctx, daily, run, openid) }

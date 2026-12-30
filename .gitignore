@@ -68,3 +68,6 @@ functionsCloud/testRunner/
 functionsCloud/migrate/secret.js
 .secrets/
 .env
+
+# 第三方参考素材（「我的拾光册」成就系统原始包，仅供移植对照，不入库）
+我的拾光册成就系统/

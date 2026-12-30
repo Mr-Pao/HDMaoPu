@@ -20,6 +20,8 @@ const { syncSterilization } = require('./medicalOp.js')
 const { checkCatName } = require('./_catName.js')
 const { getOss } = require('./config.js')
 const { isPublicImageKey } = require('./_objectPaths.js')
+// V2 成就：上报新猫获采纳 / 新猫收录（审核通过后给申请人触发）
+const { awardMetrics } = require('./achievementV2.js')
 
 // 审核新猫至少 Level-2（与照片审核、猫猫管理同一档）
 const REVIEW_REQ = 2
@@ -363,6 +365,14 @@ async function approve(ctx, db, openid) {
         )
         if (!finalized || !finalized.matchedCount) {
             console.error('[newCatOp] finalize apply state missed', applyId, catId)
+        }
+
+        // V2 成就「猫谱档案员 / 新猫发现者」：申请通过后给申请人触发（失败只记日志，不影响建档结果）
+        try {
+            const applicant = typeof apply._openid === 'string' ? apply._openid : ''
+            if (applicant) await awardMetrics(db, applicant, ['adoptions_of_edits', 'new_resident'])
+        } catch (error) {
+            console.error('[newCatOp] achievement fail', maskOpenid(apply._openid), error && error.message)
         }
 
         return { ok: true, cat_id: catId, photo_count: inserted, medical_count: medicalCount, rated: !!applyRating }

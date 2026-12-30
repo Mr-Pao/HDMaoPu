@@ -1,67 +1,129 @@
-<!--pages/info/myAchievement/myAchievement.wxml-->
+<!--「我的拾光册」：68 枚成就徽章（新体系）-->
 <view class="page">
   <!-- 顶部概览 -->
   <view class="hero">
     <view class="hero-title">我的成就</view>
-    <view class="hero-sub">多和猫猫互动，点亮更多徽章</view>
+    <view class="hero-sub">记录与猫猫的每一次相遇，点亮属于你的徽章</view>
 
     <view class="stat-row">
       <view class="stat-cell">
         <view class="stat-num">{{unlockedCount}}</view>
-        <view class="stat-label">已解锁</view>
+        <view class="stat-label">已点亮</view>
       </view>
       <view class="stat-divider"></view>
       <view class="stat-cell">
-        <view class="stat-num gold">{{goldCount}}</view>
-        <view class="stat-label">最高级</view>
+        <view class="stat-num">{{totalCount}}</view>
+        <view class="stat-label">全部徽章</view>
       </view>
       <view class="stat-divider"></view>
       <view class="stat-cell">
         <view class="stat-num">{{percent}}%</view>
-        <view class="stat-label">完成度</view>
+        <view class="stat-label">收集进度</view>
       </view>
     </view>
 
     <view class="progress-bar">
-      <view class="progress-inner" style="width: {{totalCount ? (unlockedCount / totalCount * 100) : 0}}%;"></view>
+      <view class="progress-inner" style="width: {{percent}}%;"></view>
     </view>
-    <view class="progress-text">已解锁 {{unlockedCount}} / {{totalCount}} 枚徽章</view>
+    <view class="progress-text">已点亮 {{unlockedCount}} / {{totalCount}} 枚徽章</view>
   </view>
 
-  <!-- 成就列表 -->
-  <view class="achv-list">
-    <block wx:for="{{list}}" wx:key="id">
-    <view class="series-title" wx:if="{{item.showSeries}}">{{item.series}}</view>
-    <view class="achv-card content-card">
-      <view class="achv-head">
-        <view class="achv-head-main">
-          <view class="achv-name">{{item.name}}</view>
-          <view class="achv-desc">{{item.nextCondition}}</view>
-        </view>
-        <view class="achv-cur" style="{{item.currentStyle}}" wx:if="{{item.pillText}}">{{item.pillText}}</view>
-      </view>
-
-      <view class="tier-row">
-        <view class="tier-cell {{t.unlocked ? 'unlocked' : 'locked'}}" wx:for="{{item.tiers}}" wx:for-item="t" wx:key="key" bindtap="openBadge" data-key="{{t.key}}">
-          <view class="medal">
-            <image class="medal-image" src="{{t.frontImage}}" mode="aspectFit" />
-            <view class="new-tag" wx:if="{{t.isNew}}">新</view>
-            <view class="new-tag window-tag" wx:elif="{{t.cornerText}}">{{t.cornerText}}</view>
+  <!-- 系列列表 -->
+  <view class="series-list">
+    <block wx:for="{{series}}" wx:key="name" wx:for-index="index">
+      <view class="series-card content-card">
+        <view class="series-head">
+          <view class="series-name">{{item.name}}</view>
+          <view class="series-count {{item.collected ? 'collected' : ''}}">
+            {{item.collected ? '已集齐' : item.unlockedInSeries + '/' + item.totalInSeries}}
           </view>
-          <view class="tier-name">{{t.tierName}}</view>
-          <view class="tier-threshold">{{t.subText}}</view>
-          <view class="tier-time {{t.unlocked ? '' : 'locked-text'}}" wx:if="{{t.statusText}}">{{t.statusText}}</view>
+        </view>
+        <view class="badge-grid">
+          <view
+            class="badge-cell {{badge.unlocked ? 'unlocked' : 'locked'}} {{badge.hidden && !badge.unlocked ? 'secret' : ''}}"
+            wx:for="{{item.badges}}"
+            wx:for-item="badge"
+            wx:for-index="sub"
+            wx:key="id"
+            bindtap="onBadgeTap"
+            data-index="{{index}}"
+            data-sub="{{sub}}"
+          >
+            <view class="badge-img-wrap">
+              <image
+                class="badge-img {{badge.unlocked ? 'color' : ''}}"
+                src="{{badge.displayImage}}"
+                mode="aspectFit"
+                binderror="onImgError"
+                data-id="{{badge.id}}"
+              />
+            </view>
+            <view class="badge-name">{{badge.hidden && !badge.unlocked ? '未发现' : badge.name}}</view>
+            <view class="badge-level" wx:if="{{badge.level && !(badge.hidden && !badge.unlocked)}}">{{badge.level}}</view>
+          </view>
         </view>
       </view>
-    </view>
     </block>
   </view>
 
-  <view class="footer-tip">多和猫猫互动，就能解锁更高级别的成就哦~</view>
+  <view class="footer-tip">多记录猫猫日常、完善猫猫档案，解锁更多徽章吧~</view>
 </view>
 
-<popup id="achievement-detail-popup" style="--popup-background: var(--color-surface);" show="{{showBadgeDetail}}" position="center" bind:close="closeBadge">
-  <achievementDetail id="achievement-detail" wx:if="{{selectedBadge}}" achievement="{{selectedBadge}}" bind:close="closeBadge" />
+<!-- 徽章详情弹窗 -->
+<popup
+  id="badge-detail-popup"
+  style="--popup-background: var(--color-surface);"
+  show="{{showDetail}}"
+  position="center"
+  bind:close="closeDetail"
+>
+  <view class="detail" wx:if="{{selected}}">
+    <!-- 顶部图案 + 邮戳 -->
+    <view class="detail-hero">
+      <view class="detail-img-wrap">
+        <image class="detail-img" src="{{selected.displayImage}}" mode="aspectFit" />
+      </view>
+      <view class="detail-stamp" wx:if="{{selected.unlocked && selected.earnedAt}}">
+        <view class="detail-stamp-caption">已点亮</view>
+        <view class="detail-stamp-date">{{selected.earnedAt}}</view>
+      </view>
+    </view>
+
+    <!-- 名称与等级 -->
+    <view class="detail-series">{{selected.seriesName}}</view>
+    <view class="detail-name">{{selected.name}}</view>
+    <view class="detail-level" wx:if="{{selected.level}}">{{selected.level}}</view>
+    <view class="detail-level detail-level-hidden" wx:elif="{{selected.hidden}}">隐藏成就</view>
+
+    <!-- 简介 -->
+    <view class="detail-intro" wx:if="{{selected.intro}}">{{selected.intro}}</view>
+
+    <!-- 获得条件 -->
+    <view class="detail-block" wx:if="{{selected.condition}}">
+      <view class="detail-block-title">获得条件</view>
+      <view class="detail-block-body">{{selected.condition}}</view>
+    </view>
+
+    <!-- 我的记录 / 实际累计完成数据（已获得：累计值；普通未获得：当前值） -->
+    <view class="detail-block" wx:if="{{selected.recordHasValue && selected.recordText}}">
+      <view class="detail-block-title">{{selected.unlocked ? '我的记录' : '实际完成'}}</view>
+      <view class="detail-block-body">{{selected.recordText}}</view>
+    </view>
+    <!-- 收藏类可下降：额外展示获得时记录 -->
+    <view class="detail-block" wx:if="{{selected.unlocked && selected.decaying && selected.snapshotText && selected.snapshotText !== selected.recordText}}">
+      <view class="detail-block-title">点亮时记录</view>
+      <view class="detail-block-body">{{selected.snapshotText}}</view>
+    </view>
+
+    <!-- 普通未获得：剩余任务量 -->
+    <view class="detail-block" wx:if="{{!selected.unlocked && !selected.hidden && selected.remainText}}">
+      <view class="detail-block-title">剩余任务</view>
+      <view class="detail-block-body">{{selected.remainText}}</view>
+    </view>
+
+    <!-- 获得日期（已获得） -->
+    <view class="detail-date" wx:if="{{selected.unlocked && selected.earnedAt}}">点亮时间 · {{selected.earnedAt}}</view>
+  </view>
 </popup>
 
 <achievement-unlock id="achievement-unlock" />

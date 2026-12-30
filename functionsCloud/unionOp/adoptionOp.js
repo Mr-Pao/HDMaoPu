@@ -2,6 +2,8 @@
 const crypto = require('crypto')
 const { createInternalCtx } = require('./_helper.js')
 const isManagerHandler = require('./isManager.js')
+// V2 成就：提交领养申请（foster）/ 领养通过（adoption）
+const { awardMetrics } = require('./achievementV2.js')
 
 // 申请文本长度上限（先 trim 再截断）
 const MAX_APPLICANT_NAME = 30
@@ -85,6 +87,8 @@ module.exports = async (ctx) => {
 
     try {
       const { result } = await db.collection('adoption').insertOne(Object.assign({ _id }, adoptionData))
+      // V2 成就「临时家长」：提交过领养申请（任意状态）
+      try { await awardMetrics(db, openid, ['foster']) } catch (e) { /* 成就失败不影响申请 */ }
       return { msg: '申请已提交，请等待管理员审核', result: true, data: result }
     } catch (error) {
       // _id 冲突：要么并发重复申请还在进行中，要么这条申请此前已被拒绝/撤销
@@ -131,6 +135,7 @@ module.exports = async (ctx) => {
         if (!claim || !claim.matchedCount) {
           return { msg: '你已提交过申请，请耐心等待审核', result: false }
         }
+        try { await awardMetrics(db, openid, ['foster']) } catch (e) { /* 成就失败不影响申请 */ }
         return { msg: '申请已提交，请等待管理员审核', result: true, data: { _id } }
       } catch (updateError) {
         return { msg: '提交失败', error: updateError, result: false }
@@ -362,6 +367,11 @@ module.exports = async (ctx) => {
         return { msg: '申请状态已变化，请刷新后重试', result: false }
       }
       adoptionClaimed = true
+
+      // V2 成就「从此有家」：领养申请审核通过，给申请人触发（失败只记日志，不影响审核结果）
+      if (action === 'approve' && adoption.applicant_openid) {
+        try { await awardMetrics(db, adoption.applicant_openid, ['adoption']) } catch (e) { /* 同上 */ }
+      }
 
       // 审核通过：猫咪已原子认领，同猫其他待审核申请自动拒绝
       if (action === 'approve') {

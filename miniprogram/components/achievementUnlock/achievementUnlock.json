@@ -1,8 +1,6 @@
 {
   "component": true,
   "usingComponents": {
-    "popup-header": "/components/popupHeader/popupHeader",
-    "popup": "/components/popup/popup",
-    "achievement-badge": "/components/achievementBadge/achievementBadge"
+    "popup": "/components/popup/popup"
   }
 }
