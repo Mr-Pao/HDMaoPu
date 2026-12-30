@@ -42,9 +42,6 @@ page {
   box-sizing: border-box;
   transition: background-color var(--duration-fast) ease, transform var(--duration-press) var(--ease-out);
 }
-.nav-id {
-  left: calc(var(--space-md) + var(--cap-h, 64rpx) + 16rpx);
-}
 .nav-back:active {
   transform: scale(0.9);
   transition-duration: 60ms;
@@ -354,6 +351,20 @@ page {
 }
 .badge-all.action-btn::after {
   display: none;
+}
+/* 喵 ID 卡入口：紧跟在分享按钮后的二维码图标 */
+.badge-all.qr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 6rpx 0 4rpx;
+  font-size: 32rpx;
+  line-height: 1;
+  color: var(--color-primary-text);
+}
+.badge-all.qr-btn:active {
+  opacity: 0.55;
 }
 
 .details {

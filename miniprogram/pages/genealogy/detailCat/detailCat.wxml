@@ -8,7 +8,6 @@
 <view class='detail-nav {{navSolid ? "solid" : ""}}'>
   <view class="bar-material"><view class="bm-blur1"></view><view class="bm-blur2"></view><view class="bm-blur3"></view><view class="bm-tint"></view></view>
   <view class='nav-back' bindtap='navBack' aria-role='button' aria-label='返回'><text class='iconfont icon-chevron-left nav-back-chevron'></text></view>
-  <view class='nav-back nav-id' bindtap='bingMpTap' aria-role='button' aria-label='查看喵 ID 卡'><text class='iconfont icon-qrcode nav-back-chevron'></text></view>
   <view class='nav-title'>{{cat.name}}</view>
 </view>
 
@@ -96,7 +95,8 @@
           </view>
           <view class="badge-btn">
             <button class="badge-all action-btn" wx:if="{{canFeedback}}" open-type="contact" session-from="cat_id={{cat._id}}">{{text_cfg.detail_cat.button_feedback}}</button>
-            <button class="badge-all action-btn" open-type="share">分享给好友</button>
+            <button class="badge-all action-btn" open-type="share">分享猫猫</button>
+            <view class="badge-all qr-btn" bindtap="bingMpTap" aria-role="button" aria-label="查看喵 ID 卡"><text class="iconfont icon-qrcode"></text></view>
           </view>
         </view>
         <view class="content-card card profile-card">

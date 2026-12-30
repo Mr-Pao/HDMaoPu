@@ -79,7 +79,7 @@ module.exports = {
       bottom_text_end: "- THE END -",
       popularity_tip: "热力值 = 人气值 + 照片/精选/留言/点赞得分，越久没新照片得分越少",
       comment_tip: "猫猫便利贴数",
-      button_feedback: "反馈猫猫信息",
+      button_feedback: "信息纠错",
       label_nickname: "昵称",
       label_location: "常驻地",
       label_birthday: "生日",
