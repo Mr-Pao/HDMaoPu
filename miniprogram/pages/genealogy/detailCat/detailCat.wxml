@@ -213,7 +213,7 @@
             <view class="cat-strip-content">
               <view class="badge-item badge-level-{{item.level}}" wx:for="{{catBadges}}" wx:key="_id" hover-class="tap" bindtap="showBadgeModal" data-index="{{index}}">
                 <view class="cat-avatar">
-                  <image class="badge-item-avatar" src="{{item.img}}" mode="aspectFill"/>
+                  <image class="badge-item-avatar" src="{{item.img}}" mode="aspectFill" lazy-load='true'/>
                   <view class="badge-item-count">x{{item.count}}</view>
                   <view class="badge-item-name">{{item.name}}</view>
                 </view>
@@ -246,7 +246,7 @@
             <view class="cat-strip-content">
               <view class="relation-block" wx:for="{{cat.relations}}" wx:key="_id" bindtap="toRelationCat" data-cat_id="{{item.cat._id}}" hover-class="tap">
                 <view class="cat-avatar">
-                  <image class="relation-cat-avatar" src='{{th.thumb(item.cat.avatar.photo_compressed || item.cat.avatar.photo_id, 200, thumbOn)}}' mode="aspectFill"></image>
+                  <image class="relation-cat-avatar" src='{{th.thumb(item.cat.avatar.photo_compressed || item.cat.avatar.photo_id, 200, thumbOn)}}' mode="aspectFill" lazy-load='true'></image>
                   <view class="relation-name">{{item.alias || item.type}}</view>
                   <view class="relation-cat-name">{{item.cat.name}}</view>
                 </view>

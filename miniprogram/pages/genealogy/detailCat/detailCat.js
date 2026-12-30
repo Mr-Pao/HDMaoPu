@@ -143,8 +143,9 @@ Page({
     // wxml 里算不了 exp，所以必须在 JS 里算好挂上来；和首页卡片、热力值排序同源。
     hot: 0,
 
-    // 简便审核模式：隐藏医疗记录、表情包、关系等区块
-    auditMode: false,
+    // 简便审核模式：隐藏医疗记录、表情包、关系等区块。
+    // 初值先按审核模式处理（不闪敏感区块），onLoad 里确认非审核再放开
+    auditMode: true,
 
   },
 
@@ -188,9 +189,14 @@ Page({
     }).catch(e => console.warn('isManagerAsync failed:', e));
 
     // 简便审核模式：隐藏医疗记录、表情包、关系区块（不阻塞加载）
+    // auditMode 初值为 true，确认非审核（false）时再放开；判定失败按非审核放开，避免区块一直隐藏
     isAuditModeOn().then(v => {
-      if (v) this.setData({ auditMode: true });
-    }).catch(e => console.warn('isAuditModeOn failed:', e));
+      const on = !!v;
+      if (on !== this.data.auditMode) this.setData({ auditMode: on });
+    }).catch(e => {
+      console.warn('isAuditModeOn failed:', e);
+      if (this.data.auditMode) this.setData({ auditMode: false });
+    });
 
     // 本地 2 小时去重，减少无效请求；真正是否加分以服务端限频为准。
     // 缓存只在服务端确认加分后才写，失败时 2 小时内仍可重试。
@@ -467,7 +473,8 @@ Page({
     // 猫数据到手才算得出热度；设置还没到时用默认权重，设置到了会再算一次
     this.recalcHot();
 
-    await Promise.all([
+    // allSettled：任一子请求失败不影响其余区块，也不阻断 onLoad 里 canUpload/canComment 等权限写入
+    await Promise.allSettled([
       this.reloadPhotos(),
       this.loadCommentCount(),
       this.loadRelations(),
@@ -593,8 +600,9 @@ Page({
         }
       }));
       cat.photo = appendUnique(cat.photo, res);
+      // 只回传变化的照片列表，不再整对象重发 cat
       this.setData({
-        cat: cat
+        'cat.photo': cat.photo
       });
     } finally {
       this.jsData.loadingPhotos = false;
@@ -975,35 +983,48 @@ Page({
       return;
     }
     this.jsData.badgeGiving = true;
-
-    const index = this.data.activeUserBadge;
-    const badgeDef = this.data.userBadges[index]._id;
-    const res = await api.giveBadge({
-      catId: this.data.cat._id,
-      badgeDef: badgeDef
-    });
-    if (res.ok) {
-      wx.showToast({
-        title: '赠予成功',
-        icon: "success"
+    try {
+      const index = this.data.activeUserBadge;
+      // 徽章列表未加载完或索引越界时不提交，直接复位选中态
+      const badge = (this.data.userBadges || [])[index];
+      if (!badge || !badge._id) {
+        this.setData({ activeUserBadge: -1 });
+        return;
+      }
+      const badgeDef = badge._id;
+      const res = await api.giveBadge({
+        catId: this.data.cat._id,
+        badgeDef: badgeDef
       });
-    } else {
+      if (res.ok) {
+        wx.showToast({
+          title: '赠予成功',
+          icon: "success"
+        });
+      } else {
+        wx.showToast({
+          title: '赠予失败',
+          icon: "error"
+        });
+      }
+
+      this.setData({
+        activeUserBadge: -1,
+      });
+
+      await Promise.all([
+        this.reloadUserBadge(),
+        this.reloadCatBadge()
+      ]);
+    } catch (err) {
+      console.error('赠予徽章失败:', err);
       wx.showToast({
         title: '赠予失败',
         icon: "error"
       });
+    } finally {
+      this.jsData.badgeGiving = false;
     }
-
-    this.setData({
-      activeUserBadge: -1,
-    });
-
-    await Promise.all([
-      this.reloadUserBadge(),
-      this.reloadCatBadge()
-    ]);
-
-    this.jsData.badgeGiving = false;
   },
 
   // 点击赠予徽章
@@ -1074,10 +1095,18 @@ Page({
       });
       return;
     }
+    // user 是异步加载的：未回来时先补拉一次，避免读 this.data.user.openid 抛错
+    if (!this.data.user || !this.data.user.openid) {
+      try {
+        await this.loadUser();
+      } catch (e) {
+        console.warn('[toBadgeDetail] 加载用户信息失败:', e);
+      }
+    }
     // 新开一个页面，用缓存来传值
     wx.setStorageSync('cat-badge-info', {
       catName: this.data.cat.name,
-      userOpenid: this.data.user.openid
+      userOpenid: (this.data.user && this.data.user.openid) || ''
     });
     wx.setStorageSync('cat-badge-detail', this.data.detailBadges);
     // 跳转
@@ -1102,7 +1131,10 @@ Page({
     this.setData({ modal });
   },
   hideBadgeModal() {
-    this.triggerEvent('close');
+    // Page 没有 triggerEvent；按 badgeModal 的 show 字段复位弹层
+    this.setData({
+      'modal.show': false,
+    });
   },
   bindDetailRating(e) {
     let { showDetailRating } = this.data;

@@ -9,6 +9,7 @@ import ci from 'miniprogram-ci';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PACK_IGNORES } from './packIgnores.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const { appid } = JSON.parse(fs.readFileSync(path.join(ROOT, 'project.config.json'), 'utf8'));
@@ -69,28 +70,7 @@ const project = new ci.Project({
   type: 'miniProgram',
   projectPath: ROOT,
   privateKeyPath,
-  ignores: [
-    'node_modules/**/*',
-    'functionsCloud/**/*',
-    'functionsEMAS/**/*',
-    'wb_code/**/*',
-    'data-migration/**/*',
-    'readme/**/*',
-    'maintenance/**/*',
-    'badgeAssets/**/*',
-    '.git/**/*',
-    'preview-qrcode.png',
-    'cpt.exe',
-    'cloudbaserc*.json',
-    '.env',
-    'project.private.config.json',
-    'release-notes-*.md',
-    'private.*',
-    '*.key',
-    // 依赖锁文件/源码 map 不进小程序包
-    'miniprogram/miniprogram_npm/**/*.map',
-    'miniprogram/package-lock.json',
-  ],
+  ignores: PACK_IGNORES,
 });
 
 const start = Date.now();

@@ -1,6 +1,39 @@
 const { createInternalCtx } = require('./_helper.js')
 const isManagerHandler = require('./isManager.js')
 
+// 客户端可写字段白名单：按字段显式构造写入对象，不再整包落库
+const WRITABLE_FIELDS = ['cat_id', 'vaccine_type', 'vaccine_date', 'expire_date', 'next_vaccine_date', 'location', 'remarks']
+const TEXT_LIMITS = {
+  cat_id: 64,
+  vaccine_type: 50,
+  vaccine_date: 32,
+  expire_date: 32,
+  next_vaccine_date: 32,
+  location: 100,
+  remarks: 500,
+}
+
+// 从客户端数据里按白名单挑字段并清洗：_id / created_by / created_at / updated_at 只能由服务端写。
+// 只返回传了的字段（update 走部分更新）；add 分支再给缺省字段补空串。
+function pickVaccineData(input) {
+  const src = input && typeof input === 'object' && !Array.isArray(input) ? input : {}
+  const out = {}
+  for (const field of WRITABLE_FIELDS) {
+    if (!Object.prototype.hasOwnProperty.call(src, field)) continue
+    const value = src[field]
+    out[field] = typeof value === 'string' ? value.trim().slice(0, TEXT_LIMITS[field]) : ''
+  }
+  return out
+}
+
+// 读接口剔除服务端管理字段
+function publicVaccine(record) {
+  if (!record || typeof record !== 'object') return record
+  const out = Object.assign({}, record)
+  delete out.created_by
+  return out
+}
+
 module.exports = async (ctx) => {
   const openid = ctx.args.openid
   const is_manager = await isManagerHandler(createInternalCtx(ctx, {
@@ -18,7 +51,7 @@ module.exports = async (ctx) => {
 
   // 添加疫苗记录
   if (operation === 'add') {
-    const vaccineData = ctx.args.data;
+    const vaccineData = pickVaccineData(ctx.args.data);
     if (!vaccineData.cat_id || !vaccineData.vaccine_type || !vaccineData.vaccine_date) {
       return {
         msg: '缺少必要字段',
@@ -26,6 +59,9 @@ module.exports = async (ctx) => {
       };
     }
 
+    for (const field of ['expire_date', 'next_vaccine_date', 'location', 'remarks']) {
+      if (vaccineData[field] === undefined) vaccineData[field] = '';
+    }
     vaccineData.created_by = openid;
     vaccineData.created_at = new Date();
     vaccineData.updated_at = new Date();
@@ -65,7 +101,7 @@ module.exports = async (ctx) => {
       return {
         msg: '获取成功',
         result: true,
-        data: vaccine
+        data: publicVaccine(vaccine)
       };
     } catch (error) {
       return {
@@ -96,7 +132,7 @@ module.exports = async (ctx) => {
       return {
         msg: '获取成功',
         result: true,
-        data: vaccines
+        data: (vaccines || []).map(publicVaccine)
       };
     } catch (error) {
       return {
@@ -108,13 +144,14 @@ module.exports = async (ctx) => {
   } else if (operation === 'update') {
     // 更新疫苗
     const vaccine_id = ctx.args.vaccine_id;
-    const vaccineData = ctx.args.data;
     if (!vaccine_id) {
       return {
         msg: '缺少疫苗ID',
         result: false
       };
     }
+    // 只更新白名单内的字段，避免客户端把 _id / created_by 等写进库
+    const vaccineData = pickVaccineData(ctx.args.data);
 
     // 添加更新时间
     vaccineData.updated_at = new Date();

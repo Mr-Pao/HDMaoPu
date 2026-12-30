@@ -244,10 +244,15 @@ Page({
       getCatItemMulti(photos.map(p => p.cat_id)),
       likeCheck(photos.map(p => p._id))
     ]);
+    // 批量签名：每张图的卡片图（缩略图直出，400px 足够 2 列瀑布流）与预览原图并行签，不再逐张串行 await
+    await Promise.all(photos.map(async p => {
+      [p.pic, p.pic_prev] = await Promise.all([
+        signCosUrl(p.photo_compressed || p.photo_id, { thumb: 400 }),
+        signCosUrl(p.photo_id),
+      ]);
+    }));
     for (let i = 0; i < photos.length; i++) {
       var p = photos[i];
-      p.pic = await signCosUrl(p.photo_compressed || p.photo_id);
-      p.pic_prev = await signCosUrl(p.photo_id);
       p.cat = cat_res[i];
       p.liked = like_res[i];
       p.mdate_str = formatDate(p.mdate, "yyyy/MM/dd")

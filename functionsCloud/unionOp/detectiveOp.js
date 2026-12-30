@@ -259,7 +259,8 @@ async function ensureInitialClue(ctx, daily) {
     if (!daily.cluePhotoPath) {
       daily.cluePhotoPath = await pickCluePhotoPath(ctx, daily.dayKey, answer)
       try {
-        await ctx.cloud.db.collection(COLLECTION).updateOne(
+        // 条件含 $exists，按 _adapter 约定走 updateMany（_id 已限定单文档）
+        await ctx.cloud.db.collection(COLLECTION).updateMany(
           { _id: daily._id, cluePhotoPath: { $exists: false } },
           { $set: { cluePhotoPath: daily.cluePhotoPath } }
         )
@@ -274,7 +275,8 @@ async function ensureInitialClue(ctx, daily) {
     daily.cluePhotoPath = await pickCluePhotoPath(ctx, daily.dayKey, answer)
   }
   try {
-    await ctx.cloud.db.collection(COLLECTION).updateOne(
+    // 条件含 $exists，按 _adapter 约定走 updateMany（_id 已限定单文档）
+    await ctx.cloud.db.collection(COLLECTION).updateMany(
       { _id: daily._id, initialClue: { $exists: false } },
       { $set: { initialClue: daily.initialClue, cluePhotoPath: daily.cluePhotoPath } }
     )
@@ -910,7 +912,7 @@ async function attachScores(ctx, daily, runs) {
   })
   if (pending.length) {
     const col = ctx.cloud.db.collection(COLLECTION)
-    await Promise.all(pending.map((p) => col.updateOne(
+    await Promise.all(pending.map((p) => col.updateMany(
       { _id: p._id, score: { $exists: false } },
       { $set: { score: p.score } }
     ).catch(() => null)))
@@ -941,7 +943,7 @@ async function backfillRunScores(ctx) {
     if (!calc) continue
     pending.push({ _id: r._id, score: calc.score })
   }
-  await Promise.all(pending.map((p) => col.updateOne(
+  await Promise.all(pending.map((p) => col.updateMany(
     { _id: p._id, score: { $exists: false } },
     { $set: { score: p.score } }
   ).catch(() => null)))

@@ -133,7 +133,8 @@ async function resolveConfig(db, args) {
 async function claimGate(ctx, today) {
     const db = ctx.cloud.db.collection('setting')
     try {
-        const { result: updated } = await db.updateOne(
+        // 条件里有 $or/$ne 操作符，按约定走 updateMany（_id 已限定单文档）
+        const { result: updated } = await db.updateMany(
             { _id: GATE_ID, $or: [{ lastRunDate: { $ne: today } }, { lastRunDate: null }] },
             { $set: { lastRunDate: today, lastRunAt: new Date() } }
         )
@@ -213,7 +214,9 @@ module.exports = async (ctx, options) => {
     if (!dryRun) {
         for (const cat of markList) {
             try {
-                const { result: res } = await db.collection('cat').updateOne(
+                // 条件带 $ne 操作符，走 updateMany（_id 已限定单文档）；
+                // 仍保留 missing: {$ne:true} 的条件更新，防并发重复标记
+                const { result: res } = await db.collection('cat').updateMany(
                     { _id: cat._id, missing: { $ne: true } },
                     {
                         $set: {

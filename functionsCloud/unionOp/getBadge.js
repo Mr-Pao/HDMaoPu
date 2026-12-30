@@ -1,6 +1,12 @@
 const crypto = require('crypto')
 const { LEVELS, loadLevelWeights, loadBadgeLevelDict, getLevelWeights } = require('./badgeProbs.js')
 
+// 单个兑换码 / 单次兑换可领徽章上限；genBadgeCode 生成时的 badgeCount 也用同一上限，
+// 两边必须一致，否则生成 11+ 枚的兑换码永远兑不了
+const MAX_BADGE_COUNT = 10
+// 北京时间相对 UTC 的偏移；云函数容器是 UTC，免费领取按北京时间自然日切
+const CN_OFFSET_MS = 8 * 3600 * 1000
+
 module.exports = async (ctx) => {
   // 抽取的个数
   let count = ctx.args.count;
@@ -32,7 +38,8 @@ module.exports = async (ctx) => {
       return { ok: false, msg: '领取数量无效' }
     }
     const now = new Date();
-    const day = now.toISOString().slice(0, 10);
+    // 按北京时间自然日切（原来直接 toISOString 是 UTC 日，北京时间 08:00 才换日，与前端 0 点重置不一致）
+    const day = new Date(now.getTime() + CN_OFFSET_MS).toISOString().slice(0, 10);
     let claimed = false
     for (let i = 0; i < rule.dailyTimes; i++) {
       const claimId = 'badge_' + crypto.createHash('sha256')
@@ -54,12 +61,13 @@ module.exports = async (ctx) => {
   if (badgeCode != undefined) {
     const now = new Date();
     const { result: preflight } = await ctx.cloud.db.collection('badge_code').findOne({ code: badgeCode })
-    if (!preflight || !Number.isInteger(preflight.badgeCount) || preflight.badgeCount < 1 || preflight.badgeCount > 10) {
-      return { ok: false, msg: '兑换数量必须在 1 到 10 之间' }
+    if (!preflight || !Number.isInteger(preflight.badgeCount) || preflight.badgeCount < 1 || preflight.badgeCount > MAX_BADGE_COUNT) {
+      return { ok: false, msg: `兑换数量必须在 1 到 ${MAX_BADGE_COUNT} 之间` }
     }
     // 原子抢占：只有 isValid、未使用、未过期的码才能被更新成功。
     // 原来先 findOne 校验再在末尾 updateOne，并发下多人会同时通过校验、重复使用同一个码。
-    const claimed = await ctx.cloud.db.collection('badge_code').updateOne({
+    // 条件里有 useTime:null 与 validTime 日期范围，_adapter.updateOne 只收等值标量条件，这里走 updateMany（条件带唯一 code，只命中一条）
+    const claimed = await ctx.cloud.db.collection('badge_code').updateMany({
       code: badgeCode,
       isValid: true,
       useTime: null,
@@ -79,7 +87,8 @@ module.exports = async (ctx) => {
       code: badgeCode
     });
     if (!codeItem) {
-      await ctx.cloud.db.collection('badge_code').updateOne({ code: badgeCode, useOpenid: openid }, { $set: { useTime: null, useOpenid: null } })
+      // 释放兑换码：code/badgeCode 来自入参，用 updateMany 避免非字符串输入触发 updateOne 断言
+      await ctx.cloud.db.collection('badge_code').updateMany({ code: badgeCode, useOpenid: openid }, { $set: { useTime: null, useOpenid: null } })
       return { ok: false, msg: '兑换码无效' }
     }
     count = codeItem.badgeCount;
@@ -88,10 +97,10 @@ module.exports = async (ctx) => {
   }
 
   // 单次兑换上限 10 枚，兑换码指定的数量同样受限
-  if (!Number.isInteger(count) || count < 1 || count > 10) {
+  if (!Number.isInteger(count) || count < 1 || count > MAX_BADGE_COUNT) {
     return {
       ok: false,
-      msg: "兑换数量必须在 1 到 10 之间"
+      msg: `兑换数量必须在 1 到 ${MAX_BADGE_COUNT} 之间`
     };
   }
   // 获取徽章配置（按等级映射）和各等级权重（配置存 setting.badge_weights，未配置为默认值）
@@ -104,7 +113,7 @@ module.exports = async (ctx) => {
   const levelProbs = getLevelWeights(badgeLevel, badgeLevelDict, weights);
 
   if (!Object.keys(levelProbs).length) {
-    if (badgeCode != undefined) await ctx.cloud.db.collection('badge_code').updateOne({ code: badgeCode, useOpenid: openid }, { $set: { useTime: null, useOpenid: null } })
+    if (badgeCode != undefined) await ctx.cloud.db.collection('badge_code').updateMany({ code: badgeCode, useOpenid: openid }, { $set: { useTime: null, useOpenid: null } })
     return { ok: false, msg: 'no badge or probs' }
   }
 
@@ -123,7 +132,7 @@ module.exports = async (ctx) => {
     for (const badge of badges) {
       if (badge._id) await ctx.cloud.db.collection('badge').deleteOne({ _id: badge._id, _openid: openid })
     }
-    if (badgeCode != undefined) await ctx.cloud.db.collection('badge_code').updateOne({ code: badgeCode, useOpenid: openid }, { $set: { useTime: null, useOpenid: null } })
+    if (badgeCode != undefined) await ctx.cloud.db.collection('badge_code').updateMany({ code: badgeCode, useOpenid: openid }, { $set: { useTime: null, useOpenid: null } })
     throw e
   }
 

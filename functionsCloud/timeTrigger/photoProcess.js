@@ -140,10 +140,63 @@ module.exports = async (ctx) => {
   return summary;
 };
 
+// photo_id 来源白名单：与 unionOp/_objectPaths.js 的 PUBLIC_PREFIXES 保持一致。
+// timeTrigger 是独立部署目录，不能 require unionOp 的模块，这里按同一套规则本地实现。
+const COS_PUBLIC_PREFIXES = [
+  'photo/', 'catimg/', 'news/', 'achievement/', 'badgeDef/', 'campus/', 'mpcode/',
+  'friendlink/logo/', 'user/avatar/', 'compressed/', 'newcat/', 'sticker/', '系统/',
+];
+const COS_IMAGE_EXT_RE = /\.[A-Za-z0-9]+$/;
+
+// 允许的主机名与 unionOp/getSignedCOSURL.js 完全一致：只认本站 COS 桶
+function cosAllowedHosts() {
+  const endpoint = String(process.env.OSS_ENDPOINT || '').replace(/^https?:\/\//, '').split('/')[0];
+  const bucket = String(process.env.OSS_BUCKET || '');
+  const region = endpoint.split('.')[1] || '';
+  return new Set([
+    bucket && region ? `${bucket}.cos.${region}.myqcloud.com` : '',
+    region ? `cos.${region}.myqcloud.com` : '',
+    endpoint,
+    bucket && endpoint ? `${bucket}.${endpoint}` : '',
+  ].filter(Boolean));
+}
+
+// 下载前校验：photo_id 必须是本站 COS 桶内公开图片目录（或校区根目录 /{campus}/{uuid}.{ext}）的地址。
+// 不合规的直接判定跳过、不发起任何 HTTP 请求——否则任意 URL 交给 axios 就会被用来打内网（SSRF）。
+async function isAllowedPhotoUrl(ctx, url) {
+  if (typeof url !== 'string' || !url || url.length > 2048) return false;
+  let parsed;
+  try { parsed = new URL(url); } catch (e) { return false; }
+  if (parsed.protocol !== 'https:' || !cosAllowedHosts().has(parsed.hostname)) return false;
+  let key;
+  try { key = decodeURIComponent(parsed.pathname.replace(/^\//, '')); } catch (e) { return false; }
+  const endpoint = String(process.env.OSS_ENDPOINT || '').replace(/^https?:\/\//, '').split('/')[0];
+  const bucket = String(process.env.OSS_BUCKET || '');
+  const region = endpoint.split('.')[1] || '';
+  if (bucket && region && parsed.hostname === `cos.${region}.myqcloud.com`) key = key.slice(bucket.length + 1);
+  if (!key || key.startsWith('/') || key.includes('..') || key.includes('//')) return false;
+  if (COS_PUBLIC_PREFIXES.some(prefix => key.startsWith(prefix))) return true;
+  // 校区根目录：/{campus}/{uuid}.{ext}，campus 必须来自 setting.filter.campuses
+  const parts = key.split('/');
+  if (parts.length !== 2 || !parts[0] || !parts[1] || parts[1].includes('..') || !COS_IMAGE_EXT_RE.test(parts[1])) return false;
+  try {
+    const { result } = await ctx.cloud.db.collection('setting').findOne({ _id: 'filter' });
+    const campuses = Array.isArray(result && result.campuses) ? result.campuses : [];
+    return campuses.some(c => typeof c === 'string' && c === parts[0]);
+  } catch (e) {
+    return false;
+  }
+}
+
 // 处理单张照片（含 COS 私有桶签名 + 本地压缩渲染）
 async function processOne(ctx, photo, ioTimeoutMs = HTTP_TIMEOUT_MS) {
   if (!photo.photo_id) {
     throw new Error('photo_id 缺失');
+  }
+  // SSRF 防护：下载前先校验 photo_id 在本站 COS 桶的公开目录内；不合规不发起请求，
+  // 按失败处理（走 markFailed 累计重试，最多 MAX_PROCESS_RETRY 次后移出待处理队列）
+  if (!(await isAllowedPhotoUrl(ctx, photo.photo_id))) {
+    throw new Error('photo_id 不在本站 COS 公开目录内，跳过下载');
   }
   loadHeavyDeps();
 

@@ -21,9 +21,16 @@
 //
 // 建议在控制台给 game_record 建复合索引 { mode: 1, score: -1 }，聚合前的 $match + $sort 能走索引。
 
+const crypto = require('crypto')
+
 const RECORD_COLLECTION = 'game_record'
 const FULL_SCORE = 1000
 const LIMIT = 50
+
+// 榜单对外不暴露原始 openid：用不可逆短哈希作为稳定的展示标识（与 getAchievementRank 同一口径）
+function publicId(openid) {
+  return crypto.createHash('sha256').update(String(openid || '')).digest('hex').slice(0, 12)
+}
 // 拼图按难度分档计分：puzzle3 / puzzle4 / puzzle5；
 // 记忆翻牌按对数分档：memory6 / memory8 / memory12；
 // 合成咪按目标等级分档：merge5 / merge8 / merge10，无限模式为 mergeInf。共用同一张表。
@@ -327,10 +334,11 @@ async function ranks(ctx) {
   const bestAll = rankAll(bestRows, (a, b) => (b.value - a.value) || (a.rounds - b.rounds) || (a.seconds - b.seconds) || (a.createdAt - b.createdAt))
   const totalAll = rankAll(totalRows, (a, b) => (b.value - a.value) || (a.plays - b.plays) || (a.createdAt - b.createdAt))
 
-  // createdAt 只参与排序，不必回传
+  // createdAt 只参与排序，不必回传；openid 换成不可逆短哈希，本人由前面算好的 isMe 标记
   const strip = (item) => {
     const clean = Object.assign({}, item)
     delete clean.createdAt
+    clean.openid = publicId(clean.openid)
     return clean
   }
   const top = (list) => list.slice(0, LIMIT).map(strip)

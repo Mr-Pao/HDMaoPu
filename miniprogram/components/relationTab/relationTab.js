@@ -574,6 +574,11 @@ Component({
         return;
       }
 
+      // 保存中不响应排序：避免交换后保存被锁丢弃，界面顺序与库里不一致
+      if (this._saving) {
+        return;
+      }
+
       // 检查边界条件：第一个不能上移，最后一个不能下移
       if ((type === "up" && index <= 0) || (type === "down" && index >= cat.relations.length - 1)) {
         // 直接返回，不执行操作
@@ -622,10 +627,15 @@ Component({
 
     // 保存，成功后清缓存
     async saveRelations() {
-      if (!await this.checkSaveRelations()) {
+      // 保存中忽略重复调用，防止连点并发提交、旧快照覆盖新顺序
+      if (this._saving) {
         return false;
       }
+      this._saving = true;
       try {
+        if (!await this.checkSaveRelations()) {
+          return false;
+        }
         var cat = this.data.cat;
         var relations = [];
         for (const r of cat.relations) {
@@ -663,6 +673,8 @@ Component({
           title: '保存失败',
           icon: 'none'
         });
+      } finally {
+        this._saving = false;
       }
     },
 

@@ -115,6 +115,25 @@ module.exports = async (ctx) => {
     return result;
   }
 
+  // 仅刷新 mphoto 以触发 timeTrigger.countPhoto 重算该猫的 photo_count_total / like_count：
+  // mphoto 写成当前 Date 后，photo_count_at < mphoto 这条 dirty 判定成立，下一轮定时任务会重算。
+  // 注意不能直接调用 updateMphoto：它会把 missing_auto 的猫恢复为「在册」，删除照片不该有这效果。
+  async function refreshMphotoForCount(cat_id) {
+    if (!cat_id) return;
+    try {
+      await ctx.cloud.db.collection('cat').updateOne({
+        _id: cat_id
+      }, {
+        $set: {
+          mphoto: new Date()
+        }
+      });
+    } catch (error) {
+      // 计数兜底失败不影响删除/转移本身
+      console.error('刷新 mphoto 触发计数重算失败:', error);
+    }
+  }
+
   // 只信服务端按 _id 回查到的照片：客户端传来的 cat_id / best / 文件字段
   // 可能是伪造的，直接拿来更新关联猫或删文件会误伤其他数据
   async function loadPhoto(photo) {
@@ -178,6 +197,9 @@ module.exports = async (ctx) => {
     if (wasBest) {
       await recountBestPhotos(real.cat_id);
     }
+    // 删除已过审照片会让猫的 photo_count_total / like_count 漂移：
+    // 刷新 mphoto，让 countPhoto 下一轮重算这只猫的计数
+    await refreshMphotoForCount(real.cat_id);
   } else if (opType == "setBest") {
     const real = await loadPhoto(photo)
     if (!real) return 'photo not found'
@@ -263,6 +285,8 @@ module.exports = async (ctx) => {
 
     // 更新目标猫的最新照片时间
     await updateMphoto(target_cat_id);
+    // 照片换归属后原猫的 photo_count_total / like_count 也会漂移，刷新 mphoto 触发重算
+    await refreshMphotoForCount(source_cat_id);
   } else if (opType == 'setProcess') {
     // 修改数据库中记录的压缩图 URL
     const real = await loadPhoto(photo)

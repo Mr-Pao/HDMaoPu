@@ -74,6 +74,18 @@ Component({
       this.useDefaultTabBar();
     }
   },
+  // 每个 tab 页都挂着自己的一份底栏实例；created 只跑一次，切回该页时由 pageLifetimes.show 重查，
+  // 否则在「设置」里开了审核模式再切回首页，识猫圆钮不会消失/恢复
+  pageLifetimes: {
+    show() {
+      if (!this._shownOnce) {
+        // 首次显示：created 里已经拉过，不重复请求
+        this._shownOnce = true;
+        return;
+      }
+      this.loadCam();
+    },
+  },
   methods: {
     // 全量 tab 兜底，并保证 tab 栏可见
     useDefaultTabBar() {
@@ -106,7 +118,10 @@ Component({
       while (res === undefined && maxTry > 0) {
         res = await getGlobalSettings("tabBarCtrl");
         maxTry --;
-        await sleep(300);
+        // 只在还要重试时等待；成功拿到就直接返回，别让底栏白等 300ms
+        if (res === undefined && maxTry > 0) {
+          await sleep(300);
+        }
       }
       return res;
     },

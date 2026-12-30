@@ -1,6 +1,12 @@
 const { createInternalCtx } = require('./_helper.js')
 const isManagerHandler = require('./isManager.js')
 
+// 单个兑换码可兑换的徽章数上限：与 getBadge 的兑换校验共用同一口径（MAX_BADGE_COUNT=10），
+// 超过这个数的码在前端永远兑不了，所以生成时就拦住
+const MAX_BADGE_COUNT = 10
+// 单次最多生成 20 个兑换码，避免被批量刷码
+const MAX_GEN_COUNT = 20
+
 module.exports = async (ctx) => {
   // 兑换码可换徽章，属于高权限操作：只有 manager>=2 能生成
   const isManager = await isManagerHandler(createInternalCtx(ctx, {
@@ -24,11 +30,11 @@ module.exports = async (ctx) => {
       msg: "无效的徽章等级" + badgeLevel
     };
   }
-  // 单次最多生成 20 个兑换码，每个码最多 100 枚徽章；避免被批量刷码
-  if (!Number.isInteger(badgeCount) || badgeCount < 1 || badgeCount > 100) {
+  // 每个码最多 10 枚徽章（与 getBadge 的兑换上限一致）
+  if (!Number.isInteger(badgeCount) || badgeCount < 1 || badgeCount > MAX_BADGE_COUNT) {
     return {
       ok: false,
-      msg: "无效的徽章个数" + badgeCount
+      msg: `兑换数量必须在 1 到 ${MAX_BADGE_COUNT} 之间`
     };
   }
   if (!isNumGE0(validDays)) {
@@ -37,7 +43,7 @@ module.exports = async (ctx) => {
       msg: "无效的有效天数" + validDays
     };
   }
-  if (!Number.isInteger(genCount) || genCount < 1 || genCount > 20) {
+  if (!Number.isInteger(genCount) || genCount < 1 || genCount > MAX_GEN_COUNT) {
     return {
       ok: false,
       msg: "无效的生成个数" + genCount

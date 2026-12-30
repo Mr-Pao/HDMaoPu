@@ -9,7 +9,8 @@
     "upload": "node maintenance/scripts/upload.mjs",
     "deploy": "node maintenance/scripts/deploy.mjs",
     "test:cloud": "node maintenance/test-cloud/run.mjs",
-    "login": "node maintenance/scripts/login.mjs"
+    "login": "node maintenance/scripts/login.mjs",
+    "lint": "node maintenance/scripts/lint-project.mjs"
   },
   "devDependencies": {
     "miniprogram-ci": "^2.1.48"

@@ -1,6 +1,16 @@
 // 领养流程：申请、审核、状态跟踪
+const crypto = require('crypto')
 const { createInternalCtx } = require('./_helper.js')
 const isManagerHandler = require('./isManager.js')
+
+// 申请文本长度上限（先 trim 再截断）
+const MAX_APPLICANT_NAME = 30
+const MAX_CONTACT = 60
+const MAX_REASON = 500
+
+function cleanText(value, max) {
+  return typeof value === 'string' ? value.trim().slice(0, max) : ''
+}
 
 // 状态说明：
 // pending   待审核（申请领养）
@@ -19,7 +29,11 @@ module.exports = async (ctx) => {
 
   // 提交领养申请（普通用户）
   if (operation === 'apply') {
-    const { cat_id, applicant_name, contact, reason } = ctx.args.data || {}
+    const input = ctx.args.data || {}
+    const cat_id = typeof input.cat_id === 'string' ? input.cat_id.trim().slice(0, 64) : ''
+    const applicant_name = cleanText(input.applicant_name, MAX_APPLICANT_NAME)
+    const contact = cleanText(input.contact, MAX_CONTACT)
+    const reason = cleanText(input.reason, MAX_REASON)
     if (!cat_id || !applicant_name || !contact || !reason) {
       return { msg: '缺少必要字段（猫咪、姓名、联系方式、申请理由）', result: false }
     }
@@ -43,6 +57,9 @@ module.exports = async (ctx) => {
       return { msg: '你已提交过申请，请耐心等待审核', result: false }
     }
 
+    // 同一人同一只猫固定 _id：并发提交时由 _id 唯一约束保证只落一条（同点赞的幂等写法），
+    // 不再依赖「先 count 再 insert」的竞态。
+    const _id = 'adopt_' + crypto.createHash('sha256').update(`${openid}\0${cat_id}`).digest('hex').slice(0, 40)
     const now = new Date()
     const adoptionData = {
       cat_id: cat_id,
@@ -67,10 +84,57 @@ module.exports = async (ctx) => {
     }
 
     try {
-      const { result } = await db.collection('adoption').insertOne(adoptionData)
+      const { result } = await db.collection('adoption').insertOne(Object.assign({ _id }, adoptionData))
       return { msg: '申请已提交，请等待管理员审核', result: true, data: result }
     } catch (error) {
-      return { msg: '提交失败', error, result: false }
+      // _id 冲突：要么并发重复申请还在进行中，要么这条申请此前已被拒绝/撤销
+      let existing = null
+      try {
+        existing = (await db.collection('adoption').findOne({ _id })).result
+      } catch (e) {
+        existing = null
+      }
+      if (!existing) {
+        return { msg: '提交失败', error, result: false }
+      }
+      if (existing.status !== 'rejected' && existing.status !== 'cancelled') {
+        return { msg: '你已提交过申请，请耐心等待审核', result: false }
+      }
+      // 之前被拒绝/撤销过：按条件原子重开同一条申请，保留历史时间线
+      const reopenAt = new Date()
+      const timeline = Array.isArray(existing.timeline) ? existing.timeline.slice() : []
+      timeline.push({
+        status: 'pending',
+        time: reopenAt,
+        note: '重新提交领养申请',
+        operator: openid
+      })
+      try {
+        const { result: claim } = await db.collection('adoption').updateOne(
+          { _id, status: existing.status },
+          {
+            $set: {
+              cat_name: cat.name || '',
+              applicant_name: applicant_name,
+              contact: contact,
+              reason: reason,
+              status: 'pending',
+              apply_time: reopenAt,
+              review_time: null,
+              reviewer_openid: null,
+              review_note: '',
+              timeline: timeline,
+              updated_at: reopenAt
+            }
+          }
+        )
+        if (!claim || !claim.matchedCount) {
+          return { msg: '你已提交过申请，请耐心等待审核', result: false }
+        }
+        return { msg: '申请已提交，请等待管理员审核', result: true, data: { _id } }
+      } catch (updateError) {
+        return { msg: '提交失败', error: updateError, result: false }
+      }
     }
   }
 
@@ -255,7 +319,8 @@ module.exports = async (ctx) => {
     // 回滚条件带上 adopt_time 时间戳，避免误改掉别人刚写入的状态。
     const rollbackCat = async () => {
       try {
-        await db.collection('cat').updateOne(
+        // 条件带 Date 类型的 adopt_time，_adapter.updateOne 只收等值标量条件，这里走 updateMany（条件含 _id，只命中一条）
+        await db.collection('cat').updateMany(
           { _id: adoption.cat_id, adopt_time: now },
           { $set: { adopt: previousCat && previousCat.adopt != null ? previousCat.adopt : 0, adopt_time: previousCat ? (previousCat.adopt_time || null) : null } }
         )
@@ -271,14 +336,16 @@ module.exports = async (ctx) => {
       if (action === 'approve') {
         const { result: beforeCat } = await db.collection('cat').findOne({ _id: adoption.cat_id })
         previousCat = beforeCat
-        const { result: catClaim } = await db.collection('cat').updateOne(
+        // 条件含 $or，走 updateMany（带 _id，只命中这一只猫），保留「未领养才认领」的原子性
+        const { result: catClaim } = await db.collection('cat').updateMany(
           { _id: adoption.cat_id, $or: [{ adopt: { $ne: 1 } }, { adopt: null }] },
           { $set: { adopt: 1, adopt_time: now } }
         )
         if (!catClaim || !catClaim.matchedCount) return { msg: '该猫已被其他申请领养', result: false }
         catClaimed = true
       }
-      const { result: claim } = await db.collection('adoption').updateOne(
+      // 条件含 status $in，走 updateMany（带 _id，只命中这一条），保状态机原子抢占
+      const { result: claim } = await db.collection('adoption').updateMany(
         { _id: adoption_id, ...(action === 'processing' ? { status: 'pending' } : { status: { $in: ['pending', 'reviewing'] } }) },
         {
         $set: {

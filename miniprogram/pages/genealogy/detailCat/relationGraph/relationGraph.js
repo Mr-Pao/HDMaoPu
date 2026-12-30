@@ -86,6 +86,43 @@ Page({
     
     await this.initGraph();
   },
+
+  // 从详情页返回时重画一次：关系可能在详情页/管理页被改过。
+  // 首次 onShow 紧跟 onLoad，图谱已由 onLoad 初始化，跳过以免重复请求
+  async onShow() {
+    if (!this._graphShownOnce) {
+      this._graphShownOnce = true;
+      return;
+    }
+    if (!this.jsData || !this.jsData.cat_id) return;
+    clearTimeout(this._enterTimer);
+    // 作废还在路上的展开请求，避免旧回包画到新图上
+    this._expandRequestId = (this._expandRequestId || 0) + 1;
+    this.jsData.childrenRelMap = {};
+    this.jsData.childrenCache = {};
+    this.jsData.centerCat = null;
+    this.jsData.firstLevelCats = [];
+    this.jsData.firstLevelRelationsRaw = [];
+    // 回到未展开、未聚焦、未拖动的初始视图再重画
+    this.setData({
+      nodes: [],
+      lines: [],
+      boardX: 0,
+      boardY: 0,
+      expandedId: null,
+      hasExpanded: false,
+      hasFocusedChild: false,
+      isLonely: false,
+      showMoreRelation: false,
+      currentOverflowList: [],
+    });
+    await this.initGraph();
+  },
+
+  // 离开页面时清掉入场动画定时器，否则卸载后回调里的 setData 会报「页面不存在」
+  onUnload() {
+    clearTimeout(this._enterTimer);
+  },
   
   // 隐藏操作提示
   hideOperationTip() {
@@ -489,7 +526,9 @@ Page({
     });
 
     // 入场，二阶段将 enter 去除，并将连线宽度从 0 动画到目标长度
-    setTimeout(() => {
+    // 定时器记在实例上：重复展开先清旧的，onUnload 也会清掉
+    clearTimeout(this._enterTimer);
+    this._enterTimer = setTimeout(() => {
       const currentLines = this.data.lines.map(l => {
         const target = newLines.find(nl => nl.id === l.id);
         if (target) {

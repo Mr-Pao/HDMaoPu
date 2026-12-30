@@ -145,100 +145,115 @@ Page({
   },
 
   load: async function () {
+    // 请求序号：onLoad 与下拉刷新（或连续下拉）并发时只认最后一轮，旧回包丢弃
+    const seq = this._loadSeq = (this._loadSeq || 0) + 1;
     this.setData({ loading: true });
-
-    // 先数总数：随机起点要从全量里挑。只取最近的一段，不管怎么洗牌，
-    // 每次进来看到的都是同一批照片，「换一批」也只是换个顺序
-    let total = 0;
     try {
-      const { result } = await app.cloud.db.collection('photo').count({ verified: true });
-      if (typeof result === 'number') total = result;
+      // 先数总数：随机起点要从全量里挑。只取最近的一段，不管怎么洗牌，
+      // 每次进来看到的都是同一批照片，「换一批」也只是换个顺序
+      let total = 0;
+      try {
+        const { result } = await app.cloud.db.collection('photo').count({ verified: true });
+        if (typeof result === 'number') total = result;
+      } catch (e) {
+        console.warn('[gallery] 照片计数失败', e);
+      }
+      if (seq !== this._loadSeq) return;
+
+      let photos = [];
+      try {
+        const skip = total > FETCH_LIMIT ? Math.floor(Math.random() * (total - FETCH_LIMIT)) : 0;
+        const { result } = await app.cloud.db.collection('photo').find(
+          { verified: true },
+          { sort: { mdate: -1, _id: 1 }, skip, limit: FETCH_LIMIT }
+        );
+        photos = result || [];
+      } catch (e) {
+        console.warn('[gallery] 照片加载失败', e);
+      }
+      if (seq !== this._loadSeq) return;
+
+      if (!photos.length) {
+        this.setData({ loading: false, rows: [], total: 0 });
+        return;
+      }
+
+      // 照片本身不带 cat 对象，按 cat_id 批量取一次猫档案（$in 分批 + 缓存）
+      const catIds = [];
+      for (const p of photos) {
+        if (p.cat_id && catIds.indexOf(p.cat_id) < 0) catIds.push(p.cat_id);
+      }
+      const catMap = {};
+      try {
+        const cats = (await getCatItemMulti(catIds)) || [];
+        catIds.forEach((id, i) => { if (cats[i]) catMap[id] = cats[i]; });
+      } catch (e) {
+        console.warn('[gallery] 猫档案加载失败', e);
+      }
+      if (seq !== this._loadSeq) return;
+
+      if (!total) total = photos.length;
+
+      // 首屏不签任何云函数：
+      //   · 缩略图走「公开读 + imageMogr2」，一次往返都不用，顺手把图片压掉八成
+      //     （原图 1280×1707 平均 280KB，墙上格子最大 190pt，360px 是清晰度和体积的折中：
+      //      同一张 506KB → 98KB；再降到 300px 只省 27KB，放大到格子尺寸会明显发虚）
+      //   · 大图地址只存原始 URL，点开哪张才签哪张 —— 以前是 100 张全签，
+      //     并发 6 要 17 轮串行，光签名就好几秒
+      const SIGN_CONCURRENCY = 12;
+      const THUMB_PX = 360;
+      const pool = [];
+      const briefMap = {};
+      for (let i = 0; i < photos.length; i += SIGN_CONCURRENCY) {
+        const batch = photos.slice(i, i + SIGN_CONCURRENCY);
+        const signed = await Promise.all(batch.map(async p => {
+          const raw = p.photo_compressed || p.photo_id;
+          const thumb = await signCosUrl(raw, { thumb: THUMB_PX });
+          return {
+            id: p._id,
+            thumb,
+            // 原始地址，签好在 preview 里按需做
+            full: p.photo_id || raw,
+            cat_id: p.cat_id || '',
+            // 点赞数直接读记录上的计数字段，打开大图不必再查一次
+            likes: Number(p.like_count) || 0,
+            // 卡片上署名用；两个字段都可能为空，没有就不显示这一行
+            credit: p.photographer || (p.userInfo && p.userInfo.nickName) || '',
+          };
+        }));
+        // 签名期间已有新一轮加载：本轮作废，不再继续签名或回写
+        if (seq !== this._loadSeq) return;
+        signed.forEach(item => {
+          if (!item.thumb) return;
+          const cat = catMap[item.cat_id] || null;
+          if (cat && !briefMap[item.cat_id]) {
+            briefMap[item.cat_id] = buildBrief(cat, item.cat_id);
+          }
+          pool.push(item);
+        });
+      }
+
+      // 一张图都签不出来时按空态处理，别让 HUD 显示「N 张」而墙上什么都没有
+      if (!pool.length) {
+        this.setData({ loading: false, rows: [], total: 0 });
+        return;
+      }
+
+      // 抽到的那批里只挑一屏的量上墙，剩下的留给「换一批」；挑的时候把同一只猫错开
+      const all = shuffle(pool);
+      this.jsData.all = all;
+      this.jsData.pool = pickWall(all, WALL_SIZE);
+      this.jsData.briefMap = briefMap;
+      this.buildRows(this.jsData.pool);
+      this.setData({ loading: false, total });
     } catch (e) {
-      console.warn('[gallery] 照片计数失败', e);
+      console.warn('[gallery] 加载失败', e);
+    } finally {
+      // 兜底复位：异常/提前返回都不让骨架卡住；过期回包不得关掉新一轮的 loading
+      if (seq === this._loadSeq && this.data.loading) {
+        this.setData({ loading: false });
+      }
     }
-
-    let photos = [];
-    try {
-      const skip = total > FETCH_LIMIT ? Math.floor(Math.random() * (total - FETCH_LIMIT)) : 0;
-      const { result } = await app.cloud.db.collection('photo').find(
-        { verified: true },
-        { sort: { mdate: -1, _id: 1 }, skip, limit: FETCH_LIMIT }
-      );
-      photos = result || [];
-    } catch (e) {
-      console.warn('[gallery] 照片加载失败', e);
-    }
-
-    if (!photos.length) {
-      this.setData({ loading: false, rows: [], total: 0 });
-      return;
-    }
-
-    // 照片本身不带 cat 对象，按 cat_id 批量取一次猫档案（$in 分批 + 缓存）
-    const catIds = [];
-    for (const p of photos) {
-      if (p.cat_id && catIds.indexOf(p.cat_id) < 0) catIds.push(p.cat_id);
-    }
-    const catMap = {};
-    try {
-      const cats = (await getCatItemMulti(catIds)) || [];
-      catIds.forEach((id, i) => { if (cats[i]) catMap[id] = cats[i]; });
-    } catch (e) {
-      console.warn('[gallery] 猫档案加载失败', e);
-    }
-
-    if (!total) total = photos.length;
-
-    // 首屏不签任何云函数：
-    //   · 缩略图走「公开读 + imageMogr2」，一次往返都不用，顺手把图片压掉八成
-    //     （原图 1280×1707 平均 280KB，墙上格子最大 190pt，360px 是清晰度和体积的折中：
-    //      同一张 506KB → 98KB；再降到 300px 只省 27KB，放大到格子尺寸会明显发虚）
-    //   · 大图地址只存原始 URL，点开哪张才签哪张 —— 以前是 100 张全签，
-    //     并发 6 要 17 轮串行，光签名就好几秒
-    const SIGN_CONCURRENCY = 12;
-    const THUMB_PX = 360;
-    const pool = [];
-    const briefMap = {};
-    for (let i = 0; i < photos.length; i += SIGN_CONCURRENCY) {
-      const batch = photos.slice(i, i + SIGN_CONCURRENCY);
-      const signed = await Promise.all(batch.map(async p => {
-        const raw = p.photo_compressed || p.photo_id;
-        const thumb = await signCosUrl(raw, { thumb: THUMB_PX });
-        return {
-          id: p._id,
-          thumb,
-          // 原始地址，签好在 preview 里按需做
-          full: p.photo_id || raw,
-          cat_id: p.cat_id || '',
-          // 点赞数直接读记录上的计数字段，打开大图不必再查一次
-          likes: Number(p.like_count) || 0,
-          // 卡片上署名用；两个字段都可能为空，没有就不显示这一行
-          credit: p.photographer || (p.userInfo && p.userInfo.nickName) || '',
-        };
-      }));
-      signed.forEach(item => {
-        if (!item.thumb) return;
-        const cat = catMap[item.cat_id] || null;
-        if (cat && !briefMap[item.cat_id]) {
-          briefMap[item.cat_id] = buildBrief(cat, item.cat_id);
-        }
-        pool.push(item);
-      });
-    }
-
-    // 一张图都签不出来时按空态处理，别让 HUD 显示「N 张」而墙上什么都没有
-    if (!pool.length) {
-      this.setData({ loading: false, rows: [], total: 0 });
-      return;
-    }
-
-    // 抽到的那批里只挑一屏的量上墙，剩下的留给「换一批」；挑的时候把同一只猫错开
-    const all = shuffle(pool);
-    this.jsData.all = all;
-    this.jsData.pool = pickWall(all, WALL_SIZE);
-    this.jsData.briefMap = briefMap;
-    this.buildRows(this.jsData.pool);
-    this.setData({ loading: false, total });
   },
 
   // 铺成 N 行：每行取几张再复制一份，靠 translateX(-50%) 无缝循环。

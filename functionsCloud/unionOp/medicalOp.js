@@ -49,21 +49,48 @@ async function cleanupPhotos(ctx, urls, catId) {
   }
 }
 
-// 主导人：非必填，仅作展示。只接受字符串并截断，避免脏数据/超长文本
-function normalizeOwner(recordData) {
-  if (recordData.owner !== undefined) {
-    recordData.owner = typeof recordData.owner === 'string' ? recordData.owner.trim().slice(0, 30) : ''
+// 客户端可写字段白名单：按字段显式构造写入对象，不再整包落库
+const WRITABLE_FIELDS = ['cat_id', 'type', 'title', 'record_date', 'hospital', 'description', 'expire_date', 'next_vaccine_date', 'owner', 'owner_openid', 'photos']
+const TEXT_LIMITS = {
+  cat_id: 64,
+  type: 20,
+  title: 50,
+  hospital: 60,
+  description: 1000,
+  expire_date: 32,
+  next_vaccine_date: 32,
+  owner: 30,
+  owner_openid: 128
+}
+const DATE_FIELDS = new Set(['record_date', 'expire_date', 'next_vaccine_date'])
+
+// 从客户端数据里按白名单挑字段并清洗：_id / created_by / created_at / updated_at 只能由服务端写。
+// 只返回传了的字段（update 走部分更新）；add 分支再给缺省字段补空串。
+function pickRecordData(input) {
+  const src = input && typeof input === 'object' && !Array.isArray(input) ? input : {}
+  const out = {}
+  for (const field of WRITABLE_FIELDS) {
+    if (!Object.prototype.hasOwnProperty.call(src, field)) continue
+    const value = src[field]
+    if (field === 'photos') {
+      out.photos = normalizePhotos(value)
+    } else if (DATE_FIELDS.has(field)) {
+      out[field] = value instanceof Date ? value : (typeof value === 'string' ? value.trim().slice(0, 32) : '')
+    } else {
+      out[field] = typeof value === 'string' ? value.trim().slice(0, TEXT_LIMITS[field]) : ''
+    }
   }
-  if (recordData.owner_openid !== undefined) {
-    recordData.owner_openid = typeof recordData.owner_openid === 'string' ? recordData.owner_openid.trim().slice(0, 128) : ''
-  }
+  return out
 }
 
-// 客户端不能写入的字段：记录 ID、录入人和创建时间只由服务端写
-function dropServerFields(recordData) {
-  delete recordData._id
-  delete recordData.created_by
-  delete recordData.created_at
+// 读接口只回展示所需字段：剔除服务端管理字段 created_by；
+// owner_openid 是主导人的 openid，只给有编辑权限的管理员（>=2，编辑弹窗要回填主导人）看，其余人抹掉。
+function publicRecord(record, canSeeOwnerOpenid) {
+  if (!record || typeof record !== 'object') return record
+  const out = Object.assign({}, record)
+  delete out.created_by
+  if (!canSeeOwnerOpenid) delete out.owner_openid
+  return out
 }
 
 async function syncSterilization(db, catId) {
@@ -91,6 +118,19 @@ module.exports = async (ctx) => {
   const operation = ctx.args.operation
   const db = ctx.cloud.db
 
+  // 管理员判定（req 2：可写医疗记录）。读接口也用它决定是否回传 owner_openid（编辑弹窗回填用）
+  let is_manager = false
+  if (openid) {
+    try {
+      is_manager = await isManagerHandler(createInternalCtx(ctx, {
+        openid: openid,
+        req: 2
+      }))
+    } catch (error) {
+      is_manager = false
+    }
+  }
+
   // 查询操作：所有用户可看（猫咪详情页展示时间线）
   if (operation === 'list') {
     const cat_id = ctx.args.cat_id
@@ -106,7 +146,7 @@ module.exports = async (ctx) => {
         sort: { record_date: -1 },
         limit: 200
       })
-      return { msg: '获取成功', result: true, data: records }
+      return { msg: '获取成功', result: true, data: (records || []).map(record => publicRecord(record, is_manager)) }
     } catch (error) {
       return { msg: '获取失败', error, result: false }
     }
@@ -123,38 +163,35 @@ module.exports = async (ctx) => {
       if (!record) {
         return { msg: '记录不存在', result: false }
       }
-      return { msg: '获取成功', result: true, data: record }
+      return { msg: '获取成功', result: true, data: publicRecord(record, is_manager) }
     } catch (error) {
       return { msg: '获取失败', error, result: false }
     }
   }
 
   // 以下操作需要管理员权限（与疫苗管理同级）
-  const is_manager = await isManagerHandler(createInternalCtx(ctx, {
-    openid: openid,
-    req: 2
-  }))
   if (!is_manager) {
     return { msg: 'not a manager', result: false }
   }
 
   // 添加医疗记录
   if (operation === 'add') {
-    const recordData = ctx.args.data
-    if (!recordData || !recordData.cat_id || !recordData.type || !recordData.record_date) {
+    const recordData = pickRecordData(ctx.args.data)
+    if (!recordData.cat_id || !recordData.type || !recordData.record_date) {
       return { msg: '缺少必要字段（猫咪、类型、日期）', result: false }
     }
     if (!MEDICAL_TYPES.includes(recordData.type)) {
       return { msg: '未知的记录类型', result: false }
     }
 
-    dropServerFields(recordData)
+    const now = new Date()
+    for (const field of ['title', 'hospital', 'description', 'expire_date', 'next_vaccine_date', 'owner', 'owner_openid']) {
+      if (recordData[field] === undefined) recordData[field] = ''
+    }
+    if (recordData.photos === undefined) recordData.photos = []
     recordData.created_by = openid
-    recordData.created_at = new Date()
-    recordData.updated_at = new Date()
-    // 照片：所有类型都支持（疫苗/绝育/就诊/驱虫/伤病/其他），最多 3 张
-    recordData.photos = normalizePhotos(recordData.photos)
-    normalizeOwner(recordData)
+    recordData.created_at = now
+    recordData.updated_at = now
 
     try {
       const { result } = await db.collection('medical').insertOne(recordData)
@@ -172,31 +209,28 @@ module.exports = async (ctx) => {
   // 更新医疗记录
   if (operation === 'update') {
     const record_id = ctx.args.record_id
-    const recordData = ctx.args.data
-    if (!record_id || !recordData) {
+    const input = ctx.args.data
+    if (!record_id || !input || typeof input !== 'object' || Array.isArray(input)) {
       return { msg: '缺少记录ID或数据', result: false }
     }
-    if (recordData.type && !MEDICAL_TYPES.includes(recordData.type)) {
-      return { msg: '未知的记录类型', result: false }
-    }
-    if (recordData.cat_id !== undefined) {
+    if (input.cat_id !== undefined) {
       return { msg: '不能修改记录所属猫咪', result: false }
     }
-    dropServerFields(recordData)
+    const recordData = pickRecordData(input)
+    if (recordData.type !== undefined && !MEDICAL_TYPES.includes(recordData.type)) {
+      return { msg: '未知的记录类型', result: false }
+    }
     recordData.updated_at = new Date()
 
     try {
       const { result: oldRecord } = await db.collection('medical').findOne({ _id: record_id })
       if (!oldRecord) return { msg: '记录不存在', result: false }
       const wasSterilization = oldRecord.type === 'sterilize'
+      const nextType = recordData.type !== undefined ? recordData.type : oldRecord.type
       const catId = oldRecord.cat_id
 
       // 照片：不传则保持原样（兼容旧版前端，避免老客户端保存时冲掉照片）；
-      // 传了就规范化。所有类型都支持，改类型时照片原样保留（旧记录可随时补图）
-      if (recordData.photos !== undefined) {
-        recordData.photos = normalizePhotos(recordData.photos)
-      }
-      normalizeOwner(recordData)
+      // 传了 pickRecordData 里已按 normalizePhotos 规范化。所有类型都支持，改类型时照片原样保留（旧记录可随时补图）
 
       const { result } = await db.collection('medical').updateOne({
         _id: record_id
@@ -209,7 +243,7 @@ module.exports = async (ctx) => {
       const keptPhotos = Array.isArray(recordData.photos) ? recordData.photos : oldPhotos
       const removedPhotos = oldPhotos.filter(url => !keptPhotos.includes(url))
       await cleanupPhotos(ctx, removedPhotos, catId)
-      if (wasSterilization || recordData.type === 'sterilize') {
+      if (wasSterilization || nextType === 'sterilize') {
         await syncSterilization(db, catId)
       }
       return { msg: '更新成功', result: true, data: result }

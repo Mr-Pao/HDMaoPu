@@ -50,8 +50,8 @@
       </view>
       <view class="hud-dot"></view>
       <text class="hud-kicker">CAT GALLERY</text>
-      <text class="hud-sep">/</text>
-      <text class="hud-count">{{total}} 张</text>
+      <text class="hud-sep" wx:if="{{!auditMode}}">/</text>
+      <text class="hud-count" wx:if="{{!auditMode}}">{{total}} 张</text>
     </view>
     <view class="hud-line"></view>
   </view>

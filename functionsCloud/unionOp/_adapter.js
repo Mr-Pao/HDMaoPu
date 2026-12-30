@@ -144,6 +144,36 @@ async function insertDoc(col, doc) {
   }
 }
 
+// updateOne 只接受「等值定位单条」的条件：普通对象、至少一个字段、值只能是
+// string / number / boolean。对象 / 数组 / null / undefined 在查询里会变成操作符
+// （如 {$ne: null}），配合平台的多文档 update 语义能整表覆盖；条件一旦来自客户端
+// 入参（cat_id、openid、item_id…）就会变成批量改写，所以这里直接拒绝。
+// 需要 $or / $exists / 日期范围等条件更新时请走 updateMany（仅限服务端受控场景）。
+function assertUpdateCondition(condition) {
+  if (!condition || typeof condition !== 'object' || Array.isArray(condition)) {
+    throw new Error('[adapter] updateOne 条件必须是普通对象')
+  }
+  const proto = Object.getPrototypeOf(condition)
+  if (proto !== Object.prototype && proto !== null) {
+    throw new Error('[adapter] updateOne 条件必须是普通对象')
+  }
+  const keys = Object.keys(condition)
+  if (!keys.length) {
+    throw new Error('[adapter] updateOne 条件不能是空对象（会命中整表）')
+  }
+  for (const key of keys) {
+    if (key.charAt(0) === '$') {
+      throw new Error(`[adapter] updateOne 条件不支持操作符键 ${key}（条件更新请走 updateMany）`)
+    }
+    const value = condition[key]
+    const type = typeof value
+    if (type === 'string' || type === 'boolean') continue
+    if (type === 'number' && Number.isFinite(value)) continue
+    const shown = value === null ? 'null' : type
+    throw new Error(`[adapter] updateOne 条件值只能是 string/number/boolean（字段 ${key} 传入了 ${shown}）`)
+  }
+}
+
 function upsertShape(inserted) {
   const id = inserted && inserted._id
   const payload = { ok: 1, n: 1, nModified: 0, matchedCount: 0, modifiedCount: 0, updated: 0, upsertedId: id }
@@ -251,6 +281,8 @@ function wrapCollection(db, name) {
     },
 
     async updateOne(condition, update, options) {
+      // 条件不合规（非普通对象 / 空对象 / 含操作符或对象值）直接抛错，不做任何写操作
+      assertUpdateCondition(condition)
       const opts = options || {}
       const col = db.collection(name)
       const { data } = buildUpdateData(update, cmd)

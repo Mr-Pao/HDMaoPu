@@ -73,7 +73,10 @@ async function recomputeCatRating(ctx, cat_id) {
 module.exports = async (ctx) => {
   const isManager = await isManagerHandler(createInternalCtx(ctx, { openid: ctx.args.openid, req: 1 }))
   if (!isManager) return { ok: false, errMsg: 'not a manager' }
-  return recomputeCatRating(ctx, ctx.args.cat_id)
+  // 只接受具体猫 id 字符串：对象形态会被当成查询操作符带进 count / aggregate 的 $match
+  const catId = ctx.args.cat_id
+  if (typeof catId !== 'string' || !catId) return { ok: false, errMsg: 'cat_id required' }
+  return recomputeCatRating(ctx, catId)
 }
 module.exports.recomputeCatRating = recomputeCatRating
 

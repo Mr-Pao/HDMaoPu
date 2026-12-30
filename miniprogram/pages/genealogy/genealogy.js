@@ -41,6 +41,10 @@ const NEW_PHOTO_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 // 置顶上限：新照片攒到几十只时全置顶就失去意义了，只取最近的这些
 const PINNED_MAX = 30;
+// 首页 count / 置顶表的短时内存缓存（5 分钟）：下拉刷新、照片变动或条件变化时失效
+const STATS_CACHE_TTL = 5 * 60 * 1000;
+// 首屏缓存的指针键：指向最近一次落盘的默认列表，冷启动 onLoad 时无需等筛选配置就能同步恢复
+const HOME_CACHE_POINTER = 'catlist:home';
 
 // 是不是「用户还没看过的新照片」：mphoto 在窗口内，且本地记录的访问时间早于它。
 // 看过（进过详情页，detailCat 的 onLoad 会 setVisitedDate）就不再算新，
@@ -146,6 +150,13 @@ Page({
     // 兜底算序缓存（仅非默认照片权重时用到）与随机推荐的起点，筛选或排序一变就由 clearOrderCache 作废
     popOrder: null,
     randomStart: undefined,
+    // 短时内存缓存：count 与置顶表（按查询条件 key 命中，过期或 clearOrderCache(true) 时作废）
+    countCache: null,
+    pinnedCache: null,
+    // 置顶表当前对应的查询条件
+    pinnedKey: null,
+    // loadRecognize 读到的识猫入口设置，onShow 重算 showRecognize 时复用
+    recognizeSettings: undefined,
     // 新增：待处理的scene参数
     pendingScene: null
   },
@@ -183,6 +194,9 @@ Page({
         url: decodeURIComponent(options.toPath),
       });
     }
+
+    // 首屏先吃本地缓存：有上次落盘的默认列表就同步渲染，不等设置/筛选/云函数回来
+    this.applyHomeCatCache(fcampus);
 
     // 读取首页设置：本地已有缓存（30min），缓存优先；读取失败用默认设置继续，不弹窗阻断
     this.jsData.initDiag = [];
@@ -284,7 +298,7 @@ Page({
     if (data.catId) {
       this.refreshCatData(data.catId);
     } else {
-      this.reloadCats();
+      this.reloadCats(true);
     }
   },
 
@@ -320,6 +334,28 @@ Page({
   onShow: function () {
     showTab(this);
     this.refreshNewPhotoFlags();
+    // 切到别处开关了审核模式再回首页：重查一次，变化时同步 auditMode 与识猫入口
+    this.refreshAuditMode();
+  },
+
+  // 审核模式变化后同步 auditMode 与识猫入口显隐（首页与底栏口径一致）
+  _applyRecognizeState(settings, auditMode) {
+    // 简便审核模式同时隐藏拍照识猫入口与卡片上的猫咪状态标签
+    const showRecognize = settings && settings.showRecognizeBtn === true && !auditMode;
+    this.setData({ showRecognize: !!showRecognize, auditMode: !!auditMode });
+  },
+
+  // onShow 重查审核模式：只在结果与当前 data.auditMode 不同时才更新，避免每次返回都重算
+  refreshAuditMode: async function () {
+    let auditMode = false;
+    try {
+      auditMode = await isAuditModeOn();
+    } catch (e) {
+      console.warn('读取审核模式失败:', e);
+      return;
+    }
+    if (!!auditMode === !!this.data.auditMode) return;
+    this._applyRecognizeState(this.jsData.recognizeSettings, auditMode);
   },
 
   // 从详情页返回后，刚看过的那只猫不该再顶着「新照片」标签。
@@ -353,9 +389,9 @@ Page({
     } catch (e) {
       console.warn('读取审核模式失败:', e);
     }
-    // 简便审核模式同时隐藏拍照识猫入口与卡片上的猫咪状态标签
-    const showRecognize = settings && settings.showRecognizeBtn === true && !auditMode;
-    this.setData({ showRecognize: !!showRecognize, auditMode });
+    // 记下设置：onShow 里审核模式变化时要用同一个开关重算 showRecognize
+    this.jsData.recognizeSettings = settings;
+    this._applyRecognizeState(settings, auditMode);
   },
 
   // 首页入口：科普（五类内容已在同一页，不再带分类参数）
@@ -517,7 +553,8 @@ Page({
     this.jsData.initDiag = [];
     this.setData({ loadError: '', loadnomore: false });
     try {
-      await this.reloadCats();
+      // 手动重试/下拉刷新：绕过 count、置顶表的短时内存缓存，拿最新数据
+      await this.reloadCats(true);
     } catch (e) {
       this.showLoadError(e);
     }
@@ -549,7 +586,11 @@ Page({
   },
 
   getFCampusStr: function () {
-    return this.data.filters[0].category
+    // filters 还没加载出来（首屏失败/空缓存）时不能直接取 filters[0].category，
+    // 分享与列表缓存 key 都要用到这里
+    const campusFilter = this.data.filters && this.data.filters[0];
+    if (!campusFilter || !Array.isArray(campusFilter.category)) return "";
+    return campusFilter.category
       .map(item => item.all_active ? "1" : "0")
       .join("");
   },
@@ -575,53 +616,89 @@ Page({
     return `catlist:${this.getFCampusStr()}:${this.data.sort_key || 'default'}`;
   },
 
-  async reloadCats() {
+  // 首屏秒开：同步读上次落盘的默认列表（全部校区、无筛选、无搜索、随机推荐）先渲染，
+  // 随后 loadFilters → reloadCats 会用网络结果整页覆盖。任何条件不符（分享带 fcampus）都直接跳过。
+  applyHomeCatCache(fcampus) {
+    if (fcampus) return;
+    const pointer = cache.getCacheItem(HOME_CACHE_POINTER);
+    if (!pointer || !pointer.key || pointer.sort !== 'default') return;
+    const cached = cache.getCacheItem(pointer.key);
+    if (!cached || !Array.isArray(cached.cats) || !cached.cats.length) return;
+    this.setData({
+      cats: cached.cats,
+      catsMax: Number(cached.max) || 0,
+    });
+  },
+
+  async reloadCats(force) {
     this.jsData.loadingLock++;
     const nowLoadingLock = this.jsData.loadingLock;
     // 筛选或排序变了，本地算序得到的 id 列表随之作废（留言数、热力值各自缓存了一份）
-    this.clearOrderCache();
-    
-    const query = await this.fGet();
-    const { result: cat_count } = await app.cloud.db.collection('cat').count(query);
-    
-    if (this.jsData.loadingLock !== nowLoadingLock) return false;
-    
-    // 重置图片尺寸缓存，避免同尺寸图片被防重入跳过导致 panDistance 不重新计算
-    this.jsData.imageSizeMap = {};
+    this.clearOrderCache(force);
+    try {
+      const query = await this.fGet();
+      const queryKey = JSON.stringify(query);
+      const countCache = this.jsData.countCache;
+      let countPromise;
+      if (countCache && countCache.key === queryKey && countCache.expireAt > Date.now()) {
+        // 5 分钟内同条件的总数直接用内存缓存，省一次云函数往返
+        countPromise = Promise.resolve(countCache.value);
+      } else {
+        countPromise = app.cloud.db.collection('cat').count(query).then(res => {
+          const value = res.result || 0;
+          this.jsData.countCache = { key: queryKey, value, expireAt: Date.now() + STATS_CACHE_TTL };
+          return value;
+        });
+      }
+      // 默认排序的置顶表与总数互不依赖：这里不 await 先发起，同一微任务内 db.js 会把
+      // count + 置顶 find 合并成一次云函数调用（loadMoreCats 里再取时直接复用这个 Promise）
+      if ((this.data.sort_key || 'default') === 'default') {
+        this.ensurePinned(query);
+      }
+      // countPromise 统一 resolve 为数字（缓存值或 res.result）
+      const cat_count = (await countPromise) || 0;
+      
+      if (this.jsData.loadingLock !== nowLoadingLock) return false;
+      
+      // 重置图片尺寸缓存，避免同尺寸图片被防重入跳过导致 panDistance 不重新计算
+      this.jsData.imageSizeMap = {};
 
-    // 分页偏移独立于渲染条数：缓存恢复的首屏会被第一页结果整页覆盖，
-    // 若拿 cats.length 当偏移就会重复取到缓存那几条
-    this.jsData.listOffset = 0;
-    const canCache = !this.data.filters_search && Number(this.data.filters_count) === 0;
-    this.jsData.listCacheKey = canCache ? this._catListKey() : null;
-    const cached = this.jsData.listCacheKey ? cache.getCacheItem(this.jsData.listCacheKey) : null;
+      // 分页偏移独立于渲染条数：缓存恢复的首屏会被第一页结果整页覆盖，
+      // 若拿 cats.length 当偏移就会重复取到缓存那几条
+      this.jsData.listOffset = 0;
+      const canCache = !this.data.filters_search && Number(this.data.filters_count) === 0;
+      this.jsData.listCacheKey = canCache ? this._catListKey() : null;
+      const cached = this.jsData.listCacheKey ? cache.getCacheItem(this.jsData.listCacheKey) : null;
 
-    this.setData({
-      cats: (cached && Array.isArray(cached.cats)) ? cached.cats : [],
-      loading: false,
-      expandedCatIndex: -1,
-      // 列表清空后自然回到顶部（scroll-top 可能本来就是 0、不会触发滚动事件），通知搜索栏展开
-      targetScrollTop: 0,
-      navReset: this.data.navReset + 1,
-      catsMax: cat_count,
-      loadnomore: false,
-      // filters_empty 由 fGet() 依据用户筛选条件算好并 setData，这里不要用 query 判断
-      // （query 恒含 deleted 软删条件，Object.keys 永不为空，会恒判为非空）
-    });
-    
-    await Promise.all([
-      this.loadMoreCats(),
-      this.loadStats()
-    ]);
-    
-    this.unlockBtn();
+      this.setData({
+        cats: (cached && Array.isArray(cached.cats)) ? cached.cats : [],
+        loading: false,
+        expandedCatIndex: -1,
+        // 列表清空后自然回到顶部（scroll-top 可能本来就是 0、不会触发滚动事件），通知搜索栏展开
+        targetScrollTop: 0,
+        navReset: this.data.navReset + 1,
+        catsMax: cat_count,
+        loadnomore: false,
+        // filters_empty 由 fGet() 依据用户筛选条件算好并 setData，这里不要用 query 判断
+        // （query 恒含 deleted 软删条件，Object.keys 永不为空，会恒判为非空）
+      });
+      
+      await Promise.all([
+        this.loadMoreCats(),
+        this.loadStats(force)
+      ]);
+    } finally {
+      // 任一环节抛错（总数查询、统计等）也要释放按钮锁，否则刷新/筛选按钮一直锁着；
+      // 只有本次仍是最新一次加载时才解锁，避免被已作废的旧请求提前放锁
+      if (this.jsData.loadingLock === nowLoadingLock) this.unlockBtn();
+    }
   },
 
   async loadMoreCats() {
     const nowLoadingLock = this.jsData.loadingLock;
     if (!this.checkNeedLoad() || this.data.loading) return false;
     
-    await this.setData({ loading: true });
+    this.setData({ loading: true });
     this.jsData.loadingGen = nowLoadingLock;
     try {
       const cats = this.data.cats;
@@ -655,7 +732,7 @@ Page({
         // 并按最新 generation 补一次加载；若更新请求已接管 loading，说明列表正在补载。
         if (this.jsData.loadingGen === nowLoadingLock) {
           this.jsData.loadingGen = null;
-          await this.setData({ loading: false });
+          this.setData({ loading: false });
           // 列表已清空时才补载，避免在 reloadCats 尚未清空前抢跑
           if (!this.data.cats.length) {
             this.loadMoreCats();
@@ -700,17 +777,29 @@ Page({
         if (prevPhoto.size) new_cats.forEach(c => { if (prevPhoto.has(c._id)) c.photo = prevPhoto.get(c._id); });
       }
 
-      const updatedCats = offset === 0 ? new_cats : [...cats, ...new_cats];
       this.jsData.listOffset = offset + new_cats.length;
-      await this.setData({
-        cats: updatedCats,
-        loading: false,
-        loadnomore: this.jsData.listOffset >= this.data.catsMax
-      });
-
-      // 首屏落盘：下次进入同一条件下先渲染这一屏，再被网络结果覆盖
-      if (offset === 0 && this.jsData.listCacheKey && new_cats.length) {
-        cache.setCacheItem(this.jsData.listCacheKey, { cats: updatedCats, max: this.data.catsMax }, 5 / 60);
+      const loadnomore = this.jsData.listOffset >= this.data.catsMax;
+      if (offset === 0) {
+        // 首屏整页覆盖（可能带着缓存里的 cats 被替换）
+        this.setData({
+          cats: new_cats,
+          loading: false,
+          loadnomore,
+        });
+        // 首屏落盘：下次进入同一条件下先渲染这一屏，再被网络结果覆盖
+        if (this.jsData.listCacheKey && new_cats.length) {
+          cache.setCacheItem(this.jsData.listCacheKey, { cats: new_cats, max: this.data.catsMax }, 5 / 60);
+          // 指针只记 key 与排序：冷启动 onLoad 不用等筛选配置就能找回这份默认列表
+          cache.setCacheItem(HOME_CACHE_POINTER, { key: this.jsData.listCacheKey, sort: this.data.sort_key || 'default' }, 5 / 60);
+        }
+      } else if (offset === cats.length) {
+        // 翻页只下发新增项（路径式 setData），不把前 N 页整数组重发
+        const updates = { loading: false, loadnomore };
+        new_cats.forEach((c, i) => { updates[`cats[${offset + i}]`] = c; });
+        this.setData(updates);
+      } else {
+        // 偏移与已渲染条数对不上（理论上不该发生）时退回整数组追加，保证数据完整
+        this.setData({ cats: [...cats, ...new_cats], loading: false, loadnomore });
       }
 
       await this.loadCatsPhoto();
@@ -719,7 +808,7 @@ Page({
       // 仅当仍由本请求占着 loading 时才复位，避免误清更新请求的加载锁
       if (this.data.loading && this.jsData.loadingGen === nowLoadingLock) {
         this.jsData.loadingGen = null;
-        await this.setData({ loading: false });
+        this.setData({ loading: false });
       }
     }
   },
@@ -739,12 +828,19 @@ Page({
   // 本地算序得到的 id 列表是「某一次筛选 + 某一个排序」的快照，条件一变就必须重算。
   // 随机推荐用的不是 id 列表而是随机起点，条件一变同样要重抽，
   // 否则换了筛选还在沿用上一批结果的起点，翻页顺序会看起来很奇怪。
-  clearOrderCache() {
+  clearOrderCache(force) {
     this.jsData.popOrder = null;
     this.jsData.randomStart = undefined;
     // 置顶表也跟着条件重算：换了筛选/排序，新照片的集合就不是同一批了
     this.jsData.pinnedPromise = null;
     this.jsData.pinnedNewCats = [];
+    this.jsData.pinnedKey = null;
+    if (force) {
+      // 手动刷新 / 照片变动：连同 5 分钟内存缓存一起丢弃，保证拿到最新数据；
+      // 条件变化不用管这里，两个缓存都按 query key 命中，条件一变自然不命中
+      this.jsData.countCache = null;
+      this.jsData.pinnedCache = null;
+    }
   },
 
   // 单页查询：几种排序都走这里，避免每处重复拼一遍 find 选项
@@ -804,12 +900,27 @@ Page({
 
   // 置顶表在一次浏览内是快照：滚动/翻页期间不重算，否则用户看过一只猫、
   // 下次进页面它就掉出置顶表，已渲染的列表会塌一格、分页偏移跟着错位。
+  // 同一条件下 5 分钟内重新加载（如返回首页触发刷新）直接复用上次结果，force 刷新时由 clearOrderCache 清掉。
   async ensurePinned(query) {
-    if (!this.jsData.pinnedPromise) {
-      this.jsData.pinnedPromise = this.loadPinnedNewCats(query)
-        .then(list => { this.jsData.pinnedNewCats = list; return list; })
-        .catch(() => { this.jsData.pinnedNewCats = []; return []; });
+    const queryKey = JSON.stringify(query);
+    if (this.jsData.pinnedPromise && this.jsData.pinnedKey === queryKey) {
+      return this.jsData.pinnedPromise;
     }
+    const cached = this.jsData.pinnedCache;
+    if (cached && cached.key === queryKey && cached.expireAt > Date.now()) {
+      this.jsData.pinnedKey = queryKey;
+      this.jsData.pinnedNewCats = cached.ids;
+      this.jsData.pinnedPromise = Promise.resolve(cached.ids);
+      return this.jsData.pinnedPromise;
+    }
+    this.jsData.pinnedKey = queryKey;
+    this.jsData.pinnedPromise = this.loadPinnedNewCats(query)
+      .then(list => {
+        this.jsData.pinnedNewCats = list;
+        this.jsData.pinnedCache = { key: queryKey, ids: list, expireAt: Date.now() + STATS_CACHE_TTL };
+        return list;
+      })
+      .catch(() => { this.jsData.pinnedNewCats = []; return []; });
     return this.jsData.pinnedPromise;
   },
 
@@ -1572,33 +1683,40 @@ Page({
     return { $date: start.toISOString() };
   },
 
-  async loadStats() {
-    const cached = cache.getCacheItem('home-stats');
-    if (cached) {
-      this.setData(cached);
-      return;
+  async loadStats(force) {
+    if (!force) {
+      const cached = cache.getCacheItem('home-stats');
+      if (cached) {
+        this.setData(cached);
+        return;
+      }
     }
     const target = config.cat_status_adopt_target;
     const value = config.cat_status_adopt.indexOf(target);
-    const [adoptRes, totalRes, newRes] = await Promise.all([
-      app.cloud.db.collection('cat').count({ adopt: value, deleted: { $ne: 1 } }),
-      app.cloud.db.collection('cat').count({ deleted: { $ne: 1 } }),
-      app.cloud.db.collection('cat').count({ create_time: { $gte: this.getMonthStartCond() }, deleted: { $ne: 1 } })
-    ]);
-    const stats = {
-      adopt_count: adoptRes.result || 0,
-      total_count: totalRes.result || 0,
-      new_count: newRes.result || 0
-    };
-    // 第 3、4 个参数分别是小时、分钟，这里缓存 5 分钟
-    cache.setCacheItem('home-stats', stats, 0, 5);
-    this.setData(stats);
+    try {
+      const [adoptRes, totalRes, newRes] = await Promise.all([
+        app.cloud.db.collection('cat').count({ adopt: value, deleted: { $ne: 1 } }),
+        app.cloud.db.collection('cat').count({ deleted: { $ne: 1 } }),
+        app.cloud.db.collection('cat').count({ create_time: { $gte: this.getMonthStartCond() }, deleted: { $ne: 1 } })
+      ]);
+      const stats = {
+        adopt_count: adoptRes.result || 0,
+        total_count: totalRes.result || 0,
+        new_count: newRes.result || 0
+      };
+      // 第 3、4 个参数分别是小时、分钟，这里缓存 5 分钟
+      cache.setCacheItem('home-stats', stats, 0, 5);
+      this.setData(stats);
+    } catch (e) {
+      // 统计失败只影响看板卡数字，不能把列表加载结果一起带崩（也不能让按钮锁释放不掉）
+      console.warn('首页统计加载失败:', e);
+    }
   },
 
   async heroFilter(e) {
     const type = e.currentTarget.dataset.type;
     const hero_mode = type === 'all' ? '' : type;
-    await this.setData({ hero_mode });
+    this.setData({ hero_mode });
     await this.reloadCats();
   },
 

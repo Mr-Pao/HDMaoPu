@@ -88,6 +88,8 @@ Page({
     rawPhotos: {},
     // 已加载完成的校区
     loadedCampus: {},
+    // 正在加载中的校区（按校区独立标记，同校区不并发、不同校区互不阻塞）
+    loadingCampus: {},
     // 审核记录的分页状态
     historyState: { list: [], total: 0, noMore: false, loading: false },
   },
@@ -99,6 +101,7 @@ Page({
     this.jsData.notice_list = {};
     this.jsData.rawPhotos = {};
     this.jsData.loadedCampus = {};
+    this.jsData.loadingCampus = {};
     this.jsData.historyState = { list: [], total: 0, noMore: false, loading: false };
 
     if (await checkAuth(this, 1)) {
@@ -198,6 +201,10 @@ Page({
   // 加载某个校区的照片（签名URL + 填充userInfo），已加载过则跳过
   async loadCampusPhotos(campus) {
     if (this.jsData.loadedCampus[campus]) return;
+    // 进行中标记按校区各自记：原来页面级单例 campusLoading 挡不住同校区重复并发，
+    // 不同校区也会互相把「加载中」清掉
+    if (!this.jsData.loadingCampus) this.jsData.loadingCampus = {};
+    if (this.jsData.loadingCampus[campus]) return;
 
     var photos = this.jsData.rawPhotos[campus];
     if (!photos || photos.length === 0) {
@@ -205,6 +212,7 @@ Page({
       return;
     }
 
+    this.jsData.loadingCampus[campus] = true;
     this.setData({ campusLoading: true });
 
     try {
@@ -219,11 +227,13 @@ Page({
       this.jsData.loadedCampus[campus] = true;
       this.setData({
         [`campus_list.${campus}`]: photos,
-        campusLoading: false,
       });
     } catch (err) {
       console.error('[loadCampusPhotos] - 加载校区照片失败:', err);
-      this.setData({ campusLoading: false });
+    } finally {
+      this.jsData.loadingCampus[campus] = false;
+      // 只在当前查看的校区已经不在加载时收起「加载中」
+      this.setData({ campusLoading: !!this.jsData.loadingCampus[this.data.active_campus] });
     }
   },
 

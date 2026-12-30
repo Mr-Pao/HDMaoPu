@@ -80,7 +80,9 @@ async function claimRankRun(ctx, today) {
     } catch (e) {
         // 已存在守门记录时走条件更新；只有真实冲突才继续。
     }
-    const { result: claimed } = await ctx.cloud.db.collection('setting').updateOne(
+    // 带操作符条件（$or）的条件更新只能走 updateMany：
+    // updateOne 只接受等值条件（见 unionOp/_adapter.js），这边条件里含 $ne/$or
+    const { result: claimed } = await ctx.cloud.db.collection('setting').updateMany(
         { _id: RANK_GATE_ID, $or: [{ lastRunDate: { $ne: today } }, { lastRunDate: null }] },
         { $set: { lastRunDate: today, lastRunAt: new Date(), rankRunning: true } }
     )
@@ -106,7 +108,8 @@ const MIN_TRIGGER_INTERVAL_MS = 4 * 60 * 1000
 async function claimTriggerSlot(ctx) {
     const nowMs = Date.now()
     const db = ctx.cloud.db.collection('setting')
-    const { result: updated } = await db.updateOne(
+    // 条件带 atMs 比较操作符，按约定走 updateMany（_id 已限定单文档）
+    const { result: updated } = await db.updateMany(
         { _id: TRIGGER_GATE_ID, atMs: { $lt: nowMs - MIN_TRIGGER_INTERVAL_MS } },
         { $set: { atMs: nowMs } }
     )
@@ -128,9 +131,19 @@ exports.main = async (event, context) => {
         return FUNCTION_VERSION
     }
 
+    // 首选服务端密钥：部署定时触发器时在触发器参数里配 __serverKey（值＝环境变量 OSS_SECRET_KEY）。
+    // 只有 authorized === true 才认 args 里的分支开关与覆盖参数（only / days / force /
+    // dry_run / force_rank …）；未授权调用（含任意登录用户直接 invoke 本函数）一律忽略入参，
+    // 只跑默认批处理：不能靠传 {only:'auto_missing', force:true, days:1} 把大批猫标成 missing。
+    // 触发器参数还没配好时不能直接拒绝，否则照片处理会整体停摆；
+    // 这种无密钥调用退化为限频模式，4 分钟最多一次，与正常调度等价。
+    const serverKey = process.env.OSS_SECRET_KEY
+    const authorized = !!serverKey && String(args.__serverKey || '') === String(serverKey)
+    const triggerArgs = authorized ? args : {}
+
     // 定时触发没有用户身份，openid 恒为 null，子 handler 依赖这一点（见 Readme）
     const ctx = {
-        args,
+        args: triggerArgs,
         openid: null,
         cloud: {
             db: createDb(),
@@ -147,11 +160,6 @@ exports.main = async (event, context) => {
         appId: String((context && context.appId) || ''),
     }
 
-    // 首选服务端密钥：部署定时触发器时在触发器参数里配 __serverKey（值＝环境变量 OSS_SECRET_KEY）。
-    // 触发器参数还没配好时不能直接拒绝，否则照片处理会整体停摆；
-    // 这种无密钥调用退化为限频模式，4 分钟最多一次，与正常调度等价。
-    const serverKey = process.env.OSS_SECRET_KEY
-    const authorized = !!serverKey && String(args.__serverKey || '') === String(serverKey)
     if (!authorized) {
         const allowed = await claimTriggerSlot(ctx)
         if (!allowed) {
@@ -159,14 +167,14 @@ exports.main = async (event, context) => {
         }
     }
 
-    // 管理页「立即上报」走这条路：只跑友链上报，不拖照片处理那 45s
-    if (args.only === 'hub') {
+    // 管理页「立即上报」走这条路：只跑友链上报，不拖照片处理那 45s（仅授权调用可用）
+    if (ctx.args.only === 'hub') {
         return { hub: await hubReportHandler(ctx, FUNCTION_VERSION) }
     }
 
     // 一次性运维入口：发布新排序前手动跑一次，给历史猫补 comment_count / hot_score。
-    // 放在鉴权之后，因此没有 __serverKey 时会受 4 分钟限频闸门保护。
-    if (args.only === 'backfill_counters') {
+    // 只有带 __serverKey 的授权调用才能选到；未授权调用的 args 已被置空，走默认批处理。
+    if (ctx.args.only === 'backfill_counters') {
         return await backfillCountersHandler(ctx)
     }
 
@@ -174,19 +182,19 @@ exports.main = async (event, context) => {
     // 定时器停摆过、或改了照片归属之后，用它补一次即可；不会顺带跑照片压缩。
     // force=true 忽略 photo_count_at 水位，把全部猫重算一遍 —— 用于新字段回填
     // （like_count 改成「照片点赞总和」）和纠正水位已推进但数字仍错的猫。
-    if (args.only === 'count_photo') {
-        const force = args.force === true || args.force === 'true'
+    if (ctx.args.only === 'count_photo') {
+        const force = ctx.args.force === true || ctx.args.force === 'true'
         return await countPhotoHandler(ctx, { force })
     }
 
     // 自动失踪：dry_run=true 只看名单不写库；days 可临时换阈值；force 忽略当日守门。
     // 上线前先用 dry_run 跑一次，确认名单没有误伤再放开。
-    if (args.only === 'auto_missing') {
+    if (ctx.args.only === 'auto_missing') {
         return await autoMissingHandler(ctx)
     }
 
     // 每日 0 点后的独立触发器传 {"only": "detective"}：只预生成侦探题目（已生成则直接返回，不覆盖）
-    if (args.only === 'detective') {
+    if (ctx.args.only === 'detective') {
         try {
             return { detective: await detectiveDailyHandler(ctx) }
         } catch (e) {
@@ -205,6 +213,7 @@ exports.main = async (event, context) => {
     ]
 
     const today = beijingToday()
+    // 未授权调用的 ctx.args 已被置空，force_rank 不会生效（只能靠带 __serverKey 的授权调用强制刷榜）
     const force = ctx.args && ctx.args.force_rank === true
     if (force || (await claimRankRun(ctx, today))) {
         // 原子占位后算榜；失败清除占位，下次触发可重试。

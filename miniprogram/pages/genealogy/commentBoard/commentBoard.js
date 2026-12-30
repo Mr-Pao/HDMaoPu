@@ -118,9 +118,11 @@ Page({
    * 用户点击右上角分享
    */
   onShareAppMessage: function () {
-    const cat = this.data.cat;
-    const cat_name = cat.name;
-    const cat_avatar = cat.avatar.photo_compressed || cat.avatar.photo_id;
+    // cat 可能还没加载回来或猫已不存在：分享信息不能因此抛错
+    const cat = this.data.cat || {};
+    const avatar = cat.avatar || {};
+    const cat_name = cat.name || '猫猫';
+    const cat_avatar = avatar.photo_compressed || avatar.photo_id || '';
     return {
       title: `${cat_name}的便利贴墙 - ${config.text.app_name}`,
       imageUrl: cat_avatar,
@@ -146,6 +148,12 @@ Page({
   async loadCat() {
     var cat = (await app.cloud.db.collection('cat').findOne({ _id: this.jsData.cat_id, deleted: { $ne: 1 } })).result;
     console.log(cat);
+    if (!cat) {
+      // 猫不存在/已删除：给空态提示并返回，别在 cat.avatar 上抛错把后续初始化一起中断
+      this.setData({ cat: {}, comment_count: 0 });
+      wx.showToast({ title: '猫咪不存在或已被移除', icon: 'none' });
+      return;
+    }
 
     // 获取头像
     cat.avatar = await getAvatar(cat._id);

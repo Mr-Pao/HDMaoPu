@@ -33,7 +33,8 @@ async function states(db) {
 
 async function claim(db, key) {
   const owner = randomUUID(), now = new Date(), f = field(key);
-  await settings(db).updateOne({
+  // 条件含 $exists/$or/$lte 操作符，按 _adapter 约定走 updateMany（_id 已限定单文档）
+  await settings(db).updateMany({
     _id: DOC_ID,
     [`${f}.seq`]: { $exists: true },
     $or: [
@@ -66,7 +67,8 @@ async function ensure(db, key) {
     // 并发首建时另一方已插入，忽略。
     if (!(await settings(db).findOne({ _id: DOC_ID })).result) throw error;
   }
-  await settings(db).updateOne({ _id: DOC_ID, [field(key)]: { $exists: false } }, {
+  // 条件含 $exists，走 updateMany（_id 已限定单文档）
+  await settings(db).updateMany({ _id: DOC_ID, [field(key)]: { $exists: false } }, {
     $set: { [field(key)]: { seq, ready: !!legacy?.ready } },
   });
 }
@@ -117,7 +119,7 @@ async function prepare(db, key) {
       // 先预留整批编号，失败重试不复用已分配的号段。
       await writeLocked(db, key, locked.leaseOwner, { seq: base + rows.length, ready: false });
       const results = await Promise.allSettled(rows.map((row, index) =>
-        awards.updateOne({ _id: row._id, $or: missing.$or }, { $set: { serialNo: base + index + 1 } })
+        awards.updateMany({ _id: row._id, $or: missing.$or }, { $set: { serialNo: base + index + 1 } })
       ));
       const failed = results.find(result => result.status === 'rejected');
       if (failed) throw failed.reason;

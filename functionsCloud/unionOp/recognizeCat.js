@@ -16,6 +16,46 @@ const DEFAULT_API_BASE = 'https://platform.meowid.net'
 const MEOWID_TIMEOUT = 90 * 1000
 // base64 体积上限（压缩到 720px 的 jpg 远小于此，这里只是防滥用兜底）
 const MAX_IMAGE_BASE64 = 4 * 1024 * 1024
+// 每 openid 每日识猫配额（北京时间自然日）：每次调用都会把图片转发给 MeowID（按量计费），
+// 登录即可调用不限量会被刷爆账单
+const RECOGNIZE_DAILY_QUOTA = 10
+// rateLimit 集合：_id = `recognizeCat_${openid}_${YYYYMMDD}`（北京日期），count 为当日已用次数。
+// 读一次再 $inc（接受极小竞态）；配额表本身异常时放行，不阻断正常识猫。
+let _rateLimitReady = false
+async function consumeDailyQuota(ctx, scope, openid, limit) {
+  const day = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '')
+  const _id = `${scope}_${openid}_${day}`
+  const db = ctx.cloud.db
+  try {
+    if (!_rateLimitReady) {
+      try { await db.createCollection('rateLimit') } catch (e) { /* 已存在 */ }
+      _rateLimitReady = true
+    }
+    const col = db.collection('rateLimit')
+    const { result: doc } = await col.findOne({ _id })
+    const used = (doc && Number(doc.count)) || 0
+    if (used >= limit) return { allowed: false, used, limit }
+    if (doc) {
+      await col.updateOne({ _id }, { $inc: { count: 1 }, $set: { mdate: new Date() } })
+    } else {
+      try {
+        await col.insertOne({
+          _id, scope, openid, day, count: 1,
+          create_date: new Date(), mdate: new Date(),
+        })
+      } catch (e) {
+        const { result: again } = await col.findOne({ _id })
+        if (!again) throw e
+        if ((Number(again.count) || 0) >= limit) return { allowed: false, used: Number(again.count) || limit, limit }
+        await col.updateOne({ _id }, { $inc: { count: 1 }, $set: { mdate: new Date() } })
+      }
+    }
+    return { allowed: true }
+  } catch (e) {
+    console.error('[rateLimit] ' + scope + ' quota check fail', e && e.message)
+    return { allowed: true, degraded: true }
+  }
+}
 // 管理后台「识猫页设置」实际写在 setting._id='pages' 的 recognize 字段下（不是独立文档）。
 // 早期按 _id='recognize' 查，永远查不到 → 后台填了也一直「未配置」。
 // 这里两种结构都兼容：先按独立文档找，再回落到 pages.recognize。
@@ -95,6 +135,16 @@ module.exports = async function (ctx) {
 
   const imageBuffer = Buffer.from(imageBase64, 'base64')
   if (!imageBuffer.length) return { ok: false, errMsg: 'invalid imageBase64' }
+
+  // 每日识猫配额：放在参数校验之后、调 MeowID 之前，非法入参不占配额；
+  // 超限直接返回错误（沿用本函数 { ok:false, errMsg } 结构，前端只读 errMsg 不会崩）。
+  // 文案避开「未配置」「too large」：前端对这两个关键词有专门提示分支。
+  const openid = ctx.openid || (ctx.args && ctx.args.openid)
+  if (!openid) return { ok: false, errMsg: 'not logged in' }
+  const quota = await consumeDailyQuota(ctx, 'recognizeCat', openid, RECOGNIZE_DAILY_QUOTA)
+  if (!quota.allowed) {
+    return { ok: false, errMsg: '今日识猫次数已达上限（' + RECOGNIZE_DAILY_QUOTA + ' 次/天），请明天再试' }
+  }
 
   // 懒加载：axios + form-data 仅识猫请求时加载，避免冷启动解析
   const axios = require('axios')

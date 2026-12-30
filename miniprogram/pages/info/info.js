@@ -38,6 +38,12 @@ function packImageToTemp(packPath) {
 
 const app = getApp();
 
+// 全站统计的短时缓存（5 分钟）：关于页每次 onShow 都重跑 6+ 个 count，数据没必要这么勤
+// 只缓「全站统计」与「管理员待办数」，审核模式、我的卡片、版本号仍每次实时取
+const STATS_TTL = 5 * 60 * 1000;
+let publicStatsCache = null;   // { data, expireAt }
+let managerStatsCache = null;  // { payload, expireAt }
+
 // 单个集合计数失败（如 adoption 集合尚未创建）不应拖垮整页，按 0 处理
 async function safeCount(collection, query) {
   try {
@@ -256,55 +262,67 @@ Page({
       version: getApp().globalData.version
     });
 
-    // 获取普通用户也能看的数据
-    // 所有猫猫数量
-    const allCatQf = { deleted: { $ne: 1 } };
-    // 所有照片数量
-    const allPhotoQf = { verified: true };
-    // 所有便利贴数量
-    const allCommentQf = { deleted: { $ne: true }, needVerify: { $ne: true } };
-    // 所有领养
-    const adoptQf = { adopt: 1, deleted: { $ne: 1 } };
-    // 所有绝育量
-    const sterilizedQf = { sterilized: true, deleted: { $ne: 1 } };
-    // 「现存猫猫」= 还在世的猫，只排除去喵星、失踪、已删除。
-    // **不排除已领养**：被领养走的猫并没有「不存在」，档案、照片、热度都还在猫谱里，
-    // 领养人照样能继续上传照片。把它算作「不存在」会让这个数比「只猫猫」凭空少一截
-    // （2026-12 实测：23 只有效猫里有 5 只打了 adopt=1，于是显示 17，看着像统计坏了）。
-    // 注意：这只是「关于」页的展示口径。数据看板（getCatStats）的「现存」是 TNR 模型里
-    // 「校园内还剩多少只」，必须继续排除已领养，两处不要混为一谈。
-    const currentCatsQf = {
-      to_star: { $ne: true },
-      missing: { $ne: true },
-      deleted: { $ne: 1 }
-    };
+    // 普通用户也能看的数据：5 分钟内直接用上次的统计结果，过期再查
+    const now = Date.now();
+    if (publicStatsCache && publicStatsCache.expireAt > now) {
+      this.setData(publicStatsCache.data);
+    } else {
+      // 所有猫猫数量
+      const allCatQf = { deleted: { $ne: 1 } };
+      // 所有照片数量
+      const allPhotoQf = { verified: true };
+      // 所有便利贴数量
+      const allCommentQf = { deleted: { $ne: true }, needVerify: { $ne: true } };
+      // 所有领养
+      const adoptQf = { adopt: 1, deleted: { $ne: 1 } };
+      // 所有绝育量
+      const sterilizedQf = { sterilized: true, deleted: { $ne: 1 } };
+      // 「现存猫猫」= 还在世的猫，只排除去喵星、失踪、已删除。
+      // **不排除已领养**：被领养走的猫并没有「不存在」，档案、照片、热度都还在猫谱里，
+      // 领养人照样能继续上传照片。把它算作「不存在」会让这个数比「只猫猫」凭空少一截
+      // （2026-12 实测：23 只有效猫里有 5 只打了 adopt=1，于是显示 17，看着像统计坏了）。
+      // 注意：这只是「关于」页的展示口径。数据看板（getCatStats）的「现存」是 TNR 模型里
+      // 「校园内还剩多少只」，必须继续排除已领养，两处不要混为一谈。
+      const currentCatsQf = {
+        to_star: { $ne: true },
+        missing: { $ne: true },
+        deleted: { $ne: 1 }
+      };
 
-    const [numAllCats, numAllPhotos, numAllComments, numSterilized, numAdoptQf, numCurrentCats] = await Promise.all([
-      safeCount('cat', allCatQf),
-      safeCount('photo', allPhotoQf),
-      safeCount('comment', allCommentQf),
-      safeCount('cat', sterilizedQf),
-      safeCount('cat', adoptQf),
-      safeCount('cat', currentCatsQf),
-    ]);
+      const [numAllCats, numAllPhotos, numAllComments, numSterilized, numAdoptQf, numCurrentCats] = await Promise.all([
+        safeCount('cat', allCatQf),
+        safeCount('photo', allPhotoQf),
+        safeCount('comment', allCommentQf),
+        safeCount('cat', sterilizedQf),
+        safeCount('cat', adoptQf),
+        safeCount('cat', currentCatsQf),
+      ]);
 
-    // 计算绝育率：猫猫数为 0 时不能除，否则会显示 NaN%
-    const adoptRate = numAllCats ? (numAdoptQf / numAllCats * 100).toFixed(1) : '0.0';
-    const sterilizationRate = numAllCats ? (numSterilized / numAllCats * 100).toFixed(1) : '0.0';
+      // 计算绝育率：猫猫数为 0 时不能除，否则会显示 NaN%
+      const adoptRate = numAllCats ? (numAdoptQf / numAllCats * 100).toFixed(1) : '0.0';
+      const sterilizationRate = numAllCats ? (numSterilized / numAllCats * 100).toFixed(1) : '0.0';
 
-    this.setData({
-      numAllCats: numAllCats,
-      numAllPhotos: numAllPhotos,
-      numAllComments: numAllComments,
-      sterilizationRate: sterilizationRate + '%',
-      adoptRate: adoptRate + '%',
-      currentCatsCount: numCurrentCats,
-    });
+      const stats = {
+        numAllCats: numAllCats,
+        numAllPhotos: numAllPhotos,
+        numAllComments: numAllComments,
+        sterilizationRate: sterilizationRate + '%',
+        adoptRate: adoptRate + '%',
+        currentCatsCount: numCurrentCats,
+      };
+      publicStatsCache = { data: stats, expireAt: Date.now() + STATS_TTL };
+      this.setData(stats);
+    }
 
     // 「我的」卡片单独拉，不阻塞上面的全站统计先出数字
     this.loadMyCard();
 
     if (!await isManagerAsync()) {
+      return;
+    }
+    // 管理员待办数同样 5 分钟内复用（管理员身份本身每次都实时校验）
+    if (managerStatsCache && managerStatsCache.expireAt > Date.now()) {
+      this.setData(managerStatsCache.payload);
       return;
     }
     // 待处理照片（集合可能尚未创建，safeCount 已逐条容错）
@@ -320,7 +338,7 @@ Page({
       // 表情包待审：新集合尚未创建时 safeCount 已容错
       safeCount('sticker', { verified: false }),
     ]);
-    this.setData({
+    const managerPayload = {
       "nums.numChkPhotos": numChkPhotos,
       "nums.numChkComments": numChkComments,
       "nums.numFeedbacks": numFeedbacks,
@@ -329,7 +347,9 @@ Page({
       "nums.numNewCats": numNewCats,
       "nums.numChkStickers": numChkStickers,
       "showCond.manager": true,
-    });
+    };
+    managerStatsCache = { payload: managerPayload, expireAt: Date.now() + STATS_TTL };
+    this.setData(managerPayload);
   },
 
   // 「我的」卡片：头像/昵称/身份 + 我的关注/上传照片/我的留言。

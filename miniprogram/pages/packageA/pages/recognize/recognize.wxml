@@ -15,7 +15,7 @@
 
 <!-- 背景猫咪插画：aspectFill 让它裁切铺满整屏（不留边），
      用的是加深版资源 background-strong.svg -->
-<image class="bgImg" src="/pages/public/images/system/background-strong.svg" mode="aspectFill"></image>
+<image class="bgImg" src="/pages/packageA/pages/images/recognize/background-strong.svg" mode="aspectFill"></image>
 
 <view class="page-root" style="{{navVars}}">
 

@@ -41,13 +41,21 @@ Component({
 
   lifetimes: {
     attached() {
+      // 唯一首次初始化入口；catId 后续变化由 observer 触发
+      this._attached = true;
       this.init();
+    },
+    detached() {
+      // 组件卸载：作废在途请求（序号自增），回包不再 setData
+      this._attached = false;
+      this._seq = (this._seq || 0) + 1;
     }
   },
 
   observers: {
     catId(v) {
-      if (v) this.init();
+      // attached 前的属性初始化也会触发 observer；首次初始化统一交给 attached，避免重复 init
+      if (v && this._attached) this.init();
     }
   },
 
@@ -56,6 +64,9 @@ Component({
       const catId = this.properties.catId;
       if (!catId) return;
 
+      // 请求序号：attached + observer 或 catId 连续变化时只认最后一轮，旧回包丢弃
+      const seq = this._seq = (this._seq || 0) + 1;
+
       // 上传权限与「上传喵照」同一开关（pageSettings 控制），不开新权限位
       let canUpload = false;
       try {
@@ -63,13 +74,17 @@ Component({
       } catch (e) {
         console.warn('[stickerBoard] 检查上传权限失败:', e.message);
       }
+      // 等待权限期间 catId 已变 / 组件已卸载：放弃本轮
+      if (seq !== this._seq || !this._attached) return;
       this.setData({ canUpload });
-      await this.loadStickers();
+      await this.loadStickers(seq);
     },
 
-    async loadStickers() {
+    async loadStickers(seq) {
       const catId = this.properties.catId;
       if (!catId) return;
+      // 独立调用（上传/删除后刷新）时领一个新序号，并发中的旧请求自动作废
+      if (seq === undefined) seq = this._seq = (this._seq || 0) + 1;
       try {
         const db = app.cloud.db.collection('sticker');
         const isManager = this.properties.isManager;
@@ -88,6 +103,8 @@ Component({
           db.count({ cat_id: catId, verified: true }),
           db.find({ cat_id: catId, verified: { $ne: true } }, { sort: { create_date: -1 }, limit: 50 }),
         ]);
+        // 查询期间已有新一轮加载/卸载：丢弃本轮，避免旧数据覆盖新数据
+        if (seq !== this._seq || !this._attached) return;
         const approved = await Promise.all(
           ((first && first.result) || []).map(item => this.decorateSticker(item)));
 
@@ -98,6 +115,8 @@ Component({
           item.isMine = !isManager && myOpenid && item._openid === myOpenid;
           pending.push(item);
         }
+        // 签名期间可能已有更新的一轮（如上传后刷新 / catId 变化）：过期回包丢弃
+        if (seq !== this._seq || !this._attached) return;
 
         // 空态只给管理员/可上传用户看（普通用户不显示空卡片）
         const visible = isManager || canUpload || approved.length > 0 || pending.length > 0;
@@ -114,6 +133,8 @@ Component({
         });
       } catch (e) {
         console.error('[stickerBoard] 加载表情包失败:', e);
+        // 过期/已卸载的回包不再回写
+        if (seq !== this._seq || !this._attached) return;
         // 首次部署集合尚未创建（或查询失败）时，仍给管理员/可上传用户显示空卡片，
         // 保证有「上传」入口，首次上传写入时由支付宝云自动创建 sticker 集合
         if (this.properties.isManager || this.data.canUpload) {
@@ -146,6 +167,7 @@ Component({
         this.setData({ showAll: true, displayStickers: this.data.stickers });
         return;
       }
+      const seq = this._seq = (this._seq || 0) + 1;
       try {
         const { result } = await app.cloud.db.collection('sticker').find(
           { cat_id: this.properties.catId, verified: true },
@@ -153,6 +175,8 @@ Component({
         );
         const approved = await Promise.all(
           (result || []).map(item => this.decorateSticker(item)));
+        // 过期回包（已有新一轮加载 / 组件已卸载）不回写
+        if (seq !== this._seq || !this._attached) return;
         this.setData({ stickers: approved, displayStickers: approved, showAll: true });
       } catch (e) {
         console.error('[stickerBoard] 展开全部失败:', e);

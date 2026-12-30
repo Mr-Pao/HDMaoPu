@@ -16,6 +16,13 @@ const { getCampuses, isCampusPhotoKey } = require('./_objectPaths.js')
 const VALID_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'mp4'])
 const SEG_RE = /^[A-Za-z0-9_.\-\u4e00-\u9fa5]+$/
 
+// 每日上传签名配额（openid + 北京时间自然日）：只约束 level 0 的上传目录，
+// 即 /sticker/、/newcat/、校区根目录 /{campus}/{uuid}.{ext} 等「登录即可拿凭证」的路径。
+// 每次调用都会签出一张可写 COS 的预签名表单，不限量等于把存储桶写权限敞开给任何登录用户。
+const UPLOAD_DAILY_QUOTA = 20
+// 管理员（manager>=1）的每日上传签名额度：批量补猫照/表情包时可能一次传几十张
+const UPLOAD_DAILY_QUOTA_MANAGER = 300
+
 function validFileName(name) {
   if (typeof name !== 'string' || !name.startsWith('/')) return false
   if (name.indexOf('..') !== -1 || name.indexOf('//') !== -1) return false
@@ -28,6 +35,48 @@ function validFileName(name) {
   if (dot < 0) return false
   const ext = name.slice(dot + 1).toLowerCase()
   return VALID_EXTS.has(ext)
+}
+
+// rateLimit 集合：_id = `${scope}_${openid}_${YYYYMMDD}`（北京日期），count 为当日已用次数。
+// 读一次再原子 $inc（接受极小竞态：并发首建/并发读到同一 count 时可能多放行一两次）。
+let _rateLimitReady = false
+
+async function consumeDailyQuota(ctx, scope, openid, limit) {
+  const day = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '')
+  const _id = `${scope}_${openid}_${day}`
+  const db = ctx.cloud.db
+  try {
+    // 新集合在老库还不存在：首次使用前建一次（已存在会报错，吞掉）
+    if (!_rateLimitReady) {
+      try { await db.createCollection('rateLimit') } catch (e) { /* 已存在 */ }
+      _rateLimitReady = true
+    }
+    const col = db.collection('rateLimit')
+    const { result: doc } = await col.findOne({ _id })
+    const used = (doc && Number(doc.count)) || 0
+    if (used >= limit) return { allowed: false, used, limit }
+    if (doc) {
+      await col.updateOne({ _id }, { $inc: { count: 1 }, $set: { mdate: new Date() } })
+    } else {
+      try {
+        await col.insertOne({
+          _id, scope, openid, day, count: 1,
+          create_date: new Date(), mdate: new Date(),
+        })
+      } catch (e) {
+        // 并发首建撞 _id：回查确认已有人建好就按 update 累加，查不到说明是别的错，交给外层兜底
+        const { result: again } = await col.findOne({ _id })
+        if (!again) throw e
+        if ((Number(again.count) || 0) >= limit) return { allowed: false, used: Number(again.count) || limit, limit }
+        await col.updateOne({ _id }, { $inc: { count: 1 }, $set: { mdate: new Date() } })
+      }
+    }
+    return { allowed: true }
+  } catch (e) {
+    // 配额表本身读写失败不拦正常业务（放行并记日志），否则集合异常会导致全站传不了图
+    console.error('[rateLimit] ' + scope + ' quota check fail', e && e.message)
+    return { allowed: true, degraded: true }
+  }
 }
 
 // 生成 COS 直传用的 presigned POST 表单（前端上传照片走这个）
@@ -56,6 +105,7 @@ module.exports = async (ctx) => {
       return { errMsg: 'forbidden: avatar path mismatch', ok: false }
     }
   }
+  let level = 0
   if (!internal) {
     const knownPrefix = ['news/', 'mpcode/', 'friendlink/', 'achievement/', 'badgeDef/', 'campus/', 'medical/', 'user/', 'compressed/', 'newcat/', 'sticker/'].some(prefix => fileName.startsWith('/' + prefix))
     if (!knownPrefix && !isCampusPhotoKey(fileName.slice(1), await getCampuses(ctx))) {
@@ -63,7 +113,7 @@ module.exports = async (ctx) => {
       console.log('[getURL] forbidden path: ' + fileName)
       return { errMsg: 'forbidden: upload path', fileName, ok: false }
     }
-    const level = fileName.startsWith('/news/') ? 3
+    level = fileName.startsWith('/news/') ? 3
       : fileName.startsWith('/mpcode/') ? 99
         : fileName.startsWith('/friendlink/') ? 99
           : ['/achievement/', '/badgeDef/', '/campus/'].some(prefix => fileName.startsWith(prefix)) ? 2
@@ -71,6 +121,19 @@ module.exports = async (ctx) => {
               : fileName.startsWith('/compressed/') ? 1 : 0
     if (level && !(await isManagerHandler(createInternalCtx(ctx, { openid, req: level })))) {
       return { errMsg: 'forbidden: upload path requires manager', ok: false }
+    }
+    // level 0（/sticker/、/newcat/、校区根目录、/user/avatar/ 等）按 openid 每日限额。
+    // 放在路径/权限校验之后：被拒的非法路径不占配额；服务端内部通道（internal）不占。
+    // 管理员（manager>=1）批量补猫照时一次几十张，额度单独放大，不按普通用户 20 次卡死。
+    if (level === 0) {
+      let limit = UPLOAD_DAILY_QUOTA
+      try {
+        if (await isManagerHandler(createInternalCtx(ctx, { openid, req: 1 }))) limit = UPLOAD_DAILY_QUOTA_MANAGER
+      } catch (e) { /* 判定失败按普通用户额度 */ }
+      const quota = await consumeDailyQuota(ctx, 'getURL', openid, limit)
+      if (!quota.allowed) {
+        return { errMsg: '今日上传次数已达上限（' + limit + ' 次/天），请明天再试', fileName, ok: false }
+      }
     }
   }
   const { endpoint, port, bucket, secretId, secretKey } = getOss()

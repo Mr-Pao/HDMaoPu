@@ -90,6 +90,15 @@ module.exports = async (ctx) => {
     }
     
     // 正常更新操作
+    // update_time 与三个状态时间字段要落库，但只能由服务端写：先清掉客户端在 cat 里传的值，
+    // 下面再按「新旧状态是否变化」由服务端重新赋值并写入。
+    // deleted / create_time / popularity 已从白名单移除，客户端传了也不会落库。
+    if (cat && typeof cat === 'object') {
+      delete cat.update_time;
+      delete cat.adopt_time;
+      delete cat.missing_time;
+      delete cat.deceased_time;
+    }
     // oldData 提到外面：下面查重要看旧名字判断「是否真的改名」，
     // 末尾算拼音索引也要用它兜底（原来在 if 块里 const，块外引用到就是 undefined）
     let oldData = null;
@@ -182,13 +191,18 @@ module.exports = async (ctx) => {
 
   function deepcopy(origin) {
     // not for modifying.
+    // 只放业务内容字段 + 服务端维护的时间字段。
+    // deleted / create_time / popularity 属于服务端维护字段：软删除只走 action==='delete' 的
+    // 99 级分支，创建时间只在新建时写入，热度只由点赞/加热接口增减，不能经这里改。
+    // update_time / adopt_time / missing_time / deceased_time 会先清掉客户端传值，
+    // 再由上面更新分支按状态变化赋值（见 "正常更新操作" 处）。
     const copyKeys = ['area', 'campus', 'characteristics',
-      'colour', 'father', 'gender', 'mother', 'name', 'nickname', 'popularity', 'adopt',
-      'missing', 'birthday', 'habit', 'tutorial', 'relation', 'to_star', 'deleted',
+      'colour', 'father', 'gender', 'mother', 'name', 'nickname', 'adopt',
+      'missing', 'birthday', 'habit', 'tutorial', 'relation', 'to_star',
       // 地理位置字段
       'mapMarker',
-      // 添加时间相关字段
-      'create_time', 'update_time', 'adopt_time', 'missing_time', 'deceased_time'
+      // 时间相关字段（服务端赋值，客户端传值已在上面丢弃）
+      'update_time', 'adopt_time', 'missing_time', 'deceased_time'
     ]
     var res = {};
     for (const key of copyKeys) {

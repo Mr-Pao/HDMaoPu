@@ -74,6 +74,8 @@ Page({
   data: {
     isAuth: false,
     user: {},
+    // 猫信息异步加载，先给空对象：模板与分享回调在猫不存在/未返回时都不至于取到 undefined
+    cat: {},
     uploading: false,
     birth_date: '2008-01-01',
     photos: [],
@@ -100,6 +102,8 @@ Page({
     } else {
       var catRes = (await app.cloud.db.collection('cat').findOne({ _id: cat_id }, { projection: { birthday: 1, name: 1, campus: 1 } })).result;
       if (!catRes || catRes.deleted) {
+        // 猫不存在/已删除：canUpload 保持 false，页面停在上传不可用的空态
+        this.setData({ cat: {} });
         wx.showToast({ title: '猫咪不存在或已被移除', icon: 'none' });
         return;
       }
@@ -159,7 +163,8 @@ Page({
   onShareAppMessage: function () {
     const pagesStack = getCurrentPages();
     const path = getCurrentPath(pagesStack);
-    const share_text = `来给${this.data.cat.name}添加照片 - ${config.text.app_name}`;
+    const catName = (this.data.cat && this.data.cat.name) || '猫咪';
+    const share_text = `来给${catName}添加照片 - ${config.text.app_name}`;
     return shareTo(share_text, path);
   },
 

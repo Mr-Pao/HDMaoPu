@@ -32,6 +32,9 @@ const app = getApp();
 
 // 每次触底加载的数量
 const loadCount = 13;
+// 本地缓存只留首屏附近的这些条：整份 feed 越翻越长，setStorageSync 同步写会卡 JS 线程，
+// 还逼近 1MB 单 key 上限。缓存只是秒开用的快照，翻页数据靠 loadedCount 续拉
+const FEED_CACHE_LIMIT = 30;
 // 最多加载几天前的照片
 const maxNDaysAgo = 30;
 // 与 detailCat.js 的 max_follow_cats 保持一致
@@ -59,6 +62,8 @@ Page({
     },
     updatingFollowCats: false,
     likingLock: false,
+    // 长按头像动画的 350ms 定时器（onHide/onUnload 清理）
+    avatarAnimTimer: null,
     recommendLock: false,
     followingFromRecommend: false,
     // 两段内容各自的滚动位置（切换分段时用来还原）
@@ -374,6 +379,7 @@ Page({
    */
   onHide() {
     // 页面隐藏时保存数据到缓存
+    clearTimeout(this.jsData.avatarAnimTimer);
     this._saveDataToCache();
   },
 
@@ -382,6 +388,7 @@ Page({
    */
   onUnload() {
     // 页面卸载时保存数据到缓存
+    clearTimeout(this.jsData.avatarAnimTimer);
     this._saveDataToCache();
   },
 
@@ -944,9 +951,15 @@ Page({
     }
     // 更新feed数据，添加新项到现有feed中
     if (newFeedItems.length > 0) {
-      this.setData({
-        feed: [...feed, ...newFeedItems]
-      });
+      const curFeed = this.data.feed;
+      if (Array.isArray(curFeed)) {
+        // 追加在尾部：只下发新增项（路径式 setData），不把整份 feed 重发一遍
+        const updates = {};
+        newFeedItems.forEach((item, i) => { updates[`feed[${curFeed.length + i}]`] = item; });
+        this.setData(updates);
+      } else {
+        this.setData({ feed: newFeedItems.slice() });
+      }
     }
   },
 
@@ -1128,8 +1141,9 @@ Page({
       selectedCat: selectedCat,
     });
 
-    // 一段时间后隐藏动画
-    setTimeout(() => {
+    // 一段时间后隐藏动画；定时器记下来，onHide/onUnload 时清掉，避免卸载后 setData 报「页面不存在」
+    clearTimeout(this.jsData.avatarAnimTimer);
+    this.jsData.avatarAnimTimer = setTimeout(() => {
       const followCatsList = this.data.followCatsList.map(cat => {
         if (cat._id === selectedCat._id) {
           cat.showAnimation = false;
@@ -1203,8 +1217,10 @@ Page({
    * 保存数据到本地缓存
    */
   _saveDataToCache() {
+    const feed = Array.isArray(this.data.feed) ? this.data.feed : [];
     const cacheData = {
-      feed: this.data.feed,
+      // 只缓存首屏附近的一段，结构不变
+      feed: feed.slice(0, FEED_CACHE_LIMIT),
       followCatsList: this.data.followCatsList,
       followCats: this.data.followCats,
       loadnomore: this.data.loadnomore,

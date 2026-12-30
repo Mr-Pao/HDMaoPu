@@ -145,13 +145,14 @@ module.exports = async (ctx) => {
     const sourceVersion = typeof sourceCat.relationVersion === 'number' ? sourceCat.relationVersion : null
     const targetVersion = typeof targetCat.relationVersion === 'number' ? targetCat.relationVersion : null
     const versionCond = (v) => (v === null ? { $exists: false } : v)
-    const { result: sourceClaim } = await db.collection('cat').updateOne(
+    // versionCond 可能是 { $exists: false } 操作符，按 _adapter 约定走 updateMany（_id 已限定单文档）
+    const { result: sourceClaim } = await db.collection('cat').updateMany(
       { _id: sourceCat._id, relationVersion: versionCond(sourceVersion) },
       { $set: { relations: sourceRelNew }, $inc: { relationVersion: 1 } }
     )
     if (!sourceClaim || !sourceClaim.matchedCount) return { result: false, msg: '关系已被其他编辑修改，请刷新重试' }
     try {
-      const { result: targetClaim } = await db.collection('cat').updateOne(
+      const { result: targetClaim } = await db.collection('cat').updateMany(
         { _id: targetCat._id, relationVersion: versionCond(targetVersion) },
         { $set: { relations: targetRelNew }, $inc: { relationVersion: 1 } }
       )

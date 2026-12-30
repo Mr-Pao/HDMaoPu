@@ -98,11 +98,17 @@ Page({
 
     this.initNavMetrics();
 
-    var res = await loadFilter();
-    console.log('filterRes:', res);
+    // 筛选配置读不到（首次无缓存又碰上网络抖动）也要继续：用空列表兜底，
+    // 后面的 checkAuth 相机授权检查不能因为这里抛错被跳过
+    let res = {};
+    try {
+      res = (await loadFilter()) || {};
+    } catch (e) {
+      console.warn('读取筛选配置失败，按空列表继续:', e);
+    }
     this.setData({
-      campusList: ['所有校区'].concat(res.campuses),
-      colourList: ['所有花色'].concat(res.colour)
+      campusList: ['所有校区'].concat(res.campuses || []),
+      colourList: ['所有花色'].concat(res.colour || [])
     })
 
     this.checkAuth();

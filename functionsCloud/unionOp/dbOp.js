@@ -9,11 +9,12 @@
 //       刻意不提供任何写操作——前端调用全部是读。
 //
 // 权限分档：
-//   匿名（未登录）：只能读公开集合；user 仅允许 count（猫详情页未登录要数关注数）；
+//   匿名（未登录）：只能读公开集合；user 仅允许按 followCats 精确 count（猫详情页未登录要数关注数）；
 //                   aggregate 仅限公开聚合集合（cat/photo/comment/rating/badge_def/achievement_def）；
-//                   setting 强制剥离 hubConfig，并额外剥离 accessCtrl.whiteList / ctrlUser。
-//   登录：公开集合 + 登录集合可读；user 只能 find/findOne/count（禁止 aggregate）；
-//         aggregate 同样仅限上述公开集合；setting 任何身份都禁 aggregate 且剥离 hubConfig；
+//                   setting 仅可读 _id 白名单文档（pages/filter/relation/friendLink），并剥离 hubConfig / secret / apiKey，
+//                   额外剥离 accessCtrl.whiteList / ctrlUser。
+//   登录：公开集合 + 登录集合可读；user 只能 find/findOne/count 且非超管仅允许按 openid 精确查（$in 批量）/ 按 followCats count（禁止 aggregate）；
+//         aggregate 同样仅限上述公开集合；setting 任何身份都禁 aggregate、仅白名单文档可读且剥离敏感字段；
 //         accessCtrl.whiteList / ctrlUser 仅 manager>=99 或服务端内部通道可见。
 //   session / cache 永不进白名单。
 // ============================================================
@@ -94,6 +95,46 @@ const FORBIDDEN_PIPELINE_STAGES = new Set([
 // 等非敏感配置前端仍在用，不能整体删），以及任何名为 apiKey 的字段一起剥离。
 const SETTING_HIDDEN_FIELDS = new Set(['hubconfig'])
 
+// 非超管（含匿名）可读的 setting 文档白名单（按 _id）：
+//   pages      全站页面配置（getGlobalSettings 都从这条读）
+//   filter     校区 / 区域 / 花色筛选
+//   relation   关系类型与规则（关系页展示）
+//   friendLink 友链展示配置（友邻校园页展示）
+// hubConfig / hubAccount / hubState / subscribeMsg / achievement_* / vaccine_type 等只在
+// 云函数内部使用或含密钥、账号 token，匿名/非超管一律不返回；manager>=99 不受限。
+const PUBLIC_SETTING_IDS = new Set(['pages', 'filter', 'relation', 'friendLink'])
+
+// user 集合非超管（manager<99）只放行两类查询：
+//   1) 按 openid 精确查（单个 openid 或 $in 一批）：渲染评论/照片/榜单时按 openid 补昵称头像；
+//   2) count 按 followCats 精确计数：猫详情/海报的「关注数」（匿名也要用）。
+// 不再允许任意条件：之前 count({})、count({openid, manager: {$gte: 2}}) 之类可直接枚举
+// 用户总量或盲测 manager/role 等私有字段。
+const MAX_OPENID_QUERY = 1000
+
+// 把 openid 查询收敛成 { openid: string } 或 { openid: { $in: string[] } }：
+// $in 里的 null / 空串等脏项直接过滤（如待审申请的 reviewer_openid 为 null），
+// 不合法的查询形状返回 null（由调用方拒绝）。
+function normalizeOpenidQuery(query) {
+  const keys = Object.keys(query || {})
+  if (keys.length !== 1 || keys[0] !== 'openid') return null
+  const cond = query.openid
+  if (typeof cond === 'string') {
+    return cond.length > 0 && cond.length <= 128 ? { openid: cond } : null
+  }
+  if (!cond || typeof cond !== 'object' || Array.isArray(cond)) return null
+  const opKeys = Object.keys(cond)
+  if (opKeys.length !== 1 || opKeys[0] !== '$in' || !Array.isArray(cond.$in)) return null
+  if (cond.$in.length > MAX_OPENID_QUERY) return null
+  const list = cond.$in.filter(item => typeof item === 'string' && item.length > 0 && item.length <= 128)
+  return { openid: { $in: list } }
+}
+
+function isFollowCountQuery(query) {
+  const keys = Object.keys(query)
+  return keys.length === 1 && keys[0] === 'followCats'
+    && typeof query.followCats === 'string' && query.followCats.length > 0 && query.followCats.length <= 128
+}
+
 // 匿名读取时需要对 openid 类字段脱敏的字段名
 const OPENID_FIELDS = new Set(['openid', '_openid', 'user_openid'])
 
@@ -146,6 +187,17 @@ function stripSetting(doc, canSeeAccessCtrl) {
 
 function stripHiddenFields(collection, result, loggedIn, canSeeAccessCtrl) {
   if (collection !== 'setting' || result === null || result === undefined) return result
+  // 非超管只看白名单内的 setting 文档，其余整条不返回（find 里过滤掉，findOne 返回 null）
+  if (!canSeeAccessCtrl) {
+    if (Array.isArray(result)) {
+      return result
+        .filter(doc => doc && typeof doc === 'object' && typeof doc._id === 'string' && PUBLIC_SETTING_IDS.has(doc._id))
+        .map(doc => stripSetting(doc, canSeeAccessCtrl))
+    }
+    if (typeof result === 'object' && !(typeof result._id === 'string' && PUBLIC_SETTING_IDS.has(result._id))) {
+      return null
+    }
+  }
   return Array.isArray(result)
     ? result.map(item => stripSetting(item, canSeeAccessCtrl))
     : stripSetting(result, canSeeAccessCtrl)
@@ -208,9 +260,8 @@ async function authorizeQuery(ctx, collection, input) {
   if (collection === 'adoption') { requiredLevel = 2; owner = { $or: [{ applicant_openid: openid }, { reviewer_openid: openid }] } }
   if (collection === 'user') {
     if (await isManagerHandler(createInternalCtx(ctx, { openid, req: 99 }))) { ctx._dbUserManager = true; return query }
-    // 非超管：允许按任意条件查（关注数统计、管理员列表、好友信息填充都依赖），
-    // 但结果统一压成公开投影 { openid, userInfo }，且 user 的 aggregate 在下面被禁止，
-    // 看不到手机号等私有字段，也不能用聚合拼出全表画像。
+    // 非超管：只放行白名单查询形状（见 isAllowedUserQuery），结果统一压成公开投影，
+    // 且 user 的 aggregate 在下面被禁止，看不到手机号等私有字段，也不能用聚合拼出全表画像。
     return query
   }
   if (!owner) return query
@@ -218,9 +269,17 @@ async function authorizeQuery(ctx, collection, input) {
   return { $and: [query, owner] }
 }
 
-function publicOptions(options, collection, ctx) {
+function publicOptions(options, collection, ctx, query) {
   if (collection !== 'user' || ctx._dbUserManager) return options
-  return { ...(options || {}), projection: { openid: 1, userInfo: 1 } }
+  const opts = Object.assign({}, options)
+  const asked = (options && options.projection) || {}
+  const projection = { openid: 1, userInfo: 1 }
+  // 关注流 / 我的关注只读自己那条 user 的 followCats；成就展示位本来就是对外展示数据
+  const self = !!(ctx.openid && query && typeof query.openid === 'string' && query.openid === ctx.openid)
+  if (self && asked.followCats) projection.followCats = 1
+  if (asked.showcase_achievements) projection.showcase_achievements = 1
+  opts.projection = projection
+  return opts
 }
 
 async function runOne(ctx, task) {
@@ -273,17 +332,29 @@ async function runOne(ctx, task) {
 
   try {
     const col = ctx.cloud.db.collection(collection)
-    const query = await authorizeQuery(ctx, collection, task.query || {})
+    let query = await authorizeQuery(ctx, collection, task.query || {})
+    // user 集合非超管只放行 openid 精确查 / followCats 计数，其余条件直接拒绝（超管不受限）
+    if (collection === 'user' && !ctx._dbUserManager) {
+      if (!(op === 'count' && isFollowCountQuery(query))) {
+        const normalized = loggedIn ? normalizeOpenidQuery(query) : null
+        if (!normalized) return { ok: false, errMsg: 'user query not allowed' }
+        query = normalized
+        // $in 过滤后为空（如列表里全是 null 的 reviewer_openid）直接返回空结果，不发空 $in 查询
+        if (Array.isArray(normalized.openid.$in) && normalized.openid.$in.length === 0) {
+          return { ok: true, result: op === 'count' ? 0 : (op === 'find' ? [] : null) }
+        }
+      }
+    }
 
     if (op === 'find') {
       assertSafe(query, 0)
-      const result = (await col.find(query, publicOptions(normalizeLimit(task.options), collection, ctx))).result
+      const result = (await col.find(query, publicOptions(normalizeLimit(task.options), collection, ctx, query))).result
       return { ok: true, result: sanitizeResult(collection, result, loggedIn, canSeeAccessCtrl) }
     }
 
     if (op === 'findOne') {
       assertSafe(query, 0)
-      const result = (await col.findOne(query, publicOptions(task.options, collection, ctx))).result
+      const result = (await col.findOne(query, publicOptions(task.options, collection, ctx, query))).result
       return { ok: true, result: sanitizeResult(collection, result, loggedIn, canSeeAccessCtrl) }
     }
 

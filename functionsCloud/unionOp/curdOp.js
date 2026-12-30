@@ -12,11 +12,38 @@ const deleteCosFilesHandler = require('./deleteCosFiles.js')
 const { cleanRelations, cleanRating, cleanMedical, cleanPersonality, cleanFeatures } = require('./_applyClean.js')
 // 猫名查重：和建档端（updateCat / newCatOp.approve）共用一套判定
 const { checkCatName } = require('./_catName.js')
+const { getOss } = require('./config.js')
+const { isPublicImageKey } = require('./_objectPaths.js')
 
 // 写操作的 item_id 必须是非空字符串，且不能以 $ 开头。
 // _adapter.js 的 update/remove 是多文档语义，字符串 id + 存在性回查是防批量改写的关键。
 function validItemId(id) {
     return typeof id === 'string' && id.length > 0 && id[0] !== '$'
+}
+
+// photo_id 入库前的来源校验：必须是本站 COS 桶内公开目录下的图片。
+// 域名判定与 getSignedCOSURL / deleteCosFiles 保持一致，目录白名单复用 _objectPaths.js
+// （含 setting.filter.campuses 里的校区根目录 /{campus}/{uuid}.{ext}）。
+// photo_id 会被 photoProcess 定时任务下载、也会被前端直接加载，放进外链/内网地址
+// 等于让云函数替攻击者发请求（SSRF），所以只收自家桶里的对象。
+async function isOurCosImageUrl(ctx, value) {
+    if (typeof value !== 'string' || !value || value.length > 2048) return false
+    let url
+    try { url = new URL(value) } catch (e) { return false }
+    let endpoint, bucket, region
+    try { ({ endpoint, bucket, region } = getOss()) } catch (e) { return false }
+    const host = String(endpoint || '').replace(/^https?:\/\//, '').split('/')[0]
+    const allowedHosts = new Set([
+        `${bucket}.cos.${region}.myqcloud.com`,
+        `cos.${region}.myqcloud.com`,
+        host,
+        `${bucket}.${host}`,
+    ].filter(Boolean))
+    if (url.protocol !== 'https:' || !allowedHosts.has(url.hostname)) return false
+    let key
+    try { key = decodeURIComponent(url.pathname.replace(/^\//, '')) } catch (e) { return false }
+    if (url.hostname === `cos.${region}.myqcloud.com`) key = key.slice(bucket.length + 1)
+    return isPublicImageKey(ctx, key)
 }
 
 // setting 里绝不允许经通用 curdOp 写入的配置项：hubConfig 含私钥，
@@ -285,6 +312,27 @@ module.exports = async (ctx) => {
             if (typeof data.cat_id !== 'string' || !data.cat_id) return { ok: false, errMsg: 'cat_id required' }
             const { result: target } = await ctx.cloud.db.collection('cat').findOne({ _id: data.cat_id })
             if (!target || target.deleted) return { ok: false, errMsg: 'cat not found' }
+            // 各维度分数：可以只评部分维度，但凡是传了的都必须是 1..5 的整数。
+            // 先归一为数字再校验，挡住 NaN / 小数 / 越界 / 布尔 / 空串直接进评分聚合；
+            // 校验通过后统一写数字，避免 '5' 之类的字符串混进库里。
+            for (const key of ['r1', 'r2', 'r3', 'r4', 'r5']) {
+                if (data[key] === undefined) continue
+                const raw = data[key]
+                if (raw === null || raw === '' || typeof raw === 'boolean') {
+                    return { ok: false, errMsg: 'rating 分数必须是 1-5 的整数' }
+                }
+                const score = Number(raw)
+                if (!Number.isInteger(score) || score < 1 || score > 5) {
+                    return { ok: false, errMsg: 'rating 分数必须是 1-5 的整数' }
+                }
+                data[key] = score
+            }
+            if (operation === 'add') {
+                // 同一用户对同一只猫只能有一份评分：重复 add 会刷高 count 并拉偏平均分，
+                // 修改已有评分应走 update（带 item_id）。注意此时 data._openid 还没写入，用 openid 查。
+                const { result: dupRating } = await ctx.cloud.db.collection('rating').findOne({ _openid: openid, cat_id: data.cat_id })
+                if (dupRating) return { ok: false, errMsg: '您已评过分' }
+            }
         }
     }
 
@@ -301,6 +349,10 @@ module.exports = async (ctx) => {
         if (collection === 'inter') return addLike(ctx, data);
         if (collection === 'photo') {
             data = pick(data, ['cat_id', 'photo_id', 'photo_file_id', 'user_id', 'shooting_date', 'photographer', 'latitude', 'longitude']);
+            // photo_id 只能是本站 COS 公开目录里的地址（防外链/内网地址被 photoProcess 下载造成 SSRF）
+            if (!(await isOurCosImageUrl(ctx, data.photo_id))) {
+                return { ok: false, errMsg: 'invalid photo_id' };
+            }
             data.verified = false;
             data.best = false;
         }
@@ -319,6 +371,9 @@ module.exports = async (ctx) => {
             try { await ctx.cloud.db.createCollection('sticker'); } catch (e) { /* 已存在 */ }
             const { result: dupSticker } = await ctx.cloud.db.collection('sticker').findOne({ url: data.url });
             if (dupSticker) return { ok: false, errMsg: 'sticker already exists' };
+            // 确定性 _id（与点赞 addLike 同款）：先查后插之间若被并发穿透，
+            // 第二次 insert 会撞 _id 被平台拒绝，下面捕获后回查按「已存在」返回
+            data._id = 'sticker_' + createHash('sha256').update(`${openid}|sticker|${data.url}`).digest('hex').slice(0, 40);
         }
         // 新猫申请：用户只能填内容字段，审核状态一律由服务端起始化为 pending，
         // 通过/驳回只走 newCatOp（那边会同时建 cat 和 photo）
@@ -363,12 +418,20 @@ module.exports = async (ctx) => {
             data.haunts = Array.isArray(data.haunts)
                 ? data.haunts.filter(v => typeof v === 'string' && v.trim()).slice(0, 3).map(v => v.trim().slice(0, 40))
                 : [];
-            // photos 只留 COS 地址和文件 id，别让客户端把任意对象写进库
-            data.photos = (Array.isArray(data.photos) ? data.photos : [])
+            // photos 只留本站 COS 公开目录的地址和文件 id，别让客户端把任意对象写进库；
+            // photoProcess 会下载 photo_id，外链/内网地址还可能被用来打内网（SSRF）。
+            // 最多检查 24 条候选（前端上限 6 张，留点余量），避免超长数组逐条异步校验
+            const rawApplyPhotos = (Array.isArray(data.photos) ? data.photos : [])
                 .filter(p => p && typeof p.photo_id === 'string' && p.photo_id)
-                .slice(0, 6)
-                .map(p => ({ photo_id: p.photo_id, photo_file_id: typeof p.photo_file_id === 'string' ? p.photo_file_id : '' }));
-            if (!data.photos.length) return { ok: false, errMsg: 'need at least one photo' };
+                .slice(0, 24);
+            const validApplyPhotos = [];
+            for (const p of rawApplyPhotos) {
+                if (!(await isOurCosImageUrl(ctx, p.photo_id))) continue;
+                if (validApplyPhotos.length >= 6) break;
+                validApplyPhotos.push({ photo_id: p.photo_id, photo_file_id: typeof p.photo_file_id === 'string' ? p.photo_file_id : '' });
+            }
+            data.photos = validApplyPhotos;
+            if (!data.photos.length) return { ok: false, errMsg: rawApplyPhotos.length ? 'invalid photo url' : 'need at least one photo' };
             data.state = 'pending';
             data.reject_reason = '';
             data.cat_id = '';
@@ -397,7 +460,17 @@ module.exports = async (ctx) => {
                 ctx.cloud.db.collection('achievement').insertOne({ ...data, serialNo })
             );
         }
-        const inserted = await ctx.cloud.db.collection(collection).insertOne(data);
+        let inserted;
+        try {
+            inserted = await ctx.cloud.db.collection(collection).insertOne(data);
+        } catch (error) {
+            // 表情包并发提交同一条：确定性 _id 冲突时回查确认，按「已存在」返回而不是抛 500
+            if (collection === 'sticker' && data._id) {
+                const { result: dup } = await ctx.cloud.db.collection('sticker').findOne({ _id: data._id });
+                if (dup) return { ok: false, errMsg: 'sticker already exists' };
+            }
+            throw error;
+        }
         if (collection === 'rating') await recomputeCatRating(ctx, data.cat_id);
         return inserted;
     }
@@ -452,7 +525,16 @@ module.exports = async (ctx) => {
                 console.warn('[curdOp] sticker COS cleanup error:', err && err.message);
             }
         }
-        return await ctx.cloud.db.collection(collection).deleteOne({ _id: item_id });
+        const removed = await ctx.cloud.db.collection(collection).deleteOne({ _id: item_id });
+        // 删除评分后重算猫的评分汇总，否则 cat.rating 里会残留已删评分
+        if (collection === 'rating' && existing && existing.cat_id) {
+            try {
+                await recomputeCatRating(ctx, existing.cat_id);
+            } catch (error) {
+                console.error('[curdOp] rating recompute fail', existing.cat_id, error && error.message);
+            }
+        }
+        return removed;
     }
     else if (operation == "set") {  // 创建记录
         return await ctx.cloud.db.collection(collection).findOneAndUpdate({ _id: item_id }, { $set: data })
@@ -598,9 +680,10 @@ async function incPopularity(ctx, collection, item_id, openid) {
     );
 
     // 原子抢占窗口：条件更新只在「记录已存在且 last_at 在窗口外」时命中。
-    // updateOne 的 condition 先 where 再 update，并发下只有一个请求能 matchedCount=1，
-    // 另一个会落到下面的 findOne 分支被判限频，避免双加热度。
-    const { result: claim } = await popLog.updateOne(
+    // 条件带 last_at: lt(...) 操作符对象，_adapter.updateOne 只接受等值条件（防操作符注入），
+    // 这里改走 updateMany（底层同为多文档 update）；_id 已把范围钉死在单条记录上，
+    // 并发下只有一个请求能 matchedCount=1，另一个会落到下面的 findOne 分支被判限频，避免双加热度。
+    const { result: claim } = await popLog.updateMany(
         { _id, last_at: lt(windowStart) },
         { $set: { openid: actor, collection, item_id, last_at: now }, $inc: { count: 1 } }
     );
@@ -668,7 +751,9 @@ async function adjustCatCommentCount(ctx, catId, delta) {
     if (!catId || !delta) return;
     const filter = delta > 0 ? { _id: catId } : { _id: catId, comment_count: { $gt: 0 } };
     try {
-        await ctx.cloud.db.collection('cat').updateOne(filter, { $inc: { comment_count: delta } });
+        // 减一条件带 $gt 操作符对象，_adapter.updateOne 只接受等值条件，这里走 updateMany；
+        // filter 里已有 _id，命中范围仍然只有这一只猫
+        await ctx.cloud.db.collection('cat').updateMany(filter, { $inc: { comment_count: delta } });
     } catch (error) {
         console.error('[curdOp] comment_count adjust fail', catId, delta, error && error.message);
     }

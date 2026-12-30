@@ -182,21 +182,42 @@ module.exports = async (ctx) => {
         return { ok: true, skipped: 'no other manager', pending }
     }
 
-    // ── 节流：先占位再发，两个人同时触发时只有一个能过 ──
-    // 放在收件人之后，避免「没人可发」也把 30 分钟额度用掉
-    const notifyAt = subMsgSetting.notifyAt || {}
-    const last = notifyAt[kindName] ? new Date(notifyAt[kindName]).getTime() : 0
-    if (last && Date.now() - last < THROTTLE_MS) {
-        return { ok: true, skipped: 'throttled', pending }
-    }
+    // ── 节流：条件更新原子占位，两个人同时触发时只有一个能过 ──
+    // 放在收件人之后，避免「没人可发」也把 30 分钟额度用掉。
+    // 原来是「先读 notifyAt 判断、再无条件写回」，并发请求都读到旧值时会一起发出去；
+    // 现在只有「该 kind 的 notifyAt 不存在 / 为空 / 早于节流窗口」时条件更新才会命中。
+    // _adapter.updateOne 只允许等值定位单条，带 $or/$exists/$lte 的条件更新走 updateMany（服务端受控场景）；
+    // 条件里的日期比较必须写成 {$date: ISO}（支付宝云只认这种扩展 JSON，见 dateQuery.js）。
+    const now = new Date()
+    const cutoff = new Date(now.getTime() - THROTTLE_MS)
+    const notifyField = `notifyAt.${kindName}`
+    let throttled = false
     try {
-        await ctx.cloud.db.collection('setting').updateOne(
-            { _id: 'subscribeMsg' },
-            { $set: { notifyAt: Object.assign({}, notifyAt, { [kindName]: new Date() }) } }
+        const claim = await ctx.cloud.db.collection('setting').updateMany(
+            {
+                _id: 'subscribeMsg',
+                $or: [
+                    { [notifyField]: { $exists: false } },
+                    { [notifyField]: null },
+                    { [notifyField]: { $lte: { $date: cutoff.toISOString() } } },
+                ],
+            },
+            { $set: { [notifyField]: now } }
         )
+        if (!(claim && claim.matchedCount)) {
+            // 没抢到占位：要么还在窗口内，要么 subscribeMsg 文档本身不存在（没处写节流位）/字段形态异常。
+            // 回查一次区分：窗口内 → 节流跳过；否则退化成「可能多发一次」，不能把提醒整个吞掉
+            const latest = await readSetting(ctx, 'subscribeMsg')
+            const lastRaw = latest && latest.notifyAt ? latest.notifyAt[kindName] : null
+            const last = lastRaw ? new Date(lastRaw).getTime() : 0
+            if (last && now.getTime() - last < THROTTLE_MS) throttled = true
+        }
     } catch (err) {
         // 节流写不进去就退化成「可能多发一次」，不能因为它把提醒整个吞掉
         console.warn('[notifyManagers] 写节流时间失败', err && err.message)
+    }
+    if (throttled) {
+        return { ok: true, skipped: 'throttled', pending }
     }
 
     const receiverMax = conf.receiverNum || 3
