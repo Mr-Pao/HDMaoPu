@@ -194,13 +194,11 @@ Page({
     // 3.5 关注较少时，补充「推荐关注」（不阻塞动态流加载）
     this.loadRecommend({ force: !!(options && options.forceRecommend) });
 
-    // 4. 根据情况加载Feed数据
-    if (needRefreshFeed) {
-      // 完全重新加载Feed数据
+    // 4. 加载Feed数据：缓存命中只恢复 feed 前 30 条做秒开占位，和翻页状态对不上；
+    // 不论何种情况都按首屏从头拉一遍，已展示的由 _applyFeedItems 按 _id 去重，
+    // 被缓存截掉的便利贴 / 公告及新动态会补回并按时间归位
+    if (needRefreshFeed || needIncrementalUpdate) {
       await this.loadMoreFeed();
-    } else if (needIncrementalUpdate) {
-      // 只加载新的数据
-      await this.loadLatestFeed();
     }
 
     this.setData({
@@ -846,9 +844,6 @@ Page({
     // 创建新的数组以存储要添加的feed项
     let newFeedItems = [];
 
-    // 需要保留的元素数量
-    const keepCount = loadnomore ? 0 : 1;
-
     // 时间间隔设置（5分钟）
     const TIME_INTERVAL = 5 * 60 * 1000;
 
@@ -856,8 +851,11 @@ Page({
     const MAX_PHOTOS_PER_GROUP = 6;
     const MAX_COMMENTS_PER_GROUP = 3;
 
-    const hasPhoto = () => waitingList.photo.length > keepCount;
-    const hasComment = () => waitingList.comment.length > keepCount;
+    // 三条队列有多少出多少：原先非末页时每队列强留 1 条（keepCount=1），
+    // 某队列总共只有 1 条时（例如全站只有一条便利贴）就被永久卡住——
+    // 首屏不显示，要等翻到末页 loadnomore 才放出来
+    const hasPhoto = () => waitingList.photo.length > 0;
+    const hasComment = () => waitingList.comment.length > 0;
 
     // 三条队列（照片 / 留言 / 公告）里挑时间最新的一条；公告单独成项，不合组
     const pickType = () => {
@@ -1265,146 +1263,6 @@ Page({
       console.log('已保存Feed数据到缓存');
     } catch (e) {
       console.error('缓存Feed数据失败:', e);
-    }
-  },
-
-  /**
-   * 增量加载最新的Feed数据
-   */
-  async loadLatestFeed() {
-    // 获取当前Feed中最新一条数据的时间
-    let latestTimestamp = 0;
-    const { feed } = this.data;
-    if (feed && feed.length > 0) {
-      // 查找当前Feed中最新的一条数据
-      for (const item of feed) {
-        if (item.items && item.items.length > 0) {
-          const itemTimestamp = new Date(item.items[0].create_date).getTime();
-          if (itemTimestamp > latestTimestamp) {
-            latestTimestamp = itemTimestamp;
-          }
-        }
-      }
-    }
-    // 如果没有现有数据，直接加载所有数据
-    if (latestTimestamp === 0) {
-      return this.loadMoreFeed();
-    }
-
-    console.log('加载晚于以下时间的新动态:', new Date(latestTimestamp).toLocaleString());
-
-    // 防止重复加载
-    if (this.jsData.loadingLock) {
-      return;
-    }
-    this.jsData.loadingLock = true;
-
-    try {
-      // 准备数据库查询
-      const { followCats, currentCatId } = this.data;
-
-      // 构建查询条件 - 只查询比现有数据更新的内容
-      const latestDate = new Date(latestTimestamp);
-
-      // 查询条件
-      let photoQuery, commentQuery;
-
-      if (currentCatId) {
-        // 查询指定猫的最新照片
-        photoQuery = app.cloud.db.collection('photo').find({ cat_id: currentCatId, verified: true, create_date: gt(latestDate) }, { sort: { create_date: -1 } });
-
-        // 查询指定猫的最新评论
-        commentQuery = app.cloud.db.collection('comment').find({ cat_id: currentCatId, deleted: { $ne: true }, photo_id: { $exists: false }, needVerify: false, create_date: gt(latestDate) }, { sort: { create_date: -1 } });
-      } else {
-        // 查询所有关注猫的最新照片
-        photoQuery = app.cloud.db.collection('photo').find({ cat_id: { $in: followCats }, verified: true, create_date: gt(latestDate) }, { sort: { create_date: -1 } });
-
-        // 查询所有关注猫的最新评论
-        commentQuery = app.cloud.db.collection('comment').find({ cat_id: { $in: followCats }, deleted: { $ne: true }, photo_id: { $exists: false }, needVerify: false, create_date: gt(latestDate) }, { sort: { create_date: -1 } });
-      }
-
-      // 并行执行查询
-      const [photoRes, commentRes] = await Promise.all([photoQuery, commentQuery]);
-
-      // 处理新照片
-      let newPhotos = photoRes.result || [];
-      // 双保险：照片评论不作为便利贴动态展示
-      let newComments = (commentRes.result || []).filter(c => !c.photo_id);
-
-      console.log(`发现${newPhotos.length}张新照片，${newComments.length}条新评论`);
-
-      // 如果没有新内容，直接返回
-      if (newPhotos.length === 0 && newComments.length === 0) {
-        this.jsData.loadingLock = false;
-        return;
-      }
-
-      // 处理数据
-      if (newPhotos.length > 0) {
-        await fillUserInfo(newPhotos, '_openid', "userInfo");
-        newPhotos = await hydratePhotoItems(newPhotos, this.data.followCatsList);
-      }
-
-      if (newComments.length > 0) {
-        await fillUserInfo(newComments, 'user_openid', "userInfo");
-        try {
-          const likedArr = await likeCheck(newComments.map(x => x._id));
-          newComments.forEach((p, i) => { p.liked = likedArr[i]; });
-        } catch (e) {
-          console.log('查询点赞状态失败', e);
-        }
-        newComments = newComments.filter(p => {
-          const cat = this.data.followCatsList.find(c => c._id === p.cat_id);
-          if (!cat) return false;
-          p.cat = cat;
-          p.create_date = serializeCommentPaper(p).create_date;
-          p.dtype = 'comment';
-          return true;
-        });
-      }
-
-      // 合并所有新数据并按时间排序
-      let allNewItems = [...newPhotos, ...newComments];
-      allNewItems.sort((a, b) => new Date(b.create_date) - new Date(a.create_date));
-
-      // 创建新的feed项
-      let newFeedItems = [];
-      let lastType = null;
-      let lastCatId = null;
-      let lastOpenId = null;
-      let currentGroup = null;
-
-      // 分组处理
-      allNewItems.forEach(item => {
-        // 如果是新的类型、猫咪或用户，则创建新组
-        if (item.dtype !== lastType || item.cat._id !== lastCatId ||
-          (item.dtype === 'photo' && item._openid !== lastOpenId)) {
-
-          // 创建新组
-          currentGroup = {
-            _id: `${item.dtype}_${Date.now()}_${Math.random()}`,
-            dtype: item.dtype,
-            cat: item.cat,
-            items: [item]
-          };
-
-          newFeedItems.push(currentGroup);
-
-          // 更新lastType和lastCatId
-          lastType = item.dtype;
-          lastCatId = item.cat._id;
-          lastOpenId = item.dtype === 'photo' ? item._openid : null;
-        } else {
-          // 添加到现有组
-          currentGroup.items.push(item);
-        }
-      });
-      // 并入现有 feed：去重后按时间归位（新动态时间更晚，归位即插到顶部）
-      this._applyFeedItems(newFeedItems);
-    } catch (error) {
-      console.error('加载最新Feed数据失败:', error);
-    } finally {
-      this.jsData.loadingLock = false;
     }
   },
 })
