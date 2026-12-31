@@ -21,6 +21,7 @@ import hotScore from "../../utils/hotScore";
 
 const tipInterval = 24; // 提示间隔时间 hours
 const share_text = config.text.app_name + ' - ' + config.text.genealogy.share_tip;
+const SHARE_IMAGE = "/pages/public/images/share/share-cover.jpg";
 const app = getApp();
 
 // 首页默认排序：还是「随机推荐」（随机起点环绕分页，保证曝光公平），
@@ -577,6 +578,7 @@ Page({
     return {
       title: share_text,
       path: `/pages/genealogy/genealogy?fcampus=${this.getFCampusStr()}`,
+      imageUrl: SHARE_IMAGE,
     };
   },
 
@@ -591,7 +593,7 @@ Page({
   },
 
   onShareTimeline: function () {
-    return { title: share_text, query: `fcampus=${this.getFCampusStr()}` };
+    return { title: share_text, query: `fcampus=${this.getFCampusStr()}`, imageUrl: SHARE_IMAGE };
   },
 
   checkNeedLoad() {
