@@ -1,6 +1,7 @@
 <!-- 猫乐园：小游戏 + 综合排行榜 -->
 <!-- 顶栏沿用本地 nav-title 磨砂体系（.bar-material），滚动后淡入 -->
-<nav-title title="猫乐园" scrolled="{{navCollapsed}}"></nav-title>
+<!-- 猫乐园不是 tab 页，自定义导航没有系统返回，必须自己带返回按钮 -->
+<nav-title title="猫乐园" scrolled="{{navCollapsed}}" show-back="{{true}}"></nav-title>
 <view class="park-page" style="--nav-bottom: {{navBottom}}px;">
   <view class="section-row">
     <text class="section-title">小游戏</text>

@@ -44,3 +44,36 @@
 .nt-spacer {
   flex-shrink: 0;
 }
+
+/* 返回按钮（showBack 时渲染）：与 page-nav 的 .pn-back 同款——白玻璃圆钮、与胶囊同高、左右对称 */
+.nt-back {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1rpx solid var(--glass-border, rgba(var(--rgb-ink), 0.08));
+  background-color: var(--glass-bg, rgba(var(--rgb-glass), 0.72));
+  -webkit-backdrop-filter: var(--glass-blur, blur(20rpx) saturate(1.6));
+  backdrop-filter: var(--glass-blur, blur(20rpx) saturate(1.6));
+  transition: transform var(--duration-press, 160ms) var(--ease-out, ease-out);
+}
+.nt-back:active {
+  transform: scale(0.9);
+  transition-duration: 60ms;
+}
+.nt-chevron {
+  display: block;
+  margin: 0;
+  padding: 0;
+  font-family: "iconfont" !important;
+  font-style: normal;
+  -webkit-font-smoothing: antialiased;
+  width: 40rpx;
+  height: 40rpx;
+  font-size: var(--font-size-title2);
+  line-height: 40rpx;
+  text-align: center;
+  color: #000000;
+}
