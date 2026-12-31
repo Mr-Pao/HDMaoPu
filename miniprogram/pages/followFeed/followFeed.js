@@ -254,7 +254,9 @@ Page({
   // 只在跨阈值时 setData，避免滚动中频繁派发
   onNavScroll(e) {
     const top = e.detail.scrollTop || 0;
-    const scrolled = top > 2;
+    // 带回差：滚过 16px 才淡入磨砂，回到顶部（<=4px）立刻撤掉。
+    // 原来阈值 2px：顶部轻触/回弹几像素就触发，磨砂直接糊住首行四入口卡片（看着像被阴影盖住）。
+    const scrolled = this.data.navScrolled ? top > 4 : top > 16;
     if (scrolled !== this.data.navScrolled) this.setData({ navScrolled: scrolled });
     tabBarOnScroll(this, top);
     // 记下当前分段滚到哪儿，切回来时还原（只在 jsData 里记，不 setData，免得打断滚动）
